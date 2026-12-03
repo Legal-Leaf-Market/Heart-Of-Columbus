@@ -59,6 +59,11 @@
 # Smoke & Vape became its own section (2026-11-24); its old address under
 # Shopping goes to the new one.
 [[redirects]]
+  from = "/chamber-pilot/"
+  to = "/preview/chamber-pilot/explore.html"
+  status = 200
+
+[[redirects]]
   from = "/c/shopping/smoke/*"
   to = "/c/smoke/:splat"
   status = 301
