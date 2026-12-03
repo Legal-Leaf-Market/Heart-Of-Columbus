@@ -1,4 +1,5 @@
 // Category, neighborhood, business, explore, saved and credits pages.
+import { FAMILY, familyBeside, familyHref } from '../data/family.mjs';
 import { socialProfile } from '../social-profiles.mjs';
 import { reviewSnapshot, reviewsPage } from './reviews.mjs';
 import { tagUrl, hocAttr } from '../ref.mjs';
@@ -14,7 +15,7 @@ import { MEDIA as MEDIA_ALL, mediaFor, mediaSrc, businessMedia } from '../data/m
 import { LANDMARKS } from '../data/landmarks.mjs';
 import { EVENTS } from '../data/events.mjs';
 import { dateRange } from './events.mjs';
-import { businessLd } from '../jsonld.mjs';
+import { businessLd, itemListLd } from '../jsonld.mjs';
 import { spotlightSection, ownersPicks, spotFor } from './spotlight.mjs';
 import { ownerWords } from './owner-words.mjs';
 import { tierOf, founderNumber } from '../data/claims.mjs';
@@ -38,7 +39,7 @@ const styles = ['hoc.css'];
 const smokeAgeGate = (body) => body.replace(/(<main\b[^>]*>)([\s\S]*?)(<\/main>)/, (_, open, content, close) => `
 ${open}
 <section class="wrap prose py-12" data-age-gate aria-labelledby="smoke-age-title">
-  <h1 id="smoke-age-title">Smoke &amp; Vape is for ages 21 and up</h1>
+  <h2 id="smoke-age-title">Smoke &amp; Vape is for ages 21 and up</h2>
   <p>Confirm that you’re at least 21 to view these listings.</p>
   <div class="flex flex-wrap gap-3">
     <button type="button" class="btn" data-age-confirm hidden>I’m 21 or older</button>
@@ -173,6 +174,7 @@ ${breadcrumbs([['/', 'Home'], ['/explore/', 'Explore'], ...(sub && multi ? [[`/c
   </div>`}
   ${multi ? `<div class="wrap subnav">${[`<a href="/c/${cat.slug}/" class="${!sub ? 'on' : ''}">All ${esc(cat.label.toLowerCase())}</a>`, ...cat.subs.map((s) => `<a href="/c/${cat.slug}/${s.slug}/" class="${sub && sub.slug === s.slug ? 'on' : ''}">${s.emoji} ${esc(s.label)} <small>${directory.filter((b) => inSection(b, cat.slug, s.slug)).length}</small></a>`)].join('')}</div>` : ''}
 </section>
+${cat.slug === 'home-services' && !sub ? '<div class="wrap"><a class="btn btn-ghost" href="/apps/contractors/">Open the Columbus Contractors app</a></div>' : ''}
 ${spotlightSection({ title: `In the spotlight: ${title.toLowerCase()}`, only: (b) => b.cat === cat.slug && (!sub || b.sub === sub.slug) })}
 ${refine(items, { subs: multi && !sub ? cat.subs : null })}
 ${views ? viewBar(title) : ''}
@@ -190,7 +192,7 @@ ${viewData(items)}` : ''}
 </section>
 </main>
 ${footer()}`;
-  return page({ title: `${title} in Columbus, Indiana | Heart of Columbus`, description: `${cat.blurb} ${items.length} independent ${title.toLowerCase()} in Columbus, Indiana, with phone numbers, maps and hours where listed.`, body: ageRestricted ? smokeAgeGate(body) : body, scripts: ['site.js', 'list.js', ...(views ? ['views.js'] : []), ...(ageRestricted ? ['smoke-age-gate.js'] : [])], styles, assets });
+  return page({ title: `${title} in Columbus, Indiana | Heart of Columbus`, description: `${cat.blurb} ${items.length} independent ${title.toLowerCase()} in Columbus, Indiana, with phone numbers, maps and hours where listed.`, body: ageRestricted ? smokeAgeGate(body) : body, ld: [itemListLd(`${title} in Columbus, Indiana`, items.map((b) => [b.name, `/b/${b.slug}/`]))], scripts: ['site.js', 'list.js', ...(views ? ['views.js'] : []), ...(ageRestricted ? ['smoke-age-gate.js'] : [])], styles, assets });
 }
 
 function areaPage(area, { assets }) {
@@ -225,7 +227,7 @@ ${CATEGORIES.filter((c) => cats[c.slug])
 </section>
 </main>
 ${footer()}`;
-  return page({ title: `${area.label}, Columbus, Indiana | Heart of Columbus`, description: `${area.blurb} ${items.length} independent businesses in ${area.label}, Columbus, Indiana.`, body, scripts: ['site.js', 'hub.js'], styles, assets });
+  return page({ title: `${area.label}, Columbus, Indiana | Heart of Columbus`, description: `${area.blurb} ${items.length} independent businesses in ${area.label}, Columbus, Indiana.`, body, ld: [itemListLd(`Businesses in ${area.label}, Columbus, Indiana`, items.map((b) => [b.name, `/b/${b.slug}/`]))], scripts: ['site.js', 'hub.js'], styles, assets });
 }
 
 // Stories tagged with this business, newest first (content/stories/).
@@ -279,10 +281,11 @@ function bizPage(b, { assets }) {
   const tier = tierOf(b.slug);
   const pal = tier === 'member' ? paletteFor(b.slug, cat.color) : null;
   const fnum = tier === 'member' ? founderNumber(b.slug, (s) => directory.some((x) => x.slug === s)) : 0;
-  // Media follows businessMedia() only: a real approved photo, an approved
-  // logo in a small identity slot, or nothing. No art stands in for a business.
+  // Business photos and logos use their approved media records. The painted
+  // profile sticker is editorial artwork.
   const bm = businessMedia(b.slug);
   const logo = media?.logo ? `<img class="biz-logo-mark" src="${mediaSrc(b.slug, media.logo)}" width="${media.logo.width}" height="${media.logo.height}" alt="${esc(media.logo.alt)}" decoding="async">` : '';
+  const profile = businessIllustration(b.slug, { profile: true });
   const near = b.ll
     ? directory.filter((x) => x.slug !== b.slug && x.ll).map((x) => [km(b.ll, x.ll), x]).sort((a, c) => a[0] - c[0]).slice(0, 12).map((x) => x[1])
     : [];
@@ -292,17 +295,23 @@ function bizPage(b, { assets }) {
 ${header(cat.slug)}
 <main id="main" class="tier-${tier}${cisco ? ' cisco-listing' : ''}"${pal ? ` style="--b:${pal.brand};--b-on:${pal.on};--b-deep:${pal.deep};--b-paper:${pal.paper};--b-acc:${pal.accent}${pal.font ? `;--b-font:'${pal.font}'` : ''}"` : ''}>
 ${breadcrumbs([['/', 'Home'], [`/c/${cat.slug}/`, cat.label], ...(cat.subs.length > 1 ? [[`/c/${cat.slug}/${sub.slug}/`, sub.label]] : []), ['', b.name]])}
+<div class="wrap biz-return" hidden><a href="/explore/" data-back-to-results>Back to results</a></div>
 <section class="wrap biz">
   <div class="biz-main">
     <div class="biz-head${cisco ? ' cisco-room' : ''}"${cisco ? ' data-cisco-room' : ''}>
       ${cisco ? ciscoRoomBackdrop() + '<div class="cisco-copy">' : ''}
-      <p class="kicker"><a href="/c/${cat.slug}/${cat.subs.length > 1 ? sub.slug + '/' : ''}">${esc(sub.label)}</a>${area ? ` · <a href="/n/${area.slug}/">${esc(area.label)}</a>` : ''}</p>
-      ${tier === 'member' ? `<p class="brand-line"><a class="brand-ribbon" href="/founders-club/">★ Founding Member #${fnum}</a></p>` : ''}
-      <div class="biz-id">${cisco ? '<h1>Cisco’s <span>Barber Shop</span></h1>' : `${logo || businessIllustration(b.slug)}<h1>${t(b.name)}</h1>`}</div>
-      ${cisco ? '<p class="biz-type">Haircuts, beard trims and hot towel shaves. Walk in or call to book.</p>' : `<p class="biz-type">${t(b.type)}</p>`}
+      <div class="biz-id${profile ? ' has-profile' : ''}">
+        ${profile ? `<div class="biz-profile" aria-hidden="true">${profile}</div>` : ''}
+        <div class="biz-name">
+          <p class="kicker"><a href="/c/${cat.slug}/${cat.subs.length > 1 ? sub.slug + '/' : ''}">${esc(sub.label)}</a>${area ? ` · <a href="/n/${area.slug}/">${esc(area.label)}</a>` : ''}</p>
+          ${tier === 'member' ? `<p class="brand-line"><a class="brand-ribbon" href="/founders-club/">★ Founding Member #${fnum}</a></p>` : ''}
+          ${cisco ? '<h1>Cisco’s <span>Barber Shop</span></h1>' : `<h1>${t(b.name)}</h1>`}
+          ${cisco ? '<p class="biz-type">Haircuts, beard trims and hot towel shaves. Walk in or call to book.</p>' : `<p class="biz-type">${t(b.type)}</p>`}
+          ${logo}
+        </div>
+      </div>
       <div class="bz-tags">${b.member ? '<a class="tag tag-member" href="#member-note">★ Founding Member</a>' : ''}${tier === 'claimed' ? '<span class="tag tag-claimed">✓ Claimed by the owner</span>' : ''}${tier === 'listed' ? '<a class="tag tag-outline" href="#claim-card">Outline listing</a>' : ''}${SPOTLIGHT_SLUGS.has(b.slug) ? (spotFor(b.slug)?.picks.length ? '<a class="tag tag-spot" href="#owners-picks">★ Spotlight</a>' : '<span class="tag tag-spot">★ Spotlight</span>') : ''}${b.demo ? '<span class="tag tag-hot">Order direct (demo)</span>' : ''}${b.heritage ? '<span class="tag">Columbus original</span>' : ''}${b.dora ? '<span class="tag tag-dora">Social District: drinks to go</span>' : ''}${b.building ? `<a class="tag tag-history" href="#building">🏛 ${esc(b.building.name)}, ${esc(b.building.built)}</a>` : ''}${b.before ? `<a class="tag tag-history" href="#building">Before: ${esc(b.before.was)}</a>` : ''}${b.also.map((a) => `<a class="tag tag-go" href="#also-${a.cat}">${catBySlug[a.cat].emoji} ${esc(a.title)}</a>`).join('')}<span class="tag tag-plain">Independent</span></div>
       ${b.hours ? `<p class="open-badge biz-open" data-open-now='${JSON.stringify(b.hours)}' hidden></p>` : ''}
-      ${reviews ? `<div class="biz-reviews">${reviews}<a href="/reviews/#${b.slug}">Review links</a></div>` : ''}
       <div class="biz-actions" role="group" aria-label="Business actions">
         ${b.order.map((o, i) => `<a class="btn${i ? ' btn-ghost' : ''}" href="${esc(tagFor(b, o.url, 'order'))}"${hocAttr(b.slug, 'order')} target="_blank" rel="noopener">${svg('store')} Order online${b.order.length > 1 ? ` (${esc(o.label)})` : ''}</a>`).join('')}
         ${b.book.map((o, i) => `<a class="btn${b.order.length || i ? ' btn-ghost' : ''}" href="${esc(tagFor(b, o.url, 'book'))}"${hocAttr(b.slug, 'book')} target="_blank" rel="noopener">${svg('store')} Book online${b.book.length > 1 ? ` (${esc(o.label)})` : ''}</a>`).join('')}
@@ -321,10 +330,12 @@ ${breadcrumbs([['/', 'Home'], [`/c/${cat.slug}/`, cat.label], ...(cat.subs.lengt
         <button type="button" class="btn btn-ghost" data-save="${b.slug}" aria-pressed="false">${svg('heart')} <span data-save-label>Save</span></button>
         <button type="button" class="btn btn-ghost" data-share="${esc(b.name)}">${svg('share')} Share</button>
       </div>
+      ${reviews ? `<div class="biz-reviews">${reviews}<a href="/reviews/#${b.slug}">Review links</a></div>` : ''}
       ${b.dora ? `<p class="direct-note dora-note">🥤 <span>On the city’s list of Downtown Columbus Social District businesses (checked October 2026). If you are 21 or older you can leave with a drink in a Social District cup, 10 AM to midnight. <a href="/visit/#social-district">The rules</a></span></p>` : ''}
       ${buildingNote(b)}
       ${b.added?.soon ? `<p class="direct-note">🚧 <span>Coming soon. Not open yet; we will add hours and an address when it opens.</span></p>` : ''}
       ${b.added?.tie ? `<p class="direct-note member-note">★ <span>${esc(b.added.tie)}</span></p>` : ''}
+      ${FAMILY.some((f) => f.slug === b.slug) ? `<p class="direct-note kin-note">🤝 <span>Also from the same family: ${familyBeside(b.slug).map((f) => `<a href="${esc(f.slug ? `/b/${f.slug}/` : familyHref(f))}">${esc(f.name)}</a>${f.adult ? ' (21+)' : ''}`).join(', ')}.</span></p>` : ''}
       ${b.kin.map((k) => { const o = directory.find((x) => x.slug === k.slug); return o ? `<p class="direct-note kin-note">🤝 <span>${esc(k.label)}: <a href="/b/${o.slug}/">${t(o.name)}</a>, ${esc(k.about || o.type.charAt(0).toLowerCase() + o.type.slice(1))}.</span></p>` : ''; }).join('')}
       ${boostNote(b)}
       ${b.member ? `<p class="direct-note member-note" id="member-note">★ <span>${esc(b.name)} is a Founding Member. It pays Heart of Columbus $${PRICE} a month for a website we keep up to date and a featured spot in its category, and has no say in what we write. <a href="/founders-club/">About the Founders Club</a></span></p>` : ''}
@@ -332,21 +343,26 @@ ${breadcrumbs([['/', 'Home'], [`/c/${cat.slug}/`, cat.label], ...(cat.subs.lengt
       ${cisco ? '</div><small class="cisco-scene-note">Barbershop illustration</small>' + ciscoRoomControl : ''}
     </div>
     ${bm.state === 'photo' ? `<figure class="biz-figure" data-media="photo">
-      <img class="biz-photo" src="${bm.src}" width="${bm.width}" height="${bm.height}" alt="${esc(bm.alt)}" fetchpriority="high" decoding="async" onerror="${MEDIA_FAIL}">
+      <img class="biz-photo" src="${bm.src}" width="${bm.width}" height="${bm.height}" alt="${esc(bm.alt)}" loading="lazy" decoding="async" onerror="${MEDIA_FAIL}">
       <figcaption class="fine biz-credit">${esc(bm.credit)}, shown with permission.</figcaption>
       ${stickerAt(b, media, 'cover')}
     </figure>` : ''}
   </div>
   <aside class="biz-side">
     <div class="side-card${cisco ? ' cisco-visit' : ''}">
-      <iframe title="Map of ${esc(b.name)}" loading="lazy" src="https://www.google.com/maps?q=${q}&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe>
-      <div class="side-body">
+      <div class="side-body biz-visit-details">
+        <h2>${b.address ? 'Visit and contact' : 'Location and contact'}</h2>
         ${b.address ? `<p class="side-addr">${svg('pin', 'ic-sm')} ${t(b.address)}${b.own?.where ? `<br><span>${esc(b.own.where)}</span>` : ''}<br><span>Columbus, Indiana</span></p>` : '<p class="side-addr">Columbus, Indiana. Address not listed publicly.</p>'}
         <p class="fine pin-note" data-pin="${placeFromBusiness(b).location.geo}">${esc(PIN_NOTE[placeFromBusiness(b).location.geo])}</p>
         ${b.phone ? `<p>${svg('phone', 'ic-sm')} <a href="${tel(b.phone)}">${esc(b.phone)}</a></p>` : '<p class="muted">No public phone number in the listings we used. Try the map link for current contact details.</p>'}
         ${b.tempClosed ? '<p class="open-badge is-closed">Temporarily closed, per their Google listing</p>' : ''}
         ${b.hours ? `${hoursTable(b.hours)}<p class="fine"><span>${b.hoursFrom === 'own' ? `Hours and address from <a href="${esc(b.own.source)}" target="_blank" rel="noopener">their own website</a>, ${monthYear(b.own.checked)}` : 'Hours from their Google listing, October 2026'}. Holidays can differ; call ahead.</span></p>` : ''}
         ${attrBlock(b)}
+        ${b.address ? `<details class="biz-map" data-biz-map>
+          <summary>${svg('pin', 'ic-sm')} Show map</summary>
+          <template><iframe title="Map of ${esc(b.name)}" src="https://www.google.com/maps?q=${q}&amp;output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe></template>
+          <a href="${mapsLink(b)}" target="_blank" rel="noopener">Open in Google Maps</a>
+        </details>` : ''}
       </div>
     </div>
     ${tier === 'listed' ? `<div class="side-card claim" id="claim-card">
@@ -474,7 +490,7 @@ ${header(saved ? 'saved' : 'explore')}
       <select data-ex-sort aria-label="Sort"><option value="match">Best match</option><option value="az">A to Z</option><option value="za">Z to A</option><option value="area">By neighborhood</option><option value="near">Nearest to me</option>${saved ? '<option value="walk">Walking order</option>' : ''}</select><p class="fine" data-ex-near-msg hidden></p>
     </aside>
     <section class="ex-main">
-      <div class="ex-bar"><p data-ex-count aria-live="polite"></p><button type="button" class="pill ex-filters-btn" data-ex-toggle aria-controls="ex-side" aria-expanded="false">Filters</button></div>
+      <div class="ex-bar"><p data-ex-count tabindex="-1" aria-live="polite"></p><button type="button" class="pill ex-filters-btn" data-ex-toggle aria-controls="ex-side" aria-expanded="false">Filters</button></div>
       <div class="ex-map" data-ex-map hidden>
         ${saved ? '' : `<div class="now-bar" data-now-bar hidden><p data-now-msg aria-live="polite">Open now, nearest first.</p><div class="chips">${NOW_CATS.map((k) => { const c = CATEGORIES.find((x) => x.slug === k); return `<button type="button" class="pill" data-now-cat="${k}" aria-pressed="false">${c.emoji} ${esc(c.label)}</button>`; }).join('')}</div><a class="fine" href="/explore/?view=map" data-now-exit>Leave near me now</a></div>`}
         <div class="map-layers" role="group" aria-label="Show on the map">${LAYERS.map(([k, l]) => `<label class="check map-layer map-layer-${k}"><input type="checkbox" data-layer="${k}"${k === 'z' ? '' : ' checked'}> ${esc(l)}</label>`).join('')}</div>
@@ -485,6 +501,25 @@ ${header(saved ? 'saved' : 'explore')}
       <div class="empty" data-ex-empty hidden><img src="/art/${saved ? 'empty-saved' : 'empty-search'}.webp" alt="" width="180" height="180">${saved ? '<p>Nothing saved yet. Tap the heart on any place to keep it here.</p><a class="btn" href="/explore/">Start exploring</a>' : '<p data-ex-why>Nothing matches those filters.</p><div class="btns" data-ex-recover></div>'}</div>
     </section>
   </div>
+  <div class="compare-tray" data-compare-tray role="group" aria-label="Selected businesses" hidden>
+    <div class="compare-tray-copy">
+      <strong data-compare-count></strong>
+      <ul data-compare-selection></ul>
+      <p class="fine" data-compare-limit hidden>Remove a business to add another.</p>
+    </div>
+    <div class="compare-actions">
+      <button type="button" class="btn btn-sm btn-ghost" data-compare-clear>Clear</button>
+      <button type="button" class="btn btn-sm" data-compare-open aria-haspopup="dialog" disabled>Compare businesses</button>
+    </div>
+  </div>
+  <p class="sr-only" role="status" data-compare-status></p>
+  <dialog class="compare-dialog" data-compare-dialog aria-labelledby="compare-title">
+    <div class="compare-heading">
+      <h2 id="compare-title">Compare businesses</h2>
+      <form method="dialog"><button type="submit" class="btn btn-sm btn-ghost" autofocus>Close</button></form>
+    </div>
+    <div class="compare-scroll" data-compare-table tabindex="0" role="region" aria-label="Side by side comparison"></div>
+  </dialog>
 </main>
 ${footer()}`;
   return page({
@@ -569,6 +604,7 @@ ${header('order')}
     <img src="/img/field-guide-stickers/order-ticket.webp" width="96" height="96" style="object-fit:contain" alt="" loading="lazy" decoding="async">
     <h1>Order straight from Columbus.<br><span class="hl">Skip the middleman.</span></h1>
     <p class="lede">These businesses already run their own online ordering, booking or store. Every button here goes to their own page, so they keep the whole ticket and the customer. No delivery-app markup, no commission to us.</p>
+    <p><a class="btn btn-ghost" href="/apps/food/">Open the Columbus Food app</a></p>
     <div class="order-stats"><a href="#order"><b>${order.length}</b> order online</a><a href="#book"><b>${book.length}</b> book online</a><a href="#shop"><b>${shops.length + stores.length}</b> shop online</a></div>
   </div>
 </section>
@@ -583,7 +619,7 @@ ${stores.length ? `<section class="wrap list" id="stores"><div class="sec-head">
 <section class="wrap list" id="book"><div class="sec-head"><p class="kicker">Appointments</p><h2>Book online</h2></div>${listGrid(book)}</section>
 </main>
 ${footer()}`;
-  return page({ title: 'Order, book and shop direct | Heart of Columbus', description: 'Columbus, Indiana businesses you can order from, book or shop online directly, with no app in the middle.', body, scripts: ['site.js', 'cart.js'], styles, assets });
+  return page({ title: 'Order, book and shop direct | Heart of Columbus', description: 'Columbus, Indiana businesses you can order from, book or shop online directly, with no app in the middle.', body, ld: [itemListLd('Order, book and shop direct in Columbus', [...new Map([...order, ...book, ...shops, ...stores].map((b) => [b.slug, b])).values()].map((b) => [b.name, `/b/${b.slug}/`]))], scripts: ['site.js', 'cart.js'], styles, assets, head: '<link rel="manifest" href="/order/manifest.webmanifest">' });
 }
 
 // The sticker set: the whole illustration family in one place, with what

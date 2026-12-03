@@ -3,6 +3,36 @@
 Directory + five storefront demos for independent businesses in Columbus,
 Indiana. A pitch, not a live service. See README.md.
 
+## Publishing: `main` is not the live site
+
+Every production deploy on Netlify costs 15 credits. The Pro plan includes
+3,000 a month, and this repo alone made 159 production deploys from Nov 3 to
+Nov 26, one per merge. The team ran out on 2026-11-26 and Netlify paused every
+site Jake runs. Deploy Previews and branch deploys cost nothing, so (Jake,
+2026-11-26):
+
+- **Merging to `main` publishes nothing.** It makes a free branch deploy at
+  `main--heartofcolumbus.netlify.app` (noindex, behind team login), and pull
+  requests still get their free Deploy Preview.
+- **heartofcolumbus.shop builds only from `live`**, and so does Cisco's
+  (`ciscos-barber-shop`). The Publish workflow (`.github/workflows/publish.yml`)
+  moves `live` up to `main` in batches: as soon as **5 site changes** are
+  waiting, or the oldest has waited **4 hours**, whichever comes first. One
+  publish is one production deploy, however many pull requests it carries.
+  Jake said a daily publish was too slow (2026-11-26); the two numbers are
+  `BATCH_SIZE` and `MAX_WAIT_HOURS` at the top of the workflow.
+- **Urgent fixes go out at once:** put `[publish]` in the pull request title
+  (a wrong phone number, hours, a closed business), or press Actions > Publish
+  to the live site > Run workflow. Don't use it for anything that can wait
+  four hours.
+- **Docs and tests never publish on their own.** A merge touching only docs/,
+  tests/, research/, .github/, art-source/, README.md or CLAUDE.md is not
+  counted and rides along with the next real change.
+- **Never commit on `live` or push to it by hand.** It only ever fast-forwards
+  to `main`, and the workflow refuses to publish if it cannot.
+- A merged pull request is not live until the next publish. Say so when you
+  report one as done.
+
 ## Standing rules
 
 - **No visible dashes anywhere a person reads** (repo owner's directive): no em
@@ -37,9 +67,13 @@ Indiana. A pitch, not a live service. See README.md.
 - **Owner words and deals come only from owners** (`src/data/owner-words.mjs`):
   sent through the claim form, entered by hand with `sent` and `confirmed`,
   published as written; every deal has `ends` and comes down by itself.
+  The authenticated Deals tab at /newsroom/desk/ can publish confirmed offers
+  to /deals/ immediately, with dates interpreted in Columbus time.
 - **Founding Members pay us, so the badge is a disclosure.**
   `src/data/members.mjs` is empty until an owner agrees and pays ($20 a month,
-  20 founding spots since 2026-11-26, up from 10). A member gets the "★ Founding Member" tag on its card
+  20 founding spots since 2026-11-27, up from 10; every member is
+  grandfathered into every feature, the small business ERP included,
+  "promised and guaranteed" in Jake's words: `FOUNDER_PROMISE`). A member gets the "★ Founding Member" tag on its card
   and page, first place in its category list, and a disclosure line on its
   page and on any story tagging it (`src/news/disclosure.mjs`). Search
   ranking never reads membership, and the free listing never depends on it.
@@ -54,6 +88,14 @@ Indiana. A pitch, not a live service. See README.md.
   it. It stops on `until` (rows also come down in the browser). Search ranking
   never reads it, nor does anything we write. Rates are Jake's to set; the
   owners page says "Ask about rates" until then. tests/promotions.test.mjs.
+- **The publisher's own businesses: `src/data/family.mjs`.** Crossroads, Ship
+  It With AI, Kawaii Katz and Legal Leaf show in every footer ("Also from the
+  publisher"), on /about/ and beside each other's listings, always with the tie
+  said in the same place, links tagged `utm_campaign=family`, Legal Leaf
+  labeled 21+. Kawaii Katz and Legal Leaf never point at each other
+  (`familyBeside`). A story tagging one discloses it (kind `own`). Never let
+  family status touch ranking or sort. docs/cross-promotion.md is the audit;
+  tests/family.test.mjs.
 - **Owner picks come only from owners.** With none sent, no picks box shows at
   all (no placeholder rows); the business's own page gets a one-line invitation.
 - **Public events only.** `access()` in `src/event-feeds.mjs` reads a listing's
@@ -82,8 +124,9 @@ Indiana. A pitch, not a live service. See README.md.
   most hours and hides closed cards (never removes them), so they return when
   they open.
 - **Art loads as WebP.** Export the PNG as art-source/README.md says, then run
-  `python3 scripts/art-webp.py`; pages point at the `.webp`. The Sentinels app
-  icons stay PNG. JS and CSS are cached for a year because every reference
+  `python3 scripts/art-webp.py`; pages point at the `.webp`. App icons
+  (`*-app-icon-*`) stay PNG; `python3 scripts/app-icons.py` draws the Columbus
+  app icons that had none. JS and CSS are cached for a year because every reference
   carries `?v=<hash>`; a test fails on one that doesn't.
 - **No art stands in for a business.** Cards, business pages, spotlight,
   explore, saved, map/table views and Spin show a real approved photo or no
@@ -260,8 +303,19 @@ Indiana. A pitch, not a live service. See README.md.
   from those alone, and nothing reaches an edition until the publisher
   approves it (`blockers()` refuses a `[CHECK]`, a missing source or a
   dash). The model never invents a quote, a person, a number or a source.
-  The morning job drafts the approved desk edition when there is one, and
-  never sends. docs/morning-paper.md is the routine.
+  Two editions a day, every day, and they SEND on schedule unless the
+  publisher presses Hold (Jake's decision, 2026-11-27): the morning (draft
+  and note 6:15 AM, sent 6:45) and the evening (draft and note 5:30 PM, sent
+  6:00), each to its own Resend topic so readers choose morning, evening or
+  both (`src/news/paper-mail.mjs`, `netlify/functions/newsletter.mjs` and
+  `newsletter-evening.mjs`, Hold at `/api/hold`). An edition carries the
+  desk's approved pieces and its "Up the road" IndyStar link (pasted by the
+  publisher, never fetched), or with nothing approved the automatic edition,
+  built only from published stories, our own data and first-hand public
+  sources, with no writing help unattended. It needs the weather plus one
+  more section or it is skipped. Overnight leads (`src/news/gather.mjs`) keep
+  only a title, link and date from first-hand public sources, never another
+  newsroom. docs/morning-paper.md is the routine.
   Third exception, granted by the owner on 2026-11-24: first drafts of the
   news slots in the print edition (`content/print/<edition>/`), for the
   publisher to read, rewrite and approve. Only from sources read in that

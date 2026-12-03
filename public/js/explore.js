@@ -17,7 +17,7 @@
     var name = (st.sort === 'walk' && b._i ? '<span class="walk-n">' + b._i + '</span>' : '') + esc(b.n);
     var extra = st.sort === 'near' && me && b._d < Infinity ? ' · <b>' + (b._d < 0.1 ? 'right here' : b._d.toFixed(1) + ' mi') + '</b>' : '';
     var tags = b.m || b.d || b.h || b.o || b.k || b.f ? '<div class="bz-tags">' + (b.m ? '<span class="tag tag-member">★ Founding Member</span>' : '') + (b.o ? '<span class="tag tag-go">Order online</span>' : '') + (b.k ? '<span class="tag tag-go">Book online</span>' : '') + (b.f ? '<span class="tag tag-go">Shop online</span>' : '') + (b.d ? '<span class="tag tag-hot">Storefront demo</span>' : '') + (b.h ? '<span class="tag">Columbus original</span>' : '') + '</div>' : '';
-    return window.HoCCard(b, { area: AREA[b.r], name: name, typeExtra: extra, tags: tags });
+    return window.HoCCard(b, { area: AREA[b.r], name: name, typeExtra: extra, tags: tags, compare: true });
   }
 
 
@@ -41,6 +41,67 @@
   var parseDay = function (x) { var a = x.split('-').map(Number); return Date.UTC(a[0], a[1] - 1, a[2]); };
   var thisWeekend = function (e) { var s = parseDay(e.start), end = parseDay(e.end); return end >= today && Math.max(s, today, fri) <= Math.min(end, fri + 2 * DAY); };
   var PAGE = 48, shown = PAGE, all = [], map = null, layer = null, me = null;
+  var entryPath = location.pathname + location.search;
+  var navigation = performance.getEntriesByType('navigation')[0];
+  var visit = window.HoCResultVisit.read();
+  var explicitReturn = visit && visit.returning && visit.path === entryPath
+    && document.referrer === location.origin + '/b/' + visit.slug + '/';
+  var returnState = explicitReturn ? visit
+    : navigation && navigation.type === 'back_forward' && history.state && history.state.hocResult;
+  if (explicitReturn) window.HoCResultVisit.write(null);
+  if (returnState && returnState.path === entryPath) {
+    shown = Math.max(PAGE, Number(returnState.shown) || PAGE);
+  } else {
+    returnState = null;
+  }
+
+  var directoryReady = false, locatingForReturn = Boolean(returnState && st.sort === 'near');
+  function finishReturn() {
+    if (!directoryReady || locatingForReturn) return;
+    returnToCard(returnState);
+    returnState = null;
+  }
+
+  function returnToCard(state) {
+    if (!state) return;
+    requestAnimationFrame(function () {
+      var card = $$('[data-ex-grid] [data-slug]').find(function (el) { return el.dataset.slug === state.slug; });
+      var link = card && $('.bz-name a', card);
+      var target = link || $('[data-ex-count]');
+      target.focus({ preventScroll: true });
+      var useScroll = state.useScroll || state.fromMap;
+      if (link && !useScroll) {
+        window.scrollBy({ top: card.getBoundingClientRect().top - state.offset, behavior: 'instant' });
+      } else if (!useScroll) {
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      } else {
+        window.scrollTo({ top: state.scroll, behavior: 'instant' });
+      }
+    });
+  }
+
+  root.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target.closest('[data-ex-grid] a, [data-ex-map] .pop-name, [data-compare-dialog] thead a');
+    if (!link || link.origin !== location.origin) return;
+    var match = link.pathname.match(/^\/b\/([a-z0-9-]+)\/$/);
+    if (!match) return;
+    var card = link.closest('[data-ex-grid] [data-slug]');
+    var state = {
+      path: location.pathname + location.search,
+      slug: match[1],
+      shown: shown,
+      offset: card ? card.getBoundingClientRect().top : 0,
+      scroll: window.scrollY,
+      useScroll: !card,
+    };
+    history.replaceState(Object.assign({}, history.state, { hocResult: state }), '');
+    window.HoCResultVisit.write(state);
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && history.state) returnToCard(history.state.hocResult);
+  });
+
   var dist = function (a, b) {
     var r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
     var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
@@ -48,18 +109,25 @@
   };
   function locate() {
     var msg = $('[data-ex-near-msg]');
-    if (!navigator.geolocation) { msg.textContent = 'Your browser can’t share a location.'; msg.hidden = false; return; }
+    if (!navigator.geolocation) { msg.textContent = 'Your browser can’t share a location.'; msg.hidden = false; finishLocate(); return; }
     msg.textContent = 'Finding you…'; msg.hidden = false;
     navigator.geolocation.getCurrentPosition(function (p) {
       me = [p.coords.latitude, p.coords.longitude];
       msg.textContent = dist(me, [39.2014, -85.9214]) > 40 ? 'You look far from Columbus, so distances are from where you are now.' : 'Sorted by distance from you. Your location stays on your device.';
       nowMsg(dist(me, [39.2014, -85.9214]) > 40 ? 'Open now. You look far from Columbus, so this shows the whole town.' : 'Open now, nearest to you first. Your location stays on your device.');
       render();
+      finishLocate();
     }, function () {
       msg.textContent = 'Location is off, so we sorted by best match instead.'; st.sort = 'match'; $('[data-ex-sort]').value = 'match';
       nowMsg('Location is off, so this is everything open now, A to Z.');
       render();
+      finishLocate();
     }, { maximumAge: 300000, timeout: 10000 });
+  }
+
+  function finishLocate() {
+    locatingForReturn = false;
+    finishReturn();
   }
 
   function nowMsg(t) { var el = $('[data-now-msg]'); if (el && st.now) el.textContent = t; }
@@ -75,7 +143,8 @@
     if (st.open && !st.now) p.set('open', '1');
     if (st.now) { p.set('now', '1'); p.delete('sort'); }
     if (st.layers.join(',') !== 'b,l,e') p.set('layers', st.layers.join(','));
-    history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+    var url = location.pathname + (p.toString() ? '?' + p : '');
+    if (url !== location.pathname + location.search) history.replaceState(null, '', url);
   }
 
   // Home section, or one its own website says it also serves (xc: [[cat, sub]]).
@@ -119,6 +188,89 @@
     return out.concat(rest);
   }
 
+  var compareKey = 'hoc-compare';
+  var compared = [];
+  try {
+    var savedComparison = JSON.parse(sessionStorage.getItem(compareKey));
+    if (Array.isArray(savedComparison)) compared = Array.from(new Set(savedComparison)).slice(0, 3);
+  } catch (_) { /* Compare also works with storage disabled. */ }
+
+  var compareTray = $('[data-compare-tray]');
+  var compareOpen = $('[data-compare-open]');
+  var compareDialog = $('[data-compare-dialog]');
+
+  function comparedBusinesses() {
+    return compared.map(function (slug) { return all.find(function (b) { return b.s === slug; }); }).filter(Boolean);
+  }
+
+  function paintCompare(message, atLimit) {
+    var selected = comparedBusinesses();
+    compareTray.hidden = !selected.length;
+    root.classList.toggle('has-comparison', !!selected.length);
+    compareOpen.disabled = selected.length < 2;
+    $('[data-compare-count]').textContent = selected.length + ' of 3 selected';
+    $('[data-compare-limit]').hidden = !atLimit;
+    $('[data-compare-selection]').innerHTML = selected.map(function (b) {
+      return '<li><button type="button" data-compare-remove="' + esc(b.s) + '" aria-label="Remove ' + esc(b.n) + ' from comparison">' + esc(b.n) + ' <span aria-hidden="true">×</span></button></li>';
+    }).join('');
+    $$('[data-compare-id]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(compared.includes(button.dataset.compareId)));
+    });
+    if (message) $('[data-compare-status]').textContent = message;
+  }
+
+  function updateComparison(ids, message) {
+    compared = ids;
+    try { sessionStorage.setItem(compareKey, JSON.stringify(compared)); } catch (_) { /* The current selection remains usable. */ }
+    paintCompare(message);
+  }
+
+  root.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-compare-id], [data-compare-remove], [data-compare-clear]');
+    if (!button) return;
+    var slug = button.dataset.compareId || button.dataset.compareRemove;
+    var business = all.find(function (b) { return b.s === slug; });
+    if (button.hasAttribute('data-compare-clear')) {
+      updateComparison([], 'Comparison cleared.');
+    } else if (!business) {
+      return;
+    } else if (compared.includes(slug)) {
+      updateComparison(compared.filter(function (id) { return id !== slug; }), business.n + ' removed from comparison.');
+    } else if (compared.length < 3) {
+      updateComparison(compared.concat(slug), business.n + ' added to comparison.');
+    } else {
+      paintCompare('Three businesses selected. Remove one to add another.', true);
+    }
+    // Removing a tray chip destroys its button. Keep keyboard focus on the
+    // next available tray control or return it to the results when empty.
+    if (button.hasAttribute('data-compare-remove') || button.hasAttribute('data-compare-clear')) {
+      (compareTray.hidden ? $('[data-ex-count]') : $('[data-compare-remove]')).focus({ preventScroll: true });
+    }
+  });
+
+  compareOpen.addEventListener('click', function () {
+    var selected = comparedBusinesses();
+    if (selected.length < 2) return;
+    var rows = [
+      ['Business type', function (b) { return esc(b.y); }],
+      ['Location', function (b) { return esc([b.a, AREA[b.r]].filter(Boolean).join(', ') || 'Not listed'); }],
+      ['Hours now', function (b) {
+        var status = window.HoCOpen(b.t);
+        return b.closed ? 'Temporarily closed' : status ? esc(status.label) : 'Not listed';
+      }],
+      ['Phone', function (b) { return b.p ? '<a href="tel:+1' + b.p.replace(/\D/g, '') + '">' + esc(b.p) + '</a>' : 'Not listed'; }],
+      ['Online options', function (b) {
+        return [b.o && 'Order', b.k && 'Book', b.f && 'Shop'].filter(Boolean).join(', ') || 'Not listed';
+      }],
+    ];
+    $('[data-compare-table]').innerHTML = '<table class="compare-table"><thead><tr><th scope="col">Business</th>' +
+      selected.map(function (b) { return '<th scope="col"><a href="/b/' + esc(b.s) + '/">' + esc(b.n) + '</a></th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.map(function (row) {
+        return '<tr><th scope="row">' + row[0] + '</th>' + selected.map(function (b) { return '<td>' + row[1](b) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+    compareDialog.showModal();
+  });
+
   function counts() {
     var base = all.filter(function (b) { return (!st.area || b.r === st.area) && (!st.q || window.HoCMatch(b, st.q)); });
     $$('[data-n-cat]').forEach(function (el) {
@@ -136,6 +288,7 @@
     $('[data-ex-map]').hidden = !showMap;
     var art = $('[data-ex-art]'); if (art) art.hidden = showMap;
     $('[data-ex-grid]').innerHTML = list.slice(0, shown).map(card).join('');
+    paintCompare();
     $('[data-ex-more]').hidden = list.length <= shown;
     $('[data-ex-more]').textContent = 'Show ' + Math.min(PAGE, list.length - shown) + ' more';
     $$('[data-ex-cat]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.exCat === st.cat)); });
@@ -370,5 +523,5 @@
   });
   if (savedOnly) document.addEventListener('hoc:saved', render);
 
-  window.HoCDir().then(function (d) { all = d; render(); });
+  window.HoCDir().then(function (d) { all = d; compared = compared.filter(function (slug) { return all.some(function (b) { return b.s === slug; }); }); directoryReady = true; render(); finishReturn(); });
 })();

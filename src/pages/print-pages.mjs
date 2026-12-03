@@ -219,6 +219,8 @@ function storyMod(m, s = storyBy[m.slug]) {
   if (!s) throw new Error(`print: no published story ${m.slug}`);
   const cols = m.cols || m.span;
   const imgs = (s.images || []).slice(0, m.photos ?? 2);
+  const art = m.artwork;
+  const artwork = art ? `<figure class="pe-fig pe-story-art"><img src="${esc(art.file)}" width="${art.width}" height="${art.height}" alt="${esc(art.alt)}"><figcaption>${t(art.caption)}</figcaption></figure>` : '';
   const wanted = !imgs.length && m.photo ? photoFig(m.photo, 'pe-fig-lead') : '';
   const figs = imgs.map((im, i) => `<figure class="pe-fig pe-story-fig${i === 0 ? ' pe-fig-lead' : ''}"><img src="${esc(im.file)}" srcset="${esc(im.file)} 2000w" alt="${esc(im.alt)}"><figcaption>${t(im.caption || '')} <span class="pe-credit">Photo: ${t(im.credit)}</span></figcaption></figure>`).join('');
   const flowAttr = m.flow ? ` data-flow-to="${esc(m.flow)}"` : '';
@@ -227,7 +229,7 @@ function storyMod(m, s = storyBy[m.slug]) {
     <h2 class="pe-hed pe-hed-${m.span}">${t(s.headline)}</h2>
     ${s.dek ? `<p class="pe-dek">${t(s.dek)}</p>` : ''}
     ${byline(s.bylines, s.editor, ` · First published online ${esc(longDate(s.published))}`)}
-    ${figs ? `<div class="pe-figs pe-figs-${imgs.length}">${figs}</div>` : wanted}
+    ${artwork || (figs ? `<div class="pe-figs pe-figs-${imgs.length}">${figs}</div>` : wanted)}
     <div class="pe-text pe-prose" style="--cols:${cols}" data-fit="${m.flow ? 'flow' : 'report'}"${flowAttr}>${printHtml(s.html)}</div>
     <div class="pe-endnote">${s.methods ? `<p class="pe-methods">${t(s.methods)}</p>` : ''}${qr(s.href)}</div>
   </article>`;
@@ -492,13 +494,13 @@ const BOX = {
     <div class="pe-card-r"><p class="pe-card-t">Need help? <b>Call 211</b></p><ul>${FIRST.slice(2).map((f) => `<li><span>${t(f.label.replace(/, single adults|, families with kids/, (m) => (m.includes('adults') ? ', adults' : ', families')))}</span><b>${esc(f.number)}</b></li>`).join('')}</ul><p class="pe-card-f">Text your ZIP to 898-211 · Emergency 911</p></div>
   </div></section>`,
 
-  newsletter: () => `<section class="pe-box pe-newsletter"><h3>The paper, every morning</h3><p>A short email on weekday mornings: weather, stories and what’s on. Free.</p>${qr('/newsletter/', 'Sign up')}</section>`,
+  newsletter: () => `<section class="pe-box pe-newsletter"><h3>The paper, morning and evening</h3><p>A short email every morning and evening: weather, stories and what’s on. Free.</p>${qr('/newsletter/', 'Sign up')}</section>`,
 
   letters: () => `<section class="pe-box pe-letters"><h3>Write to us</h3><p>This is a prototype. Tell us what you would keep, what you would cut and what you would pay for. Letters to the editor, tips and corrections are welcome.</p><ul class="pe-plain"><li><b>Letters</b> ${esc(short(ORIGIN))}/letters</li><li><b>Tips</b> ${esc(short(ORIGIN))}/tips</li></ul>${qr('/letters/', 'Write a letter')}</section>`,
 
   answers: () => `<section class="pe-box pe-answers"><h3>Answers</h3><div class="pe-ans-row"><div><h4>Crossword</h4>${cwGrid(CW, true)}</div><div><h4>Word search</h4>${wsGrid(WS, true)}</div></div><p><b>Where in Columbus?</b> ${t(PHOTOS.library.title)}, 536 Fifth Street.</p></section>`,
 
-  founders: () => `<section class="pe-box pe-ad"><p class="pe-ad-tag">From Heart of Columbus, an ad for ourselves</p><h3>Own a local business? Be a Founder.</h3><p>The Founders Club is the local owners launching Heart of Columbus with us: your own website, kept current, and every new tool we build, for $${PRICE} a month. ${Math.max(0, SPOTS - Object.keys(MEMBERS).length)} of ${SPOTS} founding spots open. Cancel any time.</p><p><b>Your free listing never depends on it.</b></p>${qr('/founders-club/', 'Learn more')}</section>`,
+  founders: () => `<section class="pe-box pe-ad"><p class="pe-ad-tag">From Heart of Columbus, an ad for ourselves</p><h3>Own a local business? Be a Founder.</h3><p>The Founders Club is the local owners launching Heart of Columbus with us: your own website, kept current, and every new tool we build, for $${PRICE} a month. ${Math.max(0, SPOTS - Object.keys(MEMBERS).length)} of ${SPOTS} founding spots open, grandfathered into every feature we build, the small business ERP included. Cancel any time.</p><p><b>Your free listing never depends on it.</b></p>${qr('/founders-club/', 'Learn more')}</section>`,
 
   colophon: () => {
     const credits = [...new Set([...E.gathers.map((g) => g[2]).filter(Boolean), 'aerial', 'library', ...E.pages.flatMap((p) => p.rows.flatMap((r) => r.mods.flatMap((x) => x.photos && Array.isArray(x.photos) ? x.photos : [])))])].filter((k) => PHOTOS[k]).map((k) => {
@@ -629,8 +631,10 @@ function coloringCard(id) {
   const art = COLORING[id];
   if (!art) throw new Error(`print: unknown coloring panel ${id}`);
   const portrait = `/print-media/coloring-${id}-portrait.webp`;
+  const wide = art.widePrint;
+  const printImage = wide ? `<img class="pe-color-print" src="/print-media/coloring-${id}-wide.webp" width="${wide.width}" height="${wide.height}" style="--pe-color-aspect:${wide.width} / ${wide.height}" alt="${esc(art.alt)}">` : '';
   return `<aside class="pe-color-card pe-color-portrait" data-coloring="${id}">
-    <img src="${portrait}" srcset="${portrait} 1x" width="880" height="1760" alt="${esc(art.alt)}">
+    <img${wide ? ' class="pe-color-read"' : ''} src="${portrait}" srcset="${portrait} 1x" width="880" height="1760" alt="${esc(art.alt)}">${printImage}
     <div><p class="pe-card-label">Color Indiana · ${t(art.place)}</p><h3>${t(art.title)}</h3><p>${t(art.note)}</p></div>
   </aside>`;
 }
@@ -650,7 +654,7 @@ function readingExtras(m) {
 const HOUSE = [
   ['tips', 'Know something we should?', 'Tell us. A reporter reads every tip, and we never print your name without asking.', '/tips/', 'Send a tip'],
   ['byb', 'Back YOUR Blue', 'Tell Columbus about the person who served you: an officer, an EMT, a dispatcher, a veteran.', BYB_HREF, 'Tell us about your Blue'],
-  ['newsletter', 'The paper, every morning', 'A short free email on weekday mornings: weather, stories and what’s on.', '/newsletter/', 'Sign up'],
+  ['newsletter', 'The paper, morning and evening', 'A short free email every morning and evening: weather, stories and what’s on.', '/newsletter/', 'Sign up'],
   ['history', 'Every story here is online', 'With its sources, its writer and its editor, and corrections when we make them.', '/history/', 'Read our history'],
   ['help', 'Find help in Columbus', 'Find local food, shelter and rent resources. Indiana 211’s online directory is available anytime.', '/help/', 'Help in Columbus'],
   ['events', 'What’s on this week', 'The library, the parks and the season’s big nights, kept current every day.', '/events/', 'See this week'],
@@ -684,7 +688,7 @@ export function readiness() {
 
 // Things only a person can do before the run goes to the printer.
 export const TODO = [
-  ['Back YOUR Blue', 'The story quotes Jake saying “you never gave me shit for it, Dad.” Decide whether the friends and family edition prints it as written. Page 8 also has room for a photo of Kevin Lee Kennedy, from the family.'],
+  ['Back YOUR Blue', 'The story quotes Jake saying “you never gave me shit for it, Dad.” Decide whether the friends and family edition prints it as written.'],
   ['Photos', 'The front page lead uses a Wikimedia aerial as a stand in. Eli Wire shoots the riverfront this month; the river story’s file takes it as photo.'],
   ['Photo permissions', 'Ask the Bartholomew County Public Library archives for an old dam photo (page 7) and a 2008 flood photo (page 7).'],
   ['Domain', `Every QR code points to ${ORIGIN}. Scan a few from the proof with a phone before ordering the run.`],

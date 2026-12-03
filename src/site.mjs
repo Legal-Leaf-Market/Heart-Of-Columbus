@@ -9,6 +9,7 @@ import { NEWS_LIVE } from './data/paper.mjs';
 import { businessMedia } from './data/media.mjs';
 import { attrCodes } from './attrs.mjs';
 import { helpDock } from './help-dock.mjs';
+import { FAMILY, familyHref, FAMILY_TIE } from './data/family.mjs';
 
 // The field-guide sticker family (art-source/stickers/, cut by
 // scripts/cut-stickers.py into public/art/sticker-<id>.webp, 320 px square).
@@ -126,6 +127,316 @@ const ILLUSTRATED_BUSINESSES = new Set([
   'top-nails',
   'venus-nails',
   'vip-nail-spa',
+
+  // Dental offices.
+  '24-7-dental-emergency-dental-care',
+  'affordable-columbus-dentistry',
+  'bardonner-dentistry',
+  'columbus-advanced-family-dentistry',
+  'columbus-dental-group',
+  'columbus-dental-smile',
+  'columbus-endodontics',
+  'columbus-family-dental-center',
+  'columbus-pediatric-dentistry',
+
+  // Business services.
+  'administrative-resources-association',
+  'circle-city-signings',
+  'focal-point-coaching',
+  'inspire-motives-llc',
+  'mcbride-cosaint-solutions-llc',
+  'partin-sales-and-associates',
+  'real-time-consulting',
+  'silent3partners-llc',
+  'taktika-consulting-llc',
+
+  // Hair salons.
+  'c-4-school-of-cosmetology',
+  'cozy-cauldron-hair-studio',
+  'creative-hair-design',
+  'divine-hair-studio',
+  'divine-hands',
+  'elan-aveda-concept-shop',
+  'genesis-salon',
+  'hair-by-alkat',
+  'the-finishing-touch',
+
+  // Contractors and home improvement.
+  'columbus-carpet-llc',
+  'creech-excavation-and-contracting',
+  'd-and-j-constructions',
+  'dcre-llc',
+  'donos-handyman-and-home-repair-llc',
+  'fine-line-painting-and-remodeling-inc',
+  'gehring-underground-inc',
+  'iler-and-associates',
+  'in-style-kitchen-and-bath',
+
+  // Creative services.
+  'columbus-signs',
+  'creative-concepts-planning-and-design-inc',
+  'digitalaim-media',
+  'gaines-creative-expressions',
+  'golden-duo-studio',
+  'good-creatives',
+  'illuminate-photo-and-design-llc',
+  'innova-marketing-solutions-llc',
+  'kat-dunn-photography',
+
+  // Law offices.
+  'agresta-storms-and-oleary-llc',
+  'andrews-law-office-llc',
+  'ann-coriden-law-llc',
+  'bankruptcy-law-office-of-mark-s-zuckerberg',
+  'barkes-weaver-and-glick',
+  'beck-rocker-llc',
+  'benjamin-loheide-attorney-at-law',
+  'broadwing-legal',
+  'bushhorn-law-office',
+  'cline-king-and-king-p-c',
+  'coriden-and-coriden-llc',
+  'findley-law-llc',
+  'gamso-law',
+  'glover-deweese-llc',
+  'jewell-crump-angermeier-and-prall',
+  'jones-patterson-and-tucker-pc',
+  'joyce-thayer-sword-law-office',
+  'law-office-of-gregory-e-long-llc',
+  'law-offices-of-steven-k-deig',
+  'mendoza-personal-injury-lawyers',
+  'millie-corbin-beverly',
+  'peter-king-law',
+  'reichel-stohry-dean-llp',
+  'sharpnack-bigley',
+  'thomasson-thomasson-long-and-guthrie',
+  'timothy-j-vrana-llc',
+  'voelz-law-llc',
+  'voelz-reed-and-mount-llc',
+  'walton-legal-services',
+  'west-sixth-law-llp',
+  'whitted-law',
+
+  // Clinics and care.
+  'alivio-medical-center-columbus',
+  'clinic-martha-grace-family-health',
+  'cove-direct-primary-care-llc',
+  'dr-kathleen-inman',
+  'family-allergy-and-asthma',
+  'lovin-my-health-dpc-llc',
+  'northside-pediatrics',
+  'rooted-health-and-wellness',
+  'southern-indiana-ent',
+
+  // Insurance offices.
+  'anderson-insurance',
+  'beckemeyer-insurance-inc',
+  'creative-benefits',
+  'dunn-and-associates-benefit-administrators-inc',
+  'finance-specialists-inc',
+  'great-plains-sr22-insurance',
+  'holbrook-and-west-insurance-llc',
+  'indiana-insurance-solutions-inc',
+  'infinite-insurance-multiservices',
+  'integrated-benefit-partners',
+  'integrated-insurance-and-financial-services-llc',
+  'integrity-life-and-health',
+  'joe-doggett-and-co',
+  'johnson-witkemper-insurance',
+  'marvin-johnson-and-associates',
+  'priority-risk-management',
+  'rawlings-insurance',
+  'richard-hawes-insurance',
+  'rick-colglazier-and-associates',
+  'robert-hendershot-agency-inc',
+  'shepherd-insurance',
+  'siho-insurance-services',
+  'voldico',
+  'zeller-insurance-llc',
+
+  // Spas and skin care.
+  'blondies-salon-and-spa',
+  'breathe-halotherapy-wellness-center',
+  'columbus-massage-center-and-salon',
+  'creative-eyes-eyebrow-threading',
+  'energy-balancing-holistic-wellness-center',
+  'm-and-y-massage-and-foot-massage',
+  'michaels-signature-massage-llc',
+  'monarch-massage-and-yoga',
+  'next-step-massage',
+  'posh-sloth-massage',
+  'radiance-by-rhianna-spa',
+  'skin-solutions-dermatology-and-aesthetics',
+  'skin-trendz-day-spa',
+  'sophias-massage',
+  'tweak-medical-beauty-bar',
+  'wax-that-cat',
+  'y-and-s-massage',
+
+  // Dental offices.
+  'daniel-s-martin-orthodontics',
+  'dee-family-dental',
+  'dental-care-at-columbus-crossing',
+  'dental-solutions-of-columbus',
+  'dr-george-collins-dentistry',
+  'endodontic-specialists-of-columbus',
+  'family-dental-care-of-indiana',
+  'gausmann-family-dental',
+  'steinmetz-pediatric-dentistry',
+
+  // Hair salons.
+  'elite-wellness-and-beauty',
+  'hair-by-chelisy',
+  'hair-by-savanna',
+  'hair-in-motion',
+  'hex-beauty-collective',
+  'laurels-hair-studio',
+  'maricity-by-storm',
+  'michelles-renaissance',
+  'miracles-hair-salon',
+
+  // Business services.
+  'first-call-staffing',
+  'garland-brook-cemetery',
+  'jewell-rittman-funeral-service-and-crematory',
+  'leveragelingo',
+  'malone-workforce-solutions',
+  'myers-funeral-services',
+  'one-of-a-kind-hr-consulting-llc',
+  'rust-unger-monuments',
+  'wellbeing-workshops-co',
+
+  // Contractors and home improvement.
+  'indiana-precast',
+  'integrity-garage-doors',
+  'jhj-handyman',
+  'jimenez-mr-discount-3-floor-and-more',
+  'joslins-cabinet-co',
+  'kenny-glass-inc',
+  'legacy-excavating-llc',
+  'lewis-concrete-contracting-llc',
+  'luxe-designs-by-jess-llc',
+
+  // Creative services.
+  'krystle-mitchell-photography-llc',
+  'lead-supply-co',
+  'lees-glam-cam-360-photo-booth',
+  'love-me-wildly-photography',
+  'luminosity-studio',
+  'mlt-technologies-inc',
+  'mohs-photography',
+  'nerdsy-solutions-llc',
+  'photolicious-keepsakes-studios',
+
+  // Clinics and care.
+  'american-nursing-care',
+  'angels-of-mercy-homecare',
+  'caring-heart-home-health',
+  'clarity-of-central-indiana',
+  'elders-journey-home-care',
+  'four-seasons-retirement-center',
+  'heritage-woods',
+  'keepsake-village-of-columbus',
+  'my-mobility-llc',
+  'our-personal-care',
+  'southern-indiana-aesthetic-and-plastic-surgery',
+  'southern-indiana-orthopedics',
+  'team-select-home-care',
+
+  // Creative services.
+  'boudoir-by-naomi',
+  'pip-marketing-signs-print',
+  'prestige-printing-inc',
+  'process-practice-studio',
+  'qmix-107-3',
+  'rebel-muse-pinstriping-llc',
+  'ryan-furr-creative',
+  'sids-studios-llc',
+  'signature-signs',
+  'signs-by-ron',
+  'simply-you-photo-booth-co',
+  'swell-design-llc',
+  'td-advertising',
+  'tony-london-co',
+  'triflix-llc',
+  'uwba-design-llc',
+  'valiant-designs-and-apparel',
+  'vasquez-photography-llc',
+  'visible-gap-llc',
+  'white-oak-creations',
+  'wonderwrks-it-services',
+
+  // Hair salons.
+  'columbus-hair-removal-clinic',
+  'la-mode-permanent-makeup-and-cosmetology-studio',
+  'pokies-beauty-salon',
+  'polished-brows',
+  'raging-hair-by-brandie',
+  'reason-and-co-beauty-lounge',
+  'ronas-creative-cutz',
+  'room-with-a-do',
+  'salon-1750',
+  'salon-aura-hair-color-studio',
+  'salon-independence',
+  'shear-perfection',
+  'studio-shag-salon-and-boutique',
+  'suite-d-hair-salon',
+  'sultry-salon-and-spa',
+  'tangled-waves-hair-salon',
+  'twisted-scizzors',
+  'vaneszko-hair-house',
+  'vivian-lou-paul-mitchell-focus-salon',
+
+  // Dental offices.
+  'columbus-oral-and-maxillofacial-surgery',
+  'columbus-periodontics-and-implants',
+  'j-clayton-callaway-dds',
+  'jerry-l-rinehart-dds',
+  'joseph-e-golding-dds',
+  'kessler-orthodontics',
+  'mark-a-barr-dds',
+  'mccabe-orthodontics',
+  'olive-branch-dental',
+  'pawlus-dental',
+  'renaissance-dental-group-of-columbus',
+  'richard-t-newton-ii-dds',
+  'sandcrest-dental-health',
+  'sonrisas-family-dental',
+  'tipton-lakes-family-dentistry',
+  'tipton-park-dentistry-of-columbus',
+  'veronica-j-turner-dds-llc',
+  'watts-family-dentistry',
+  'white-river-dental',
+
+  // Contractors and home improvement.
+  'm-and-m-residential-maintenance',
+  'mac-general-contractor',
+  'made-rite-fence',
+  'mike-richardson-home-repair',
+  'miller-roofing',
+  'moores-roofing-inc',
+  'my-house',
+  'newland-and-white-decorators-inc',
+  'precision-contractors',
+  'r-p-handyman-co-llc',
+  'rh-and-sons-contracting-llc',
+  'rhino-flooring-solutions',
+  'riverside-carpet-warehouse-inc',
+  'rs-warren-construction',
+  'siteco-excavation-llc',
+  'snyders-construction-llc',
+  'south-central-company',
+  'south-central-roofing',
+  'southern-indiana-epoxy-flooring',
+  'southern-indiana-home-construction',
+  'southern-roofing-inc',
+  'sterling-garage-doors-inc',
+  'superior-drywall-and-painting',
+  'thomas-concrete-services-llc',
+  'tipton-home-services-llc',
+  'tom-smith-glass-co',
+  'tovey-perry-co',
+  'walls-excavating-llc',
+  'wright-excavating-and-trucking-inc',
 
   // Barbershops and independent barbers.
   'bad-boys-barbershop',
@@ -731,10 +1042,13 @@ const ILLUSTRATED_BUSINESSES = new Set([
   // its media.mjs entry. An online shop has no storefront to draw.
   'kawaii-katz',
 ]);
-export const businessIllustration = (slug, { size = 82 } = {}) => {
+export const businessIllustration = (slug, { size = 82, profile = false } = {}) => {
   if (ILLUSTRATED_BUSINESSES.has(slug)) {
-    const edge = Math.round(size * 1.25);
-    return `<img class="business-illustration" src="/art/business-scenes/${slug}.webp" width="${edge}" height="${edge}" style="object-fit:contain;max-width:100%" alt="" loading="lazy" decoding="async">`;
+    const edge = profile ? 184 : Math.round(size * 1.25);
+    const loading = profile
+      ? 'fetchpriority="high" sizes="(max-width: 380px) 104px, (max-width: 600px) 124px, 184px"'
+      : `loading="lazy" sizes="${edge}px"`;
+    return `<img class="business-illustration" src="/art/business-scenes/${slug}.webp" width="${edge}" height="${edge}" style="object-fit:contain;max-width:100%" alt="" ${loading} decoding="async">`;
   }
   const shard = BUSINESS_ART_SHARDS[slug];
   if (!shard) return '';
@@ -866,6 +1180,32 @@ const PAPER_LINKS = [
   ['/tips/', 'Send a tip', 'Envíe un dato (en inglés)'],
 ];
 
+// Ship It With AI is Jake's own consulting business (Jake, 2026-11-26): owners
+// who want more than the Founders Club work with him there. The link opens its
+// booking form with "One-on-one consulting" already chosen. The tie is always
+// disclosed next to the offer.
+export const CREATOR_URL = 'https://shipitwithai.heartofcolumbus.shop/?session=consulting#book';
+
+export const creatorPromo = () => `
+<section class="wrap ow-how hoc-creator" id="creator">
+  <p class="kicker">Want more than the club?</p>
+  <h2>Work with the person who built Heart of Columbus</h2>
+  <p>The Founders Club gets you a website and a featured place here. If you want more, work one on one with Jake Kennedy, the creator of Heart of Columbus, through Ship It With AI. Jake specializes in websites, custom light tools, small business ERPs and financial technology (fintech), backed by 10 years of accounting and technology experience and a degree from IU Columbus, earned back when it was still IUPUC.</p>
+  <p><a class="btn" href="${CREATOR_URL}">Ask about consulting ${svg('arrow', 'ic-sm')}</a></p>
+  <p class="muted">Disclosure: Ship It With AI is Jake Kennedy's own business, and he also runs Heart of Columbus. Your free listing and the Founders Club never depend on it.</p>
+</section>`;
+
+// The publisher's own businesses (src/data/family.mjs), on every page with the
+// tie said in the same row. A link to a 21+ site says so.
+export function familyRow({ es = false } = {}) {
+  const item = (f) => `<li><a href="${esc(familyHref(f))}" rel="noopener">${esc(f.name)}</a>${f.adult ? ' <span class="ftr-age">21+</span>' : ''}<span>${esc(f.what)}</span></li>`;
+  return `<div class="wrap ftr-family">
+    <h3>${es ? 'También del editor (en inglés)' : 'Also from the publisher'}</h3>
+    <ul>${FAMILY.map(item).join('')}</ul>
+    <p class="ftr-small">${es ? 'Jake Kennedy, que dirige Heart of Columbus, los dirige, y Kawaii Katz es de su hija Ada. Sus fichas siguen las mismas reglas que las demás.' : `${esc(FAMILY_TIE)} Their listings here follow the same rules as everyone else's.`}</p>
+  </div>`;
+}
+
 export function footer({ lang = 'en' } = {}) {
   const es = lang === 'es';
   const cat = (c) => esc(es ? ES_CAT[c.slug] : c.label);
@@ -877,14 +1217,15 @@ export function footer({ lang = 'en' } = {}) {
       <img class="ftr-stk" src="/art/sticker-community-heart.webp" width="72" height="72" alt="" aria-hidden="true" loading="lazy" decoding="async">
       <a href="/" class="logo logo-light">${heartLogo}<span>Heart of <em>Columbus</em></span></a>
       <p class="ftr-tag">${es ? ES.footerTag : 'Independent businesses of Columbus, Indiana. Owner-run and local. Spot a chain? Tell us and it comes off.'}</p>
-      <p class="ftr-small">${es ? ES.footerSmall : 'Details come from public listings and may change; call ahead. Not affiliated with the businesses listed.'}</p>
+      <p class="ftr-small">${es ? ES.footerSmall : 'Details come from public listings and may change; call ahead. Not affiliated with the businesses listed, apart from the publisher\'s own, named below.'}</p>
     </div>
     <div><h3>${es ? ES.browse : 'Browse'}</h3>${CATEGORIES.slice(0, 8).map((c) => `<a href="/c/${c.slug}/">${cat(c)}</a>`).join('')}</div>
     <div><h3>${es ? ES.more : 'More'}</h3>${CATEGORIES.slice(8).map((c) => `<a href="/c/${c.slug}/">${cat(c)}</a>`).join('')}<a href="/djs/">${k.djs}</a><a href="/plan/">${k.plan}</a><a href="/reviews/">${es ? 'Reseñas (en inglés)' : 'Reviews'}</a></div>
     <div><h3>${es ? ES.aroundTown : 'Around town'}</h3>${AREAS.slice(0, 7).map((a) => `<a href="/n/${a.slug}/">${esc(a.label)}</a>`).join('')}<a href="${es ? '/es/visit/' : '/visit/'}">${k.visit}</a><a href="/events/">${k.events}</a><a href="${es ? '/es/free/' : '/free/'}">${k.free}</a><a href="${es ? '/es/film/' : '/film/'}">${k.film}</a><a href="/trails/">${es ? 'Rutas con sellos (en inglés)' : 'Stamp trails'}</a><a href="${es ? '/es/skate/' : '/skate/'}">${k.skate}</a><a href="/architecture/">${k.architecture}</a><a href="/arts/">${k.arts}</a><a href="/cummins/">${k.cummins}</a><a href="${es ? '/es/holidays/' : '/holidays/'}">${k.holidays}</a><a href="/agriculture/">${k.ag}</a><a href="/sports/">${k.sports}</a><a href="/help/">${es ? 'Ayuda en Columbus (en inglés)' : 'Get help in Columbus'}</a><a href="/credits/">${k.credits}</a><a href="/stickers/">${es ? 'Las calcomanías' : 'The sticker set'}</a></div>
     <div class="ftr-paper"><h3>Heart of Columbus: Newspaper</h3>${PAPER_LINKS.map(([href, en, sp]) => `<a href="${href}">${es ? sp : en}</a>`).join('')}</div>
-    <div><h3>${es ? ES.owners : 'Owners'}</h3><a href="/owners/">${k.claim}</a><a href="/owners/#claim">${k.pickup}</a><a href="/founders-club/">${k.founders}</a><a href="/order/">${k.direct}</a></div>
+    <div><h3>${es ? ES.owners : 'Owners'}</h3><a href="/owners/">${k.claim}</a><a href="/owners/#claim">${k.pickup}</a><a href="/founders-club/">${k.founders}</a><a href="/order/">${k.direct}</a><a href="${CREATOR_URL}">${es ? 'Trabaje con el creador (en inglés)' : 'Work with the creator'}</a></div>
   </div>
+  ${familyRow({ es })}
 </footer>${helpDock({ lang })}`;
 }
 
@@ -958,6 +1299,7 @@ export const searchIndex = () =>
     r: b.area, p: b.phone, l: b.ll, d: b.demo ? 1 : 0, h: b.heritage ? 1 : 0, e: subBySlug[b.sub].emoji,
     o: b.order.length ? 1 : 0, k: b.book.length ? 1 : 0, f: b.feed || b.store ? 1 : 0,
     ...(b.hours ? { t: b.hours } : {}),
+    ...(b.tempClosed ? { closed: 1 } : {}),
     ...(b.dora ? { z: 1 } : {}),
     ...(b.also && b.also.length ? { xc: b.also.map((a) => [a.cat, a.sub]) } : {}),
     ...(b.pin === 'approx' ? { q: 1 } : {}),

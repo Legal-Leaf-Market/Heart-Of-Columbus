@@ -35,12 +35,14 @@ ${newsBar(path)}
 ${banner}
 <main id="main" class="np">
 ${crumbs.length ? breadcrumbs([['/', 'Home'], ...crumbs]) : ''}
+${path === '/news/' ? '<div class="wrap"><a class="btn btn-sm btn-ghost" href="/apps/news/">Open the Heart of Columbus newspaper app</a></div>' : ''}
 ${body}
 </main>
 ${footer()}`;
   // Every newspaper page names the paper's RSS feed (and any feed of its own)
   // so readers and feed apps can find them.
-  const head = [['/news/feed.xml', PAPER.name], ...feeds].map(([h, t]) => feedLink(h, t)).join('\n')
+  const head = (path === '/news/' ? '<link rel="manifest" href="/news/manifest.webmanifest">\n' : '')
+    + [['/news/feed.xml', PAPER.name], ...feeds].map(([h, t]) => feedLink(h, t)).join('\n')
     + (shareImage ? `\n<meta name="hoc:image" content="${esc(shareImage.src)}" data-alt="${esc(shareImage.alt)}" data-type="article">` : '');
   return page({ title: `${title} | ${PAPER.name}`, description, body: html, scripts: ['site.js', 'subscribe.js', ...scripts], styles: ['hoc.css', ...styles], assets, ld, data, path, alternates, head });
 }

@@ -4,6 +4,36 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  // Keep the latest result visit in this tab for the listing's return link.
+  var resultKey = 'hoc-result-visit';
+  window.HoCResultVisit = {
+    read: function () {
+      try { return JSON.parse(sessionStorage.getItem(resultKey)); } catch (_) { return null; }
+    },
+    write: function (visit) {
+      try {
+        if (visit) sessionStorage.setItem(resultKey, JSON.stringify(visit));
+        else sessionStorage.removeItem(resultKey);
+      } catch (_) { /* Storage may be disabled. The link still restores URL filters. */ }
+    },
+  };
+  var backToResults = $('[data-back-to-results]');
+  if (backToResults && document.referrer) {
+    var fromResults = new URL(document.referrer);
+    if (fromResults.origin === location.origin && /^\/(explore|saved)\/$/.test(fromResults.pathname)) {
+      var resultsPath = fromResults.pathname + fromResults.search;
+      backToResults.href = resultsPath;
+      backToResults.parentNode.hidden = false;
+      backToResults.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        var visit = window.HoCResultVisit.read();
+        if (!visit || visit.path !== resultsPath || '/b/' + visit.slug + '/' !== location.pathname) return;
+        visit.returning = true;
+        window.HoCResultVisit.write(visit);
+      });
+    }
+  }
+
   // ---------- Data (lazy) ----------
   var dataPromise = null;
   window.HoCDir = function () {
@@ -29,7 +59,7 @@
     if (c) c.setAttribute('data-media', 'none');
     var box = img.parentNode; if (box && box.parentNode) box.parentNode.removeChild(box);
   };
-  // opts: { area: label, name: inner HTML for the name, typeExtra: HTML after the type, tags: HTML }
+  // opts: { area: label, name: inner HTML for the name, typeExtra: HTML after the type, tags: HTML, compare: show the compare control }
   window.HoCCard = function (b, opts) {
     opts = opts || {};
     var c = CAT[b.c] || ['', '', '#f4eee2'];
@@ -41,7 +71,8 @@
       '<h3 class="bz-name"><a href="/b/' + b.s + '/">' + (opts.name || escH(b.n)) + '</a></h3>' +
       '<p class="bz-type">' + escH(b.y) + (opts.typeExtra || '') + '</p>' +
       (b.a ? '<p class="bz-addr">' + escH(b.a) + '</p>' : '') +
-      '<p class="bz-status" data-open-slot></p>' + (opts.tags || '') + '</div></article>';
+      '<p class="bz-status" data-open-slot></p>' + (opts.tags || '') +
+      (opts.compare ? '<button class="bz-compare" type="button" data-compare-id="' + escH(b.s) + '" aria-pressed="false" aria-label="Compare ' + escH(b.n) + '">Compare</button>' : '') + '</div></article>';
   };
 
   var norm = function (s) {
@@ -177,6 +208,18 @@
     if (window.requestIdleCallback) window.requestIdleCallback(function () { window.HoCPaintOpen(); }, { timeout: 1500 }); else setTimeout(window.HoCPaintOpen, 400);
     setInterval(function () { if (!document.hidden) window.HoCPaintOpen(); }, 120000);
   }
+
+  // A listing map only contacts Google when the visitor opens it.
+  $$('[data-biz-map]').forEach(function (map) {
+    function loadMap() {
+      if (!map.open) return;
+      var template = $('template', map);
+      template.replaceWith(template.content);
+      map.removeEventListener('toggle', loadMap);
+    }
+    map.addEventListener('toggle', loadMap);
+    loadMap();
+  });
 
   // ---------- Typeahead ----------
   // Places of worship live on /worship/, not in the business index. The search
