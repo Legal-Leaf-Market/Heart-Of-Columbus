@@ -27,8 +27,8 @@ export const FAMILY = [
   {
     name: 'Ship It With AI',
     url: 'https://shipitwithai.heartofcolumbus.shop/',
-    what: 'Websites, small business ERP and workflow tools, built by Jake',
-    tie: 'Ship It With AI is Jake Kennedy\'s own business, and he also runs Heart of Columbus.',
+    what: 'Websites, booking tools and back office software',
+    tie: 'Jacob Kennedy runs Ship It With AI and Heart of Columbus.',
   },
   {
     name: 'Kawaii Katz',
