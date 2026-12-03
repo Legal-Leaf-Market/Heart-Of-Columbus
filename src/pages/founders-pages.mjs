@@ -22,7 +22,8 @@ export const founders = () =>
 function foundersPage({ assets }) {
   const wall = founders();
   const open = SPOTS - wall.length;
-  const direct = directory.filter((b) => b.order.length || b.book.length).length;
+  // Same count as the home page tile (src/pages/hub.mjs), so the two pages never disagree.
+  const direct = directory.filter((b) => b.order.length || b.book.length || b.store || b.feed).length;
   const tiers = [
     ['Listed', 'Free, always', 'Local businesses from public listings, with hours, map, phone and Book or Order buttons that go straight to your own pages.', ['Your listing, fixed and claimed by you', 'Your own booking or ordering, linked direct', 'Your words, your deals, your photos'], ''],
     ['Founding Member', `$${PRICE} a month`, `Your own website, built and kept current, and a featured, numbered place in the club. ${SPOTS} founding spots, price locked for as long as you stay. Cancel any time.`, ['A website on a domain in your name, yours to move to any host', 'Updates within two business days of a text', 'First in your category, marked ★ Founding Member', `Your founder number on the wall, #1 to #${SPOTS}`, 'Every new tool we build, at no extra cost'], 'is-hot'],
@@ -36,7 +37,7 @@ ${header('')}
     <p class="kicker kicker-pill">Founders Club</p>
     <h1>The businesses building<br><span class="hl">Heart of Columbus.</span></h1>
     <p class="lede">Heart of Columbus is the visitor center, the local directory, order pickup and online booking for our town, all in one place. We are starting in Columbus, Indiana, and building it for towns across America. It is not only a website: we are going old school too, with a printed newspaper hand delivered to neighbors 55 and up. The Founders Club is the local owners who launch it with us.</p>
-    <div class="order-stats"><a href="/explore/"><b>${directory.length}</b> local businesses listed</a><a href="/order/"><b>${direct}</b> book or order direct</a><a href="#wall"><b>${open}</b> of ${SPOTS} founding spots open</a></div>
+    <div class="order-stats"><a href="/explore/"><b>${directory.length}</b> local businesses listed</a><a href="/order/"><b>${direct}</b> order, book or shop direct</a><a href="#wall"><b>${open}</b> of ${SPOTS} founding spots open</a></div>
   </div>
 </section>
 ${open > 0 ? `<section class="wrap ow-how fc-more" id="more-spots">
