@@ -14,6 +14,11 @@ import { roleSection, plannerControls } from './plan-pages.mjs';
 import { addDays, handEntered, inWindow, today, webDate } from '../event-feeds.mjs';
 
 const apps = {
+  collection: {
+    id: '/apps/collection/', manifest: '/apps/collection/manifest.webmanifest', icon: 'news',
+    name: 'Heart of Columbus', description: 'Open the Columbus apps together from one home screen icon.',
+    theme: '#b92e2b', background: '#fff9ef',
+  },
   news: {
     id: '/news/', manifest: '/news/manifest.webmanifest', icon: 'news',
     name: 'Heart of Columbus', description: 'The Heart of Columbus newspaper, with local news for Columbus, Indiana.',
@@ -66,6 +71,7 @@ const iconPath = (app, size) => `/art/${app.icon}-app-icon-${size}.png`;
 export function appLauncher() {
   return `<nav class="hoc-app-launcher" aria-labelledby="columbus-apps-title">
   <h2 id="columbus-apps-title">Columbus apps</h2>
+  <p><a href="/apps/collection/">Get the apps together</a></p>
   <ul>${APP_LINKS.map(([key, label, description]) => `<li><a href="${root(key)}">
     <img src="${iconPath(apps[key], 180)}" width="32" height="32" alt="" loading="lazy">
     <span><strong>${esc(label)}</strong><small>${esc(description)}</small></span>
@@ -509,6 +515,15 @@ export function appPages({ assets }) {
     ]),
     { path: 'news/sw.js', html: retiredWorker('news') },
     { path: 'order/sw.js', html: retiredWorker('order') },
+    { path: 'apps/collection/index.html', html: appPage({
+      assets, key: 'collection', body: `<section class="focus-wrap focus-content">
+      <h1>Your Columbus apps</h1><p>Choose Install app to keep this collection on your home screen.</p>
+      <div class="focus-results">${APP_LINKS.map(([key, label, description]) => `<article class="focus-card">
+        <img src="${iconPath(apps[key], 180)}" width="48" height="48" alt="">
+        <h2><a href="${root(key)}">${esc(label)}</a></h2><p>${esc(description)}</p></article>`).join('')}
+        <article class="focus-card"><img src="/art/sports-app-icon-192.png" width="48" height="48" alt="">
+        <h2><a href="/sports/sentinels/">Sentinels sports</a></h2></article></div></section>`,
+    }) },
     ...paperPages(assets),
     ...foodPages(assets),
     { path: 'apps/contractors/index.html', html: contractorsPage(assets) },
