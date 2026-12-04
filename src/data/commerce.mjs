@@ -1356,7 +1356,7 @@ export const COMMERCE = {
   ]
  },
  "columbus-warehouse-and-cartage": {
-  "platform": "wix-stores",
+  "platform": "wix",
   "stack": [
    "wix"
   ],
@@ -1563,7 +1563,6 @@ export const COMMERCE = {
  "days-of-old-antique-shoppe": {
   "platform": "wordpress",
   "stack": [
-   "woocommerce",
    "wordpress"
   ],
   "origin": "https://daysofold.store",
@@ -1627,10 +1626,7 @@ export const COMMERCE = {
  },
  "digitalaim-media": {
   "platform": "wordpress",
-  "stack": [
-   "wordpress"
-  ],
-  "origin": "https://www.digitalaimmedia.com/",
+  "origin": "https://www.digitalaimmedia.com",
   "feed": false,
   "store": "",
   "order": [],
@@ -1727,21 +1723,16 @@ export const COMMERCE = {
   "book": []
  },
  "dorothys-playhouse": {
-  "platform": "square-online",
+  "platform": "wix-stores",
   "stack": [
-   "square-online",
    "wix",
    "wix-stores"
   ],
   "origin": "https://www.dorothysplayhouse.com",
   "feed": false,
-  "store": "https://dorothys-playhouse.square.site/s/order#most-popular",
+  "store": "",
   "order": [],
-  "book": [],
-  "gift": {
-   "label": "Square",
-   "url": "https://app.squareup.com/gift/ML2X9GQ8WK610/order"
-  }
+  "book": []
  },
  "dr-george-collins-dentistry": {
   "platform": "wordpress",
@@ -2155,11 +2146,12 @@ export const COMMERCE = {
   "book": []
  },
  "gamso-law": {
-  "platform": "wordpress",
+  "platform": "woocommerce",
   "stack": [
+   "woocommerce",
    "wordpress"
   ],
-  "origin": "http://www.gamsolaw.com",
+  "origin": "https://www.gamsolaw.com",
   "feed": false,
   "store": "",
   "order": [],
@@ -2952,9 +2944,8 @@ export const COMMERCE = {
   "book": []
  },
  "kind-car-wash": {
-  "platform": "woocommerce",
+  "platform": "wordpress",
   "stack": [
-   "woocommerce",
    "wordpress"
   ],
   "origin": "https://www.kindcarwash.com",
@@ -3254,10 +3245,7 @@ export const COMMERCE = {
  },
  "matlock-plumbing-inc": {
   "platform": "wordpress",
-  "stack": [
-   "wordpress"
-  ],
-  "origin": "https://www.matlockplumbing.com/",
+  "origin": "https://www.matlockplumbing.com",
   "feed": false,
   "store": "",
   "order": [],
@@ -3275,7 +3263,7 @@ export const COMMERCE = {
   "book": []
  },
  "mccabe-orthodontics": {
-  "platform": "woocommerce",
+  "platform": "wordpress",
   "stack": [
    "woocommerce",
    "wordpress"
@@ -3689,17 +3677,6 @@ export const COMMERCE = {
     "url": "https://www.oneofakindhr.com/book-online"
    }
   ]
- },
- "ono-brothers-general-contractors-inc": {
-  "platform": "godaddy",
-  "stack": [
-   "godaddy"
-  ],
-  "origin": "https://onobrothers.com",
-  "feed": false,
-  "store": "",
-  "order": [],
-  "book": []
  },
  "optimize-u-columbus": {
   "platform": "",
@@ -4575,8 +4552,9 @@ export const COMMERCE = {
   ]
  },
  "southern-roofing-inc": {
-  "platform": "wordpress",
+  "platform": "woocommerce",
   "stack": [
+   "woocommerce",
    "wordpress"
   ],
   "origin": "https://www.southernroofinginc.com",
@@ -4943,7 +4921,7 @@ export const COMMERCE = {
  },
  "tinas-nails": {
   "platform": "",
-  "origin": "https://tinanailscolumbus.com",
+  "origin": "http://tinanailscolumbus.com",
   "feed": false,
   "store": "",
   "order": [],
@@ -4997,17 +4975,6 @@ export const COMMERCE = {
    "wordpress"
   ],
   "origin": "https://www.tobar.com",
-  "feed": false,
-  "store": "",
-  "order": [],
-  "book": []
- },
- "tom-picketts-music-center": {
-  "platform": "godaddy",
-  "stack": [
-   "godaddy"
-  ],
-  "origin": "https://www.hugedomains.com/",
   "feed": false,
   "store": "",
   "order": [],
@@ -5075,7 +5042,7 @@ export const COMMERCE = {
   "book": [
    {
     "label": "online booking",
-    "url": "https://columbuscat.cafe/reserve-your-spot/"
+    "url": "https://columbuscat.cafe/reservations/"
    }
   ]
  },
@@ -5148,31 +5115,26 @@ export const COMMERCE = {
   "book": []
  },
  "upland-columbus-pump-house": {
-  "platform": "wordpress",
+  "platform": "",
   "stack": [
    "opentable",
-   "toast",
-   "wordpress"
+   "toast"
   ],
-  "origin": "https://uplandbeer.com/",
+  "origin": "https://uplandbrewing.com",
   "feed": false,
   "store": "",
   "order": [
    {
     "label": "Toast",
-    "url": "http://toasttab.com/upland-brewing-brewpub-woodshop-350-west-11th-street"
+    "url": "https://order.toasttab.com/online/upland-brewing-columbus-148-lindsey-street"
    }
   ],
   "book": [
    {
     "label": "OpenTable",
-    "url": "https://www.opentable.com/r/upland-brewing-co-columbus-reservations-columbus?restref=1278787&lang=en-US&ot_source=Restaurant%20website"
+    "url": "https://www.opentable.com/r/upland-brewing-co-columbus-reservations-columbus?restref=1278787&lang=en-US"
    }
-  ],
-  "gift": {
-   "label": "Toast",
-   "url": "https://www.toasttab.com/upland-brewing-brewpub-woodshop-350-west-11th-street/giftcards"
-  }
+  ]
  },
  "uwba-design-llc": {
   "platform": "woocommerce",
@@ -5472,11 +5434,7 @@ export const COMMERCE = {
  },
  "wolf-creek-nursery-and-landscaping": {
   "platform": "square-online",
-  "stack": [
-   "square-online",
-   "weebly"
-  ],
-  "origin": "https://www.wolfcreeknursery.com/",
+  "origin": "https://www.wolfcreeknursery.com",
   "feed": false,
   "store": "",
   "order": [],
@@ -5646,7 +5604,6 @@ export const COMMERCE = {
  "clarity-of-central-indiana": {
   "platform": "wordpress",
   "stack": [
-   "woocommerce",
    "wordpress"
   ],
   "origin": "https://claritycares.org",
@@ -5672,6 +5629,18 @@ export const COMMERCE = {
   "order": [],
   "book": []
  },
+ "kawaii-katz": {
+  "platform": "shopify",
+  "stack": [
+   "shopify",
+   "wordpress"
+  ],
+  "origin": "https://kawaiikatz.heartofcolumbus.shop",
+  "feed": false,
+  "store": "https://kawaiikatz.heartofcolumbus.shop",
+  "order": [],
+  "book": []
+ },
  "legal-leaf-market-cafe": {
   "platform": "shopify",
   "stack": [
@@ -5679,6 +5648,18 @@ export const COMMERCE = {
   ],
   "origin": "https://shop.legalleafmarket.shop",
   "feed": true,
+  "store": "",
+  "order": [],
+  "book": []
+ },
+ "love-me-wildly-photography": {
+  "platform": "squarespace-commerce",
+  "stack": [
+   "squarespace",
+   "squarespace-commerce"
+  ],
+  "origin": "https://www.lovemewildly.com",
+  "feed": false,
   "store": "",
   "order": [],
   "book": []
@@ -5717,7 +5698,7 @@ export const COMMERCE = {
   "stack": [
    "shopify"
   ],
-  "origin": "https://rabbits-balloons.netlify.app",
+  "origin": "https://rabbitsballoons.heartofcolumbus.shop",
   "feed": false,
   "store": "",
   "order": [],
@@ -5734,14 +5715,5 @@ export const COMMERCE = {
    "label": "their website",
    "url": "https://www.wildbramblecatering.com/gift-cards"
   }
- },
- "kawaii-katz": {
-  "platform": "kawaiikatz",
-  "origin": "https://kawaiikatz.heartofcolumbus.shop",
-  "feed": true,
-  "limit": 12,
-  "store": "https://kawaiikatz.heartofcolumbus.shop/",
-  "order": [],
-  "book": []
  }
 };

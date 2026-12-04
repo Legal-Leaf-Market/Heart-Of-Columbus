@@ -1,19 +1,19 @@
 {
- "checked": "2026-11-25",
- "crawled": 297,
- "withCatalog": 24,
+ "checked": "2026-12-04",
+ "crawled": 298,
+ "withCatalog": 23,
  "byMethod": {
   "store feed": 17,
-  "page data": 7
+  "page data": 6
  },
  "byKind": {
-  "shop": 24
+  "shop": 23
  },
  "byPlatform": {
   "shopify": 11,
   "woocommerce": 5,
   "unknown": 2,
-  "wix-stores": 5,
+  "wix-stores": 4,
   "squarespace-commerce": 1
  },
  "found": [
@@ -25,7 +25,7 @@
    "method": "store feed",
    "platform": "shopify",
    "items": 1000,
-   "inStockWithPhoto": 119
+   "inStockWithPhoto": 141
   },
   {
    "slug": "bips-bites",
@@ -44,8 +44,8 @@
    "kind": "shop",
    "method": "store feed",
    "platform": "shopify",
-   "items": 571,
-   "inStockWithPhoto": 217
+   "items": 583,
+   "inStockWithPhoto": 224
   },
   {
    "slug": "columbus-cycling-and-fitness",
@@ -104,8 +104,8 @@
    "kind": "shop",
    "method": "page data",
    "platform": "wix-stores",
-   "items": 23,
-   "inStockWithPhoto": 23
+   "items": 22,
+   "inStockWithPhoto": 22
   },
   {
    "slug": "footworks",
@@ -114,8 +114,8 @@
    "kind": "shop",
    "method": "store feed",
    "platform": "shopify",
-   "items": 647,
-   "inStockWithPhoto": 470
+   "items": 648,
+   "inStockWithPhoto": 474
   },
   {
    "slug": "garb2art-cosmetics",
@@ -134,8 +134,8 @@
    "kind": "shop",
    "method": "page data",
    "platform": "wix-stores",
-   "items": 30,
-   "inStockWithPhoto": 30
+   "items": 27,
+   "inStockWithPhoto": 27
   },
   {
    "slug": "hiker-trailers",
@@ -164,8 +164,8 @@
    "kind": "shop",
    "method": "store feed",
    "platform": "shopify",
-   "items": 63,
-   "inStockWithPhoto": 43
+   "items": 72,
+   "inStockWithPhoto": 48
   },
   {
    "slug": "paqd-meats",
@@ -174,8 +174,8 @@
    "kind": "shop",
    "method": "page data",
    "platform": "wix-stores",
-   "items": 13,
-   "inStockWithPhoto": 10
+   "items": 11,
+   "inStockWithPhoto": 8
   },
   {
    "slug": "sew-vivid-designs",
@@ -198,24 +198,14 @@
    "inStockWithPhoto": 58
   },
   {
-   "slug": "sugar-bayers-cookie-co",
-   "name": "Sugar Bayer's Cookie Co",
-   "cat": "coffee-sweets",
-   "kind": "shop",
-   "method": "page data",
-   "platform": "wix-stores",
-   "items": 4,
-   "inStockWithPhoto": 0
-  },
-  {
    "slug": "the-bicycle-station",
    "name": "The Bicycle Station",
    "cat": "shopping",
    "kind": "shop",
    "method": "store feed",
    "platform": "shopify",
-   "items": 854,
-   "inStockWithPhoto": 854
+   "items": 814,
+   "inStockWithPhoto": 814
   },
   {
    "slug": "the-castle-games",
@@ -225,7 +215,7 @@
    "method": "store feed",
    "platform": "shopify",
    "items": 1000,
-   "inStockWithPhoto": 52
+   "inStockWithPhoto": 59
   },
   {
    "slug": "tribal-blend-cat-cafe",
@@ -254,8 +244,8 @@
    "kind": "shop",
    "method": "store feed",
    "platform": "shopify",
-   "items": 883,
-   "inStockWithPhoto": 763
+   "items": 912,
+   "inStockWithPhoto": 764
   }
  ],
  "nothing": [
@@ -278,20 +268,14 @@
    "reason": "unreachable"
   },
   {
-   "slug": "amazing-nail-spa-one",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "amazing-joes-grill",
    "cat": "restaurants",
    "platform": "square-online",
    "reason": "no product or menu data"
   },
   {
-   "slug": "angottis-italian-restaurant",
-   "cat": "restaurants",
+   "slug": "amazing-nail-spa-one",
+   "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -308,15 +292,21 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "the-artisan-salon",
+   "cat": "beauty",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "athens-animal-clinic",
    "cat": "pets",
    "platform": "woocommerce",
    "reason": "no product or menu data"
   },
   {
-   "slug": "the-artisan-salon",
-   "cat": "beauty",
-   "platform": "wix-stores",
+   "slug": "angottis-italian-restaurant",
+   "cat": "restaurants",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -332,15 +322,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "anok-hair-braiding",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "the-alley-mobile-salon",
-   "cat": "beauty",
-   "platform": "",
+   "slug": "analytical-engineering-inc",
+   "cat": "makers",
+   "platform": "woocommerce",
    "reason": "no product or menu data"
   },
   {
@@ -350,9 +334,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "bark-avenue",
-   "cat": "pets",
-   "platform": "wordpress",
+   "slug": "apna-kitchen",
+   "cat": "restaurants",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -362,9 +346,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "analytical-engineering-inc",
-   "cat": "makers",
-   "platform": "woocommerce",
+   "slug": "bark-avenue",
+   "cat": "pets",
+   "platform": "wordpress",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "aesthetic-centre-of-indiana",
+   "cat": "beauty",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -374,9 +364,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "apna-kitchen",
-   "cat": "restaurants",
-   "platform": "",
+   "slug": "black-jewell-popcorn",
+   "cat": "coffee-sweets",
+   "platform": "woocommerce",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "balance-massage-and-wellness-studio",
+   "cat": "beauty",
+   "platform": "woocommerce",
    "reason": "no product or menu data"
   },
   {
@@ -386,25 +382,19 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "black-jewell-popcorn",
-   "cat": "coffee-sweets",
-   "platform": "woocommerce",
-   "reason": "unreachable"
-  },
-  {
-   "slug": "aesthetic-centre-of-indiana",
+   "slug": "blondies-salon-and-spa",
    "cat": "beauty",
    "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
-   "slug": "blackerbys-hangar-5-restaurant",
+   "slug": "bonafide-bites",
    "cat": "restaurants",
    "platform": "squarespace-commerce",
    "reason": "no product or menu data"
   },
   {
-   "slug": "bonafide-bites",
+   "slug": "blackerbys-hangar-5-restaurant",
    "cat": "restaurants",
    "platform": "squarespace-commerce",
    "reason": "no product or menu data"
@@ -422,27 +412,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "bright-start-child-care",
-   "cat": "kids",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "boyer-machine-and-tool-co-inc",
-   "cat": "makers",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "brittnys-bobbins",
    "cat": "shopping",
    "platform": "squarespace-commerce",
    "reason": "no product or menu data"
   },
   {
-   "slug": "buns-and-beards-beauty-lounge",
-   "cat": "beauty",
-   "platform": "square-online",
+   "slug": "bright-start-child-care",
+   "cat": "kids",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -450,12 +428,6 @@
    "cat": "kids",
    "platform": "",
    "reason": "unreachable"
-  },
-  {
-   "slug": "balance-massage-and-wellness-studio",
-   "cat": "beauty",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
   },
   {
    "slug": "cameo-room-salon",
@@ -470,10 +442,22 @@
    "reason": "unreachable"
   },
   {
+   "slug": "buns-and-beards-beauty-lounge",
+   "cat": "beauty",
+   "platform": "square-online",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "capco-llc",
    "cat": "makers",
    "platform": "",
    "reason": "unreachable"
+  },
+  {
+   "slug": "carlos-pizza",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "no product or menu data"
   },
   {
    "slug": "ce-systems",
@@ -482,7 +466,13 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "carlos-pizza",
+   "slug": "boyer-machine-and-tool-co-inc",
+   "cat": "makers",
+   "platform": "wordpress",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "china-buffet",
    "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
@@ -494,15 +484,9 @@
    "reason": "unreachable"
   },
   {
-   "slug": "china-buffet",
+   "slug": "chumleys-doghouse",
    "cat": "restaurants",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "blondies-salon-and-spa",
-   "cat": "beauty",
-   "platform": "wordpress",
+   "platform": "wix-stores",
    "reason": "no product or menu data"
   },
   {
@@ -518,15 +502,27 @@
    "reason": "unreachable"
   },
   {
+   "slug": "cinlee-services-llc",
+   "cat": "makers",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "columbus-bowling-center",
    "cat": "things-to-do",
    "platform": "godaddy",
    "reason": "no product or menu data"
   },
   {
-   "slug": "chumleys-doghouse",
-   "cat": "restaurants",
-   "platform": "wix-stores",
+   "slug": "bushs-market",
+   "cat": "shopping",
+   "platform": "",
+   "reason": "1 items"
+  },
+  {
+   "slug": "bettner-wire-coating-dies-inc",
+   "cat": "makers",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -542,16 +538,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "cinlee-services-llc",
-   "cat": "makers",
-   "platform": "woocommerce",
+   "slug": "columbus-massage-center-and-salon",
+   "cat": "beauty",
+   "platform": "wordpress",
    "reason": "no product or menu data"
-  },
-  {
-   "slug": "columbus-animal-hospital",
-   "cat": "pets",
-   "platform": "",
-   "reason": "unreachable"
   },
   {
    "slug": "columbus-oriental-market",
@@ -560,26 +550,8 @@
    "reason": "unreachable"
   },
   {
-   "slug": "bettner-wire-coating-dies-inc",
-   "cat": "makers",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "columbus-uppercuts",
+   "slug": "anok-hair-braiding",
    "cat": "beauty",
-   "platform": "squarespace-commerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "columbus-veterinary-services",
-   "cat": "pets",
-   "platform": "squarespace-commerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "columbus-visitors-center-gift-shop",
-   "cat": "shopping",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -590,9 +562,39 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "columbus-uppercuts",
+   "cat": "beauty",
+   "platform": "squarespace-commerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "columbus-greeks-pizzeria",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "columbus-outdoor-power",
    "cat": "shopping",
    "platform": "woocommerce",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "columbus-warehouse-and-cartage",
+   "cat": "makers",
+   "platform": "wix",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "columbus-veterinary-services",
+   "cat": "pets",
+   "platform": "squarespace-commerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "bankin-baby-bbq",
+   "cat": "restaurants",
+   "platform": "",
    "reason": "unreachable"
   },
   {
@@ -602,15 +604,9 @@
    "reason": "unreachable"
   },
   {
-   "slug": "columbus-massage-center-and-salon",
-   "cat": "beauty",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "columbus-warehouse-and-cartage",
-   "cat": "makers",
-   "platform": "wix-stores",
+   "slug": "columbus-visitors-center-gift-shop",
+   "cat": "shopping",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -626,9 +622,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "columbus-greeks-pizzeria",
-   "cat": "restaurants",
-   "platform": "",
+   "slug": "cork-liquors",
+   "cat": "shopping",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -644,22 +640,28 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "cork-liquors",
-   "cat": "shopping",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "cunningham-pattern-and-engineering-inc",
    "cat": "makers",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "bushs-market",
-   "cat": "shopping",
+   "slug": "daileys-cnc-machining-llc",
+   "cat": "makers",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "dance-by-design",
+   "cat": "kids",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "creative-hair-design",
+   "cat": "beauty",
    "platform": "",
-   "reason": "1 items"
+   "reason": "no product or menu data"
   },
   {
    "slug": "dance-street",
@@ -674,28 +676,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "dance-by-design",
-   "cat": "kids",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "creative-tool-and-machining-inc",
    "cat": "makers",
    "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "daileys-cnc-machining-llc",
-   "cat": "makers",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "creative-hair-design",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
+   "reason": "unreachable"
   },
   {
    "slug": "days-of-old-antique-shoppe",
@@ -704,15 +688,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "divine-hair-studio",
+   "slug": "daniel-shanti-barber",
    "cat": "beauty",
-   "platform": "squarespace-commerce",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "dog-world-daycare-and-behavior-center",
-   "cat": "pets",
-   "platform": "godaddy",
+   "slug": "divine-hair-studio",
+   "cat": "beauty",
+   "platform": "squarespace-commerce",
    "reason": "no product or menu data"
   },
   {
@@ -728,16 +712,22 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "daniel-shanti-barber",
+   "slug": "the-alley-mobile-salon",
    "cat": "beauty",
    "platform": "",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "dog-world-daycare-and-behavior-center",
+   "cat": "pets",
+   "platform": "godaddy",
    "reason": "no product or menu data"
   },
   {
-   "slug": "divine-hands",
-   "cat": "beauty",
+   "slug": "columbus-animal-hospital",
+   "cat": "pets",
    "platform": "",
-   "reason": "no product or menu data"
+   "reason": "unreachable"
   },
   {
    "slug": "driftwood-builders-inc",
@@ -746,9 +736,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "dorothys-playhouse",
-   "cat": "kids",
-   "platform": "square-online",
+   "slug": "dunlap-and-co-inc",
+   "cat": "makers",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -764,9 +754,21 @@
    "reason": "unreachable"
   },
   {
-   "slug": "dunlap-and-co-inc",
-   "cat": "makers",
-   "platform": "wordpress",
+   "slug": "elan-aveda-concept-shop",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "donut-central",
+   "cat": "coffee-sweets",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "divine-hands",
+   "cat": "beauty",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -776,22 +778,22 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "donut-central",
-   "cat": "coffee-sweets",
-   "platform": "wix-stores",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "faithprep-academy-of-indiana",
    "cat": "kids",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "elan-aveda-concept-shop",
+   "slug": "energy-balancing-holistic-wellness-center",
    "cat": "beauty",
-   "platform": "",
-   "reason": "unreachable"
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "firefly-shirt-co",
+   "cat": "shopping",
+   "platform": "squarespace-commerce",
+   "reason": "no product or menu data"
   },
   {
    "slug": "farmhouse-favorites",
@@ -800,8 +802,14 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "firefly-shirt-co",
+   "slug": "fishers-flower-basket",
    "cat": "shopping",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "first-class-catering",
+   "cat": "restaurants",
    "platform": "squarespace-commerce",
    "reason": "no product or menu data"
   },
@@ -812,33 +820,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "fishers-flower-basket",
-   "cat": "shopping",
-   "platform": "",
-   "reason": "unreachable"
+   "slug": "dorothys-playhouse",
+   "cat": "kids",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
   },
   {
    "slug": "el-nopal-mexican-cuisine",
    "cat": "restaurants",
    "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "first-class-catering",
-   "cat": "restaurants",
-   "platform": "squarespace-commerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "bankin-baby-bbq",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "unreachable"
-  },
-  {
-   "slug": "energy-balancing-holistic-wellness-center",
-   "cat": "beauty",
-   "platform": "wix-stores",
    "reason": "no product or menu data"
   },
   {
@@ -854,8 +844,26 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "the-gallery-kitchen-and-bar",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
    "slug": "elite-wellness-and-beauty",
    "cat": "beauty",
+   "platform": "wordpress",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "gaylor-inc",
+   "cat": "makers",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "the-forge-english-pub",
+   "cat": "bars",
    "platform": "wordpress",
    "reason": "no product or menu data"
   },
@@ -866,20 +874,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "the-gallery-kitchen-and-bar",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "unreachable"
-  },
-  {
-   "slug": "the-forge-english-pub",
-   "cat": "bars",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "the-garage-pub-and-grill",
-   "cat": "bars",
+   "slug": "flora-and-fauna-flowers",
+   "cat": "shopping",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -890,14 +886,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "gaylor-inc",
-   "cat": "makers",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "flora-and-fauna-flowers",
-   "cat": "shopping",
+   "slug": "the-garage-pub-and-grill",
+   "cat": "bars",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -908,21 +898,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "good-used-furniture",
-   "cat": "shopping",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "gramz-bakery-and-cafe",
    "cat": "coffee-sweets",
    "platform": "square-online",
    "reason": "no product or menu data"
   },
   {
-   "slug": "guardian-k9-llc",
-   "cat": "pets",
-   "platform": "square-online",
+   "slug": "good-used-furniture",
+   "cat": "shopping",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -932,15 +916,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "guatemex-restaurant",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "h-and-m-gunsmith",
-   "cat": "shopping",
-   "platform": "",
+   "slug": "guardian-k9-llc",
+   "cat": "pets",
+   "platform": "square-online",
    "reason": "no product or menu data"
   },
   {
@@ -956,10 +934,16 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "henry-social-club",
-   "cat": "bars",
+   "slug": "h-and-m-gunsmith",
+   "cat": "shopping",
    "platform": "",
-   "reason": "unreachable"
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "guatemex-restaurant",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "no product or menu data"
   },
   {
    "slug": "harrison-lake-country-club",
@@ -968,10 +952,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "hair-by-chelisy",
-   "cat": "beauty",
+   "slug": "henry-social-club",
+   "cat": "bars",
    "platform": "",
-   "reason": "no product or menu data"
+   "reason": "unreachable"
   },
   {
    "slug": "hidden-treasures-finders-keepers",
@@ -986,9 +970,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "hog-molly-brewing-company",
-   "cat": "bars",
-   "platform": "wordpress",
+   "slug": "hair-by-chelisy",
+   "cat": "beauty",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -1010,8 +994,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "hoosier-sporting-goods",
-   "cat": "shopping",
+   "slug": "hog-molly-brewing-company",
+   "cat": "bars",
    "platform": "wordpress",
    "reason": "no product or menu data"
   },
@@ -1022,20 +1006,26 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "indiana-road-ready-llc",
+   "cat": "kids",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "indiana-usssa-utrippin-sports-academy",
    "cat": "things-to-do",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "inn-at-irwin-gardens",
-   "cat": "things-to-do",
-   "platform": "wix-stores",
+   "slug": "hoosier-sporting-goods",
+   "cat": "shopping",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
-   "slug": "indiana-road-ready-llc",
-   "cat": "kids",
+   "slug": "inn-at-irwin-gardens",
+   "cat": "things-to-do",
    "platform": "wix-stores",
    "reason": "no product or menu data"
   },
@@ -1052,12 +1042,6 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "kinney-paper-and-chemical-co",
-   "cat": "makers",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "kidz-first-daycare-and-preschool",
    "cat": "kids",
    "platform": "wix-stores",
@@ -1070,13 +1054,49 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "kinney-paper-and-chemical-co",
+   "cat": "makers",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "hair-by-savanna",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "the-kroot-corporation",
+   "cat": "makers",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "la-patrona-cantina-and-grill",
    "cat": "restaurants",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "the-kroot-corporation",
+   "slug": "laurels-hair-studio",
+   "cat": "beauty",
+   "platform": "square-online",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "learning-tree-preschool",
+   "cat": "kids",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "lear-machining-and-waterjet-inc",
+   "cat": "makers",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "lhp-engineering-solutions",
    "cat": "makers",
    "platform": "",
    "reason": "no product or menu data"
@@ -1088,40 +1108,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "lear-machining-and-waterjet-inc",
-   "cat": "makers",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "learning-tree-preschool",
-   "cat": "kids",
-   "platform": "wix-stores",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "lhp-engineering-solutions",
-   "cat": "makers",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "lhs-and-barbershop",
    "cat": "beauty",
    "platform": "",
    "reason": "unreachable"
-  },
-  {
-   "slug": "hair-by-savanna",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "laurels-hair-studio",
-   "cat": "beauty",
-   "platform": "square-online",
-   "reason": "no product or menu data"
   },
   {
    "slug": "little-seeds-preschool",
@@ -1130,14 +1120,14 @@
    "reason": "unreachable"
   },
   {
-   "slug": "lucas-brothers-sandwich-shop",
-   "cat": "restaurants",
+   "slug": "lucabe-coffee-co-4th-street",
+   "cat": "coffee-sweets",
    "platform": "square-online",
    "reason": "no product or menu data"
   },
   {
-   "slug": "lucabe-coffee-co-4th-street",
-   "cat": "coffee-sweets",
+   "slug": "lucas-brothers-sandwich-shop",
+   "cat": "restaurants",
    "platform": "square-online",
    "reason": "no product or menu data"
   },
@@ -1148,14 +1138,20 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "lynns-nails",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "m-and-w-tactical-solutions",
    "cat": "shopping",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "lynns-nails",
-   "cat": "beauty",
+   "slug": "koveners-korner-ice-cream",
+   "cat": "coffee-sweets",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1163,18 +1159,6 @@
    "slug": "lucianas-mexican-restaurant",
    "cat": "restaurants",
    "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "mancinos-pizza-and-grinders",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "massage-by-morgan",
-   "cat": "beauty",
-   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -1190,8 +1174,26 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "massage-by-morgan",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "mancinos-pizza-and-grinders",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "massage-works-studio",
    "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "masala-magic",
+   "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1202,9 +1204,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "koveners-korner-ice-cream",
-   "cat": "coffee-sweets",
-   "platform": "",
+   "slug": "meli-market",
+   "cat": "shopping",
+   "platform": "square-online",
    "reason": "no product or menu data"
   },
   {
@@ -1214,38 +1216,8 @@
    "reason": "unreachable"
   },
   {
-   "slug": "masala-magic",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "meli-market",
-   "cat": "shopping",
-   "platform": "square-online",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "milestone-design-group-inc",
    "cat": "makers",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "miss-rachels-neat-treats",
-   "cat": "coffee-sweets",
-   "platform": "wordpress",
-   "reason": "unreachable"
-  },
-  {
-   "slug": "monroe-stable-boutique",
-   "cat": "shopping",
-   "platform": "",
-   "reason": "unreachable"
-  },
-  {
-   "slug": "monarch-massage-and-yoga",
-   "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1256,22 +1228,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "mother-bears-pizza",
-   "cat": "restaurants",
-   "platform": "wix-stores",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "mutt-tubbs-n-stylin-dogs",
-   "cat": "pets",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "my-motorsports",
-   "cat": "things-to-do",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
+   "slug": "miss-rachels-neat-treats",
+   "cat": "coffee-sweets",
+   "platform": "wordpress",
+   "reason": "unreachable"
   },
   {
    "slug": "misora",
@@ -1280,13 +1240,31 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "nancys-creative-cakes-n-bakes",
-   "cat": "coffee-sweets",
+   "slug": "master-power-transmission",
+   "cat": "makers",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "monroe-stable-boutique",
+   "cat": "shopping",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "nail-world-llc",
+   "slug": "mutt-tubbs-n-stylin-dogs",
+   "cat": "pets",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "mother-bears-pizza",
+   "cat": "restaurants",
+   "platform": "wix-stores",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "monarch-massage-and-yoga",
    "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
@@ -1298,15 +1276,33 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "master-power-transmission",
-   "cat": "makers",
-   "platform": "woocommerce",
+   "slug": "nail-world-llc",
+   "cat": "beauty",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "nomad-barber-shop",
+   "slug": "nancys-creative-cakes-n-bakes",
+   "cat": "coffee-sweets",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "nails-station-and-spa-columbus",
    "cat": "beauty",
-   "platform": "godaddy",
+   "platform": "wordpress",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "next-step-massage",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "my-motorsports",
+   "cat": "things-to-do",
+   "platform": "woocommerce",
    "reason": "no product or menu data"
   },
   {
@@ -1316,14 +1312,20 @@
    "reason": "unreachable"
   },
   {
-   "slug": "nordic-ink-tattoo",
+   "slug": "nomad-barber-shop",
    "cat": "beauty",
-   "platform": "",
+   "platform": "godaddy",
    "reason": "no product or menu data"
   },
   {
    "slug": "the-nifty-beet",
    "cat": "coffee-sweets",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "nordic-ink-tattoo",
+   "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1334,20 +1336,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "next-step-massage",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "ono-brothers-general-contractors-inc",
    "cat": "makers",
-   "platform": "godaddy",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "ofelias-fades",
-   "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1358,8 +1348,20 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "nails-station-and-spa-columbus",
-   "cat": "beauty",
+   "slug": "little-lambs-child-care",
+   "cat": "kids",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
+   "slug": "kawaii-katz",
+   "cat": "shopping",
+   "platform": "shopify",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "ozols-construction-corp",
+   "cat": "makers",
    "platform": "wordpress",
    "reason": "no product or menu data"
   },
@@ -1370,14 +1372,14 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "ozols-construction-corp",
+   "slug": "percifield-inc",
    "cat": "makers",
-   "platform": "wordpress",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "percifield-inc",
-   "cat": "makers",
+   "slug": "pig-and-tasty-bbq-food-truck",
+   "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1394,12 +1396,6 @@
    "reason": "unreachable"
   },
   {
-   "slug": "pig-and-tasty-bbq-food-truck",
-   "cat": "restaurants",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "pomp-and-bloom",
    "cat": "shopping",
    "platform": "squarespace-commerce",
@@ -1409,12 +1405,6 @@
    "slug": "pink-and-white-nails",
    "cat": "beauty",
    "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "pollert-design-associates-inc",
-   "cat": "makers",
-   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -1430,19 +1420,25 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "pyramid",
-   "cat": "makers",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "psi-iota-xi-sorority-thrift-shop",
    "cat": "shopping",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
+   "slug": "pyramid",
+   "cat": "makers",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "raging-hair-by-brandie",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "radiance-by-rhianna-spa",
    "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
@@ -1460,12 +1456,6 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "radiance-by-rhianna-spa",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "really-the-barbers",
    "cat": "beauty",
    "platform": "square-online",
@@ -1478,14 +1468,14 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "ritual-adornment-tattoo-and-piercing",
-   "cat": "beauty",
+   "slug": "riviera-maya-west",
+   "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "riviera-maya-west",
-   "cat": "restaurants",
+   "slug": "ritual-adornment-tattoo-and-piercing",
+   "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1494,12 +1484,6 @@
    "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
-  },
-  {
-   "slug": "little-lambs-child-care",
-   "cat": "kids",
-   "platform": "",
-   "reason": "unreachable"
   },
   {
    "slug": "rohdes-family-diner",
@@ -1520,8 +1504,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "sans-souci",
-   "cat": "shopping",
+   "slug": "sanctuary-kidscare",
+   "cat": "kids",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1532,9 +1516,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "savage-distilling",
-   "cat": "bars",
-   "platform": "godaddy",
+   "slug": "sans-souci",
+   "cat": "shopping",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -1544,9 +1528,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "salon-aura-hair-color-studio",
-   "cat": "beauty",
-   "platform": "",
+   "slug": "savage-distilling",
+   "cat": "bars",
+   "platform": "godaddy",
    "reason": "no product or menu data"
   },
   {
@@ -1556,14 +1540,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "shaggy-inks",
+   "slug": "salon-aura-hair-color-studio",
    "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "sanctuary-kidscare",
-   "cat": "kids",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1574,15 +1552,27 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "shaggy-inks",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "pollert-design-associates-inc",
+   "cat": "makers",
+   "platform": "wordpress",
+   "reason": "unreachable"
+  },
+  {
    "slug": "skeleton-crew-tattoo",
    "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "smallz-ice-cream",
-   "cat": "coffee-sweets",
-   "platform": "",
+   "slug": "simmons-winery-450-north-brewery",
+   "cat": "bars",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -1592,15 +1582,21 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "smallz-ice-cream",
+   "cat": "coffee-sweets",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "sonyas-dance-zone",
    "cat": "kids",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "simmons-winery-450-north-brewery",
-   "cat": "bars",
-   "platform": "wordpress",
+   "slug": "sophea-asian-restaurant",
+   "cat": "restaurants",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -1616,14 +1612,20 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "ofelias-fades",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "unreachable"
+  },
+  {
    "slug": "st-paul-lutheran-preschool",
    "cat": "kids",
    "platform": "wix-stores",
    "reason": "no product or menu data"
   },
   {
-   "slug": "sophea-asian-restaurant",
-   "cat": "restaurants",
+   "slug": "stillframes-art-and-design",
+   "cat": "shopping",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1634,16 +1636,10 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "studio-55",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "stillframes-art-and-design",
+   "slug": "out-of-the-blue-finds",
    "cat": "shopping",
    "platform": "",
-   "reason": "no product or menu data"
+   "reason": "unreachable"
   },
   {
    "slug": "stunnas",
@@ -1652,8 +1648,20 @@
    "reason": "no product or menu data"
   },
   {
+   "slug": "studio-55",
+   "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
    "slug": "stylez-by-nette",
    "cat": "beauty",
+   "platform": "",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "stylish-bundles-and-more",
+   "cat": "shopping",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1664,8 +1672,14 @@
    "reason": "unreachable"
   },
   {
-   "slug": "out-of-the-blue-finds",
-   "cat": "shopping",
+   "slug": "studio-shag-salon-and-boutique",
+   "cat": "beauty",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "tacolumbus",
+   "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1676,14 +1690,14 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "studio-shag-salon-and-boutique",
-   "cat": "beauty",
-   "platform": "woocommerce",
+   "slug": "tailwaggers-grooming-salon",
+   "cat": "pets",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "tailwaggers-grooming-salon",
-   "cat": "pets",
+   "slug": "taylor-bros-construction-co-inc",
+   "cat": "makers",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1694,21 +1708,15 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "skin-solutions-dermatology-and-aesthetics",
-   "cat": "beauty",
-   "platform": "wordpress",
-   "reason": "no product or menu data"
-  },
-  {
    "slug": "thai-connection",
    "cat": "restaurants",
    "platform": "",
    "reason": "unreachable"
   },
   {
-   "slug": "taylor-bros-construction-co-inc",
-   "cat": "makers",
-   "platform": "",
+   "slug": "skin-solutions-dermatology-and-aesthetics",
+   "cat": "beauty",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
@@ -1720,18 +1728,12 @@
   {
    "slug": "tom-picketts-music-center",
    "cat": "shopping",
-   "platform": "godaddy",
+   "platform": "",
    "reason": "unreachable"
   },
   {
    "slug": "thompson-furniture-and-mattress",
    "cat": "shopping",
-   "platform": "",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "tacolumbus",
-   "cat": "restaurants",
    "platform": "",
    "reason": "no product or menu data"
   },
@@ -1754,16 +1756,16 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "tyler-thompson-barber",
+   "slug": "venus-nails",
    "cat": "beauty",
    "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "venus-nails",
-   "cat": "beauty",
-   "platform": "",
-   "reason": "no product or menu data"
+   "slug": "sugar-bayers-cookie-co",
+   "cat": "coffee-sweets",
+   "platform": "wix-stores",
+   "reason": "2 items"
   },
   {
    "slug": "viewpoint-books",
@@ -1784,16 +1786,16 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "vivian-lou-paul-mitchell-focus-salon",
+   "slug": "tyler-thompson-barber",
    "cat": "beauty",
-   "platform": "wix-stores",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
-   "slug": "tobar-inc",
-   "cat": "makers",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
+   "slug": "vivian-lou-paul-mitchell-focus-salon",
+   "cat": "beauty",
+   "platform": "wix-stores",
+   "reason": "unreachable"
   },
   {
    "slug": "whipkers-market-and-greenhouses",
@@ -1808,26 +1810,26 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "upland-columbus-pump-house",
-   "cat": "bars",
-   "platform": "wordpress",
-   "reason": "unreachable"
-  },
-  {
    "slug": "wax-that-cat",
    "cat": "beauty",
    "platform": "godaddy",
    "reason": "no product or menu data"
   },
   {
-   "slug": "white-river-running-company",
+   "slug": "white-star-meat-market-and-deli",
    "cat": "shopping",
-   "platform": "woocommerce",
+   "platform": "wordpress",
    "reason": "no product or menu data"
   },
   {
    "slug": "winnie-mochi-donut",
    "cat": "coffee-sweets",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "white-river-running-company",
+   "cat": "shopping",
    "platform": "woocommerce",
    "reason": "no product or menu data"
   },
@@ -1838,15 +1840,9 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "yats",
+   "slug": "ye-olde-fish-house",
    "cat": "restaurants",
-   "platform": "woocommerce",
-   "reason": "no product or menu data"
-  },
-  {
-   "slug": "white-star-meat-market-and-deli",
-   "cat": "shopping",
-   "platform": "wordpress",
+   "platform": "",
    "reason": "no product or menu data"
   },
   {
@@ -1856,22 +1852,28 @@
    "reason": "unreachable"
   },
   {
-   "slug": "ye-olde-fish-house",
+   "slug": "yats",
    "cat": "restaurants",
-   "platform": "",
+   "platform": "woocommerce",
    "reason": "no product or menu data"
-  },
-  {
-   "slug": "stylish-bundles-and-more",
-   "cat": "shopping",
-   "platform": "",
-   "reason": "unreachable"
   },
   {
    "slug": "zaharakos-ice-cream-parlor",
    "cat": "coffee-sweets",
    "platform": "",
    "reason": "unreachable"
+  },
+  {
+   "slug": "tobar-inc",
+   "cat": "makers",
+   "platform": "woocommerce",
+   "reason": "no product or menu data"
+  },
+  {
+   "slug": "wild-bramble-catering",
+   "cat": "restaurants",
+   "platform": "",
+   "reason": "no product or menu data"
   },
   {
    "slug": "yummy-bowl",
@@ -1886,8 +1888,8 @@
    "reason": "no product or menu data"
   },
   {
-   "slug": "wild-bramble-catering",
-   "cat": "restaurants",
+   "slug": "upland-columbus-pump-house",
+   "cat": "bars",
    "platform": "",
    "reason": "no product or menu data"
   },
