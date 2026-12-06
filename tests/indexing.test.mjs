@@ -58,6 +58,8 @@ test('after launch, directory pages index and demos, tools and private screens d
   assert.doesNotMatch(headers, /^\/\*$/m);
   assert.match(headers, /^\/gills\/\*\n  X-Robots-Tag: noindex/m);
   assert.match(JSON.parse(policy(on, 'm.robotsTxt("https://x.test")')), /Sitemap: https:\/\/x\.test\/sitemap\.xml/);
+  // The newsletter reads the public events feed; the rest of /api/ stays closed.
+  assert.match(JSON.parse(policy(on, 'm.robotsTxt("https://x.test")')), /^Allow: \/api\/events\nDisallow: \/api\/$/m);
 });
 
 test('every demo storefront the build makes is on the never-index list', async () => {

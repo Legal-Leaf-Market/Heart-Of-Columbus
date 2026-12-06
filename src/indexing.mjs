@@ -60,7 +60,11 @@ export function headersFile(emptySections = []) {
 // Before launch robots.txt still allows crawling on purpose: a crawler has to
 // fetch a page to read its noindex, and a Disallow would let a linked URL be
 // indexed bare, without the directive ever being seen.
+// After launch /api/ is closed to crawlers, except the public events feed:
+// the morning newsletter reads /api/events (library and parks events), and a
+// Disallow there left those events out of every edition. The longer, more
+// specific Allow wins over the Disallow for that path.
 export function robotsTxt(origin) {
   if (!LAUNCH) return 'User-agent: *\nAllow: /\n';
-  return `User-agent: *\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /api/events\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
 }
