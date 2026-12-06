@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { editionRun, makeBroadcast, assemble, notify, sendTestEdition, testRecipient, withEditionDelivery, config } from '../netlify/functions/newsletter.mjs';
+import { editionRun, makeBroadcast, assemble, notify, sendTestEdition, testRecipient, withEditionDelivery, config, default as morningHandler } from '../netlify/functions/newsletter.mjs';
 import { config as eveningConfig } from '../netlify/functions/newsletter-evening.mjs';
 import { handle as hold } from '../netlify/functions/hold.mjs';
 import { addContact, topicsFor, cleanChoice } from '../netlify/functions/subscribe.mjs';
@@ -61,10 +61,12 @@ function fakeNet({ daily = DAILY, parts = null, events = [], scheduleOk = true, 
 const run = (kind, iso, { store = memStore(), deskStore = memStore(), net = fakeNet(), r = resend, notifyTo = '' } = {}) =>
   editionRun({ kind, now: new Date(iso), deskStore, store, origin: 'https://x.test', resend: r, notifyTo, fetchFn: net.fn, log: quiet });
 
-test('two jobs, each waking at both UTC hours: morning 6:15 and evening 5:30, Columbus time', () => {
-  assert.equal(config.schedule, EDITIONS.morning.wake);
+test('the morning job is off; the evening job wakes at both UTC hours for 5:30, Columbus time', async () => {
+  // Off by Jake's decision (2026-12-06): it doubled the morning newsletter.
+  assert.equal(config.schedule, undefined);
+  assert.equal((await morningHandler()).status, 410);
+  assert.equal(EDITIONS.morning.wake, '15 10,11 * * *');
   assert.equal(eveningConfig.schedule, EDITIONS.evening.wake);
-  assert.equal(config.schedule, '15 10,11 * * *');
   assert.equal(eveningConfig.schedule, '30 21,22 * * *');
   assert.deepEqual([EDITIONS.morning.deadline, EDITIONS.morning.draft, EDITIONS.morning.send], [370, 375, 405]);
   assert.deepEqual([EDITIONS.evening.deadline, EDITIONS.evening.draft, EDITIONS.evening.send], [1045, 1050, 1080]);

@@ -308,7 +308,10 @@ site Jake runs. Deploy Previews and branch deploys cost nothing, so (Jake,
   and note 6:15 AM, sent 6:45) and the evening (draft and note 5:30 PM, sent
   6:00), each to its own Resend topic so readers choose morning, evening or
   both (`src/news/paper-mail.mjs`, `netlify/functions/newsletter.mjs` and
-  `newsletter-evening.mjs`, Hold at `/api/hold`). An edition carries the
+  `newsletter-evening.mjs`, Hold at `/api/hold`). **The morning job is OFF (Jake, 2026-12-06):** it sent
+  "Morning edition [date]" beside the morning newsletter a Claude scheduled
+  task now writes, so `newsletter.mjs` has no schedule and its handler answers
+  410. The evening job, the desk and Hold are unchanged. An edition carries the
   desk's approved pieces and its "Up the road" IndyStar link (pasted by the
   publisher, never fetched), or with nothing approved the automatic edition,
   built only from published stories, our own data and first-hand public
