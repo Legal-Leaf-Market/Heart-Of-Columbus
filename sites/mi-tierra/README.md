@@ -130,3 +130,11 @@ access token, refresh token, or live inquiry is saved in browser storage by it.
 Check the tablet's speakers on site and keep the screen awake. A staff account
 can be revoked independently in Supabase. The all-day renewal unit tests use a
 simulated clock and do not shorten the project's production token lifetime.
+
+## Menu photography
+Every catalog offering has an explicit image cell in `app/menu-photos.mjs`; the
+nine optimized WebP sheets in `brand/menu/` are original illustrative food
+images, not photographs of restaurant servings. The bilingual menu identifies
+them as illustrative. When adding or changing dishes, update the photo map and
+run `node --test tests/*.test.mjs` before publishing. Replace illustrative images
+with owner-approved on-site photography as it becomes available.

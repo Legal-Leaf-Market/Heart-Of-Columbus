@@ -44,6 +44,9 @@
 /* Full menu catalog, filtered by category or search. */
 .menu-toolbar{margin-bottom:15px}.menu-source{padding:11px 13px;background:#eceee0;border:1px solid #cfd9c4;border-radius:6px;font-size:.86rem;color:#36482f;margin-bottom:13px}.menu-tabs{display:flex;gap:6px;flex-wrap:wrap}.menu-tabs button{min-height:42px;line-height:1.2;padding:8px 11px;font-weight:650;font-size:.82rem;border:1px solid #9dab9b;color:var(--green);background:transparent;border-radius:6px}.menu-tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}.menu-search{display:grid;gap:4px;font-size:.82rem;font-weight:650;margin-top:12px}.menu-search input{width:100%;padding:10px 13px;min-height:46px;border:1px solid #a3b3a1;border-radius:6px;color:var(--ink);background:var(--white);font:inherit}.menu-price{display:block;color:var(--terra);font-weight:700;font-size:.86rem;font-variant-numeric:tabular-nums}.board li[hidden]{display:none!important}#menu-count{font-size:.8rem;color:var(--soft);margin-top:7px}.ticket{scroll-margin-top:98px}.board .what{display:block}.board .qty{align-self:center}@media(max-width:420px){.menu-tabs button{padding:7px 9px;min-height:40px;font-size:.78rem}.board li{gap:7px}.board b{font-size:.98rem}}
 .wedding-teaser{background:#e9dfca}.wedding-teaser .wrap{display:grid;grid-template-columns:1fr .85fr;gap:38px;align-items:center}.wedding-teaser figure img{width:100%;aspect-ratio:1.65;object-fit:cover;display:block;border-radius:8px}.wedding-teaser .lead{margin:14px 0 18px}@media(max-width:780px){.wedding-teaser .wrap{grid-template-columns:1fr;gap:20px}}.reviews{background:#f3ead7;border-top:1px solid var(--line)}.reviews h2{color:var(--green)}.reviews .lead{max-width:700px}.top nav{gap:17px}.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:27px 0 22px}.review-card{display:flex;flex-direction:column;gap:12px;border:1px solid #d8c9b1;border-radius:13px;background:var(--white);padding:23px;min-width:0}.review-source{font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--terra)}.review-card h3{font-size:1.35rem;line-height:1.2;color:var(--green)}.review-card p{font-size:.95rem}.review-card a{margin-top:auto;font-size:.9rem;color:var(--green);font-weight:750;text-decoration:underline;text-underline-offset:3px}.review-links{display:flex;flex-wrap:wrap;gap:10px}.review-note{margin-top:15px;font-size:.8rem;color:var(--soft)}@media(max-width:780px){.review-grid{grid-template-columns:1fr;gap:10px}.review-card{padding:18px}.review-links .btn{white-space:normal}}
+/* Illustrated menu: a compact photo card for each dish, with unchanged ordering controls. */
+.menu-photo-note{font-size:.78rem;color:var(--soft);margin:-5px 0 12px}.board{display:grid;gap:9px;background:transparent;border:0;overflow:visible}.board li,.board li:last-child{grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--white);min-width:0;box-shadow:0 2px 0 rgba(25,55,41,.045)}.menu-photo{width:100%;aspect-ratio:1;display:block;border-radius:7px;background-color:#e6d7c6;background-repeat:no-repeat;overflow:hidden}.dish-details{min-width:0;overflow-wrap:anywhere}.board .qty{min-width:0}.board .what{font-size:.85rem;line-height:1.35;margin:3px 0}.board .menu-price{font-size:.88rem}
+@media(max-width:540px){.board li,.board li:last-child{grid-template-columns:82px minmax(0,1fr);gap:6px 11px;padding:9px}.board .menu-photo{grid-row:1 / span 2;align-self:start}.board .qty{grid-column:2;justify-self:start}.board .dish-details{grid-column:2}.board b{font-size:1rem}.board .qty button{min-width:42px;min-height:42px}.board .what{font-size:.8rem}}
 </style>
 </head>
 <body>
@@ -127,6 +130,7 @@
     <div>
       <div class="menu-toolbar">
         <p class="menu-source" data-es="Precios de referencia de fotos del menú en Yelp. Confirme los precios y la disponibilidad con Mi Tierra.">Reference prices from Yelp menu photos. Confirm today's prices and availability with Mi Tierra.</p>
+        <p class="menu-photo-note" data-es="Imágenes ilustrativas; las porciones y la presentación pueden variar. Precio de tacos por pieza.">Illustrative dish images; portions and presentation may vary. Tacos priced individually.</p>
         <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
         <label class="menu-search"><span data-es="Buscar platillo">Find a dish</span><input id="menu-search" type="search" placeholder="Tacos, horchata, asada…" autocomplete="off"></label>
         <p id="menu-count" aria-live="polite"></p>
@@ -229,6 +233,7 @@
 
 <script type="module">
 import {MENU,GROUPS} from "./app/menu-data.mjs";
+import {photoStyle} from "./app/menu-photos.mjs";
 (() => {
   const $ = (s) => document.querySelector(s);
   let lang = 'en';
@@ -253,7 +258,7 @@ import {MENU,GROUPS} from "./app/menu-data.mjs";
   $('#phrases').innerHTML = PHR.map(([es, en], i) => `<li><span><b lang="es">${es}</b><span lang="en">${en}</span></span>${canSpeak ? `<button class="hear" type="button" data-p="${i}" aria-label="Hear: ${es}" data-es="Escuchar">Hear it</button>` : ''}</li>`).join('');
   $('#phrases').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) speak(PHR[b.dataset.p][0]); });
 
-  $('#board').innerHTML = MENU.map((m, i) => `<li><span><b lang="es">${m.name}</b><span class="what" data-es="${m.es}">${m.en}</span><span class="menu-price">$${(m.priceCents/100).toFixed(2)}</span></span><span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One less, ${m.name}">−</button><output id="q-${m.id}">0</output><button type="button" data-i="${i}" data-d="1" aria-label="One more, ${m.name}">+</button></span></li>`).join('');
+  $('#board').innerHTML = MENU.map((m, i) => `<li><span class="menu-photo" aria-hidden="true" style="${photoStyle(m.id)}"></span><span class="dish-details"><b lang="es">${m.name}</b><span class="what" data-es="${m.es}">${m.en}</span><span class="menu-price">$${(m.priceCents/100).toFixed(2)}</span></span><span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One less, ${m.name}">−</button><output id="q-${m.id}">0</output><button type="button" data-i="${i}" data-d="1" aria-label="One more, ${m.name}">+</button></span></li>`).join('');
   let prior = null; try { prior = JSON.parse(localStorage.getItem('mt-cart-v2') || 'null'); } catch {}
   let category="tacos";
   const qty = MENU.map((m) => prior && Date.now() - prior.savedAt < 259200000 && Number.isInteger(prior.items?.[m.id]) ? Math.max(0,Math.min(12,prior.items[m.id])) : 0);
