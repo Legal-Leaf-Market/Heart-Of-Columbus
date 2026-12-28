@@ -99,3 +99,16 @@ jobs:
             sites/mi-tierra/android/apk-permissions.txt
             sites/mi-tierra/android/apk-sha256.txt
           retention-days: 14
+      - name: Test release metadata policy
+        working-directory: sites/mi-tierra/android
+        run: |
+          javac --release 17 -d /tmp/hoc-policy app/src/main/java/shop/heartofcolumbus/driver/ReleasePolicy.java tests/ReleasePolicyTest.java
+          java -cp /tmp/hoc-policy shop.heartofcolumbus.driver.ReleasePolicyTest
+      - name: Compile connected unsigned training release
+        working-directory: sites/mi-tierra/android
+        run: |
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" | tee release-permissions.txt
+          grep -q 'android.permission.INTERNET' release-permissions.txt
+          if grep -Eq 'REQUEST_INSTALL_PACKAGES|ACCESS_BACKGROUND_LOCATION' release-permissions.txt; then exit 1; fi

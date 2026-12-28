@@ -65,3 +65,9 @@
   for = "/app/merchant-tablet.mjs"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/driver-release.json"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "no-store"

@@ -1,5 +1,11 @@
 plugins { id 'com.android.application' }
 
+// Operator-supplied restricted Drive locator. Never store a signing key or Google credentials here.
+def driveUrl = providers.gradleProperty('hocUpdateDriveUrl').orElse('').get()
+if (driveUrl && !(driveUrl ==~ /https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]{10,100}\/view/)) {
+    throw new GradleException('hocUpdateDriveUrl must be an exact Google Drive file view URL')
+}
+
 android {
     namespace 'shop.heartofcolumbus.driver'
     compileSdk 35
@@ -8,8 +14,20 @@ android {
         applicationId 'shop.heartofcolumbus.driver.training'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '0.1.0-training'
+        versionCode 2
+        versionName '0.1.1-training'
+        buildConfigField 'boolean', 'UPDATE_ENABLED', 'false'
+        buildConfigField 'String', 'UPDATE_DRIVE_URL', '""'
+    }
+
+    buildFeatures { buildConfig true }
+    // Debug stays offline; release uses the native update checker only.
+    // Release is unsigned until the trusted operator signs it outside PR CI.
+    buildTypes {
+        release {
+            buildConfigField 'boolean', 'UPDATE_ENABLED', 'true'
+            buildConfigField 'String', 'UPDATE_DRIVE_URL', '"' + driveUrl + '"'
+        }
     }
 
     compileOptions {

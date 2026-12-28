@@ -42,6 +42,15 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked",
             java.util.Collections.emptyMap(), new ByteArrayInputStream("Training app: network disabled".getBytes(StandardCharsets.UTF_8)));
     }
+    private static boolean isTrustedLocationOrigin(String origin) {
+        if (origin == null) return false;
+        Uri uri = Uri.parse(origin);
+        String path = uri.getPath();
+        return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null
+            && (path == null || path.isEmpty() || "/".equals(path))
+            && uri.getQuery() == null && uri.getFragment() == null;
+    }
     private boolean locationGranted() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -87,7 +96,7 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                if (!ORIGIN.equals(origin)) { callback.invoke(origin, false, false); return; }
+                if (!isTrustedLocationOrigin(origin)) { callback.invoke(origin, false, false); return; }
                 if (locationGranted()) { callback.invoke(origin, true, false); return; }
                 if (pendingLocation != null) pendingLocation.invoke(pendingOrigin, false, false);
                 pendingLocation = callback; pendingOrigin = origin;
@@ -97,6 +106,7 @@ public final class MainActivity extends Activity {
         // Always recreate a fresh simulation on launch. No checkout, external
         // navigation, credentials or customer records can enter this build.
         web.loadUrl(ENTRY);
+        if (BuildConfig.UPDATE_ENABLED) UpdateChecker.check(this);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
