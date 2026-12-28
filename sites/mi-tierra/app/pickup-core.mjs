@@ -1,10 +1,7 @@
 // Only the owners may approve this catalog and its prices. It stays off until then.
 export const CATALOG_APPROVED = false;
-export const CATALOG = Object.freeze(Object.fromEntries([
-  ['asada','Tacos de asada'],['pastor','Tacos al pastor'],['pollo','Tacos de pollo'],
-  ['cachete','Tacos de cachete'],['arrachera','Tacos de arrachera marinada'],
-  ['torta','Torta al pastor'],['tpuerco','Tamales de puerco'],['tpollo','Tamales de pollo']
-].map(([id,name])=>[id,{id,name,priceCents:null}])));
+import {CATALOG} from './menu-data.mjs';
+export {CATALOG};
 export const TZ='America/Indiana/Indianapolis';
 const fmt=new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});
 function parts(ms){const p=Object.fromEntries(fmt.formatToParts(ms).map(x=>[x.type,x.value]));return [+p.year,+p.month,+p.day,+p.hour,+p.minute]}
@@ -21,6 +18,7 @@ export function pickupSlots(now=Date.now(),lead=20){
   }
   return out;
 }
+export function availableOn(ms,items,catalog=CATALOG){const day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"short"}).format(ms));return items.every(x=>!catalog[x.id]?.days||catalog[x.id].days.includes(day))}
 export function slotLabel(ms,lang='en'){return new Intl.DateTimeFormat(lang==='es'?'es-US':'en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(ms)}
 export function normalizePhone(raw){const d=String(raw??'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');return /^[2-9]\d{2}[2-9]\d{6}$/.test(d)?'+1'+d:null}
 const trim=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max):'';
@@ -31,7 +29,7 @@ export function validatePickup(body,{now=Date.now(),catalog=CATALOG,approved=CAT
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId||''))return err('Invalid order ID.');
   const customer_name=trim(body.customerName,80),customer_phone=normalizePhone(body.phone);
   if(customer_name.length<2||!customer_phone)return err('Please enter your name and a valid phone number.');
-  if(!Array.isArray(body.items)||!body.items.length||body.items.length>8)return err('Please choose menu items.');
+  if(!Array.isArray(body.items)||!body.items.length||body.items.length>25)return err('Please choose menu items.');
   const seen=new Set(),items=[];let subtotal=0,totalQty=0;
   for(const item of body.items){
     const id=item?.id,qty=item?.qty,entry=typeof id==='string'&&Object.hasOwn(catalog,id)?catalog[id]:null;
@@ -40,7 +38,7 @@ export function validatePickup(body,{now=Date.now(),catalog=CATALOG,approved=CAT
   }
   if(totalQty>40)return err('Large order? Please call Mi Tierra.');
   const pickup=Date.parse(body.pickupTime);
-  if(!pickupSlots(now,5).includes(pickup))return err('Please choose another pickup time.');
+  if(!pickupSlots(now,5).includes(pickup)||!availableOn(pickup,items,catalog))return err('Please choose another pickup time.');
   return {ok:true,order:{request_id:body.requestId,customer_name,customer_phone,pickup_time:new Date(pickup).toISOString(),order_items:items,subtotal_cents:subtotal,onion:body.onion!==false,special_notes:trim(body.notes,300)||null,status:'pending'}};
 }
 export const DEMO_KEY='mt-pickup-demo-v1';

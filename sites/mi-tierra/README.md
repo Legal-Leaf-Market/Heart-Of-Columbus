@@ -15,8 +15,9 @@ Other Mi Tierras in Fort Wayne, Indiana and Columbus, Ohio are unrelated too.
 
 ## Confirm with the owners
 
-- The menu and prices. The dishes shown are only the ones customers name in
-  public reviews; no price was found in a source we could read, so none shows.
+- The menu and prices. The catalog is transcribed from supplied Yelp menu photos. The spiral-bound
+  pages have different prices from the older-looking white menu; photo dates
+  and current prices remain unverified. Owners must confirm it.
 - Hours (every listing says 9 AM to 9 PM daily) and holiday hours.
 - Tamales: pork and chicken, Saturdays (one listing says so).
 - Cards accepted (several directories). SNAP/EBT is on one directory only, so
@@ -52,16 +53,15 @@ for personal details, sends an order, charges money, or contacts the business.
 Local demo tickets expire after 24 hours; the cart expires after 72 hours.
 
 The production integration is deliberately disabled both in the catalog and
-in the server function. The current examples are not an approved menu; no
-invented price is displayed. Before real ordering, the owner needs to approve
+in the server function. The transcribed catalog is not an approved current menu. Reference prices
+are from the colorful spiral-bound Yelp photos and are prominently labeled. Before real ordering, the owner needs to approve
 the menu, prices, pickup hours, lead time, payment/confirmation policy, and
 the staff tablet workflow.
 
 Activation checklist (only after approval):
 
-1. Verify menu, prices, availability, and daily pickup hours. Update the
-   server catalog in `app/pickup-core.mjs` and the bilingual menu in
-   `index.html` together. Change `CATALOG_APPROVED` to true only then.
+1. Verify menu, prices, availability, and daily pickup hours. Update the shared catalog in `app/menu-data.mjs` (both customer UI and server
+   use this source). Change `CATALOG_APPROVED` to true only then.
 2. Create a dedicated Supabase project, or use a deliberately isolated
    database. Apply `supabase/schema.sql` and run the staff/RLS checks.
    The tables are namespaced and intentionally never use Jill's Diner tables.
@@ -80,7 +80,7 @@ Activation checklist (only after approval):
    does not take online payment; pay at the counter. There is no automatic
    SMS delivery. Turn off `MT_ORDERING_ENABLED` and redeploy to pause.
  
-The function validates menu IDs/quantities and server prices, verifies pickup
+The function validates menu IDs/quantities, day restrictions and server prices, verifies pickup
 times, checks origin, rate limits requests, and calls an atomic, idempotent
 database RPC. The dashboard uses staff allowlisting and row-level security;
 status transitions are validated in the database. Staff polling runs every
@@ -90,3 +90,13 @@ mode without completing security, database and owner acceptance tests.
 Local checks: `node --test tests/pickup.test.mjs` and `node build.mjs`
 from `sites/mi-tierra`. The build publishes only static files in `dist`,
 with functions and migrations excluded.
+
+## Menu source notes
+
+The user supplied six photos from Yelp on 2026-12-28. The colorful spiral-bound pages are the source for reference prices (not confirmed current); the white laminated pages show conflicting lower prices. The spiral menu lists some ambiguous or general fillings and seasonal items; staff must confirm availability, variants, and prices. Weekends are Friday through Sunday; chiles rellenos are listed Thursday and Friday. Alcohol is not included in pickup checkout. No real ordering has been enabled.
+
+## Public reviews and wedding catering
+
+Review summaries link to Yelp (via the exact listing referenced by Roadtrippers), Loc8NearMe, and Facebook reviews surfaced by Restaurant Guru. Google Maps uses an address-qualified search link. No platform rating is represented as live and no review is presented as a verbatim endorsement.
+
+The separate `/wedding-catering/` landing page is a proposal for Mi Tierra and Crossroads Wedding and Event Co., not a confirmed catering operation or partnership. The inquiry builder creates a local copyable message and does not transmit it. Confirm capacity, pricing, service area, venue requirements, terms and partner approval before converting it to a booking flow.

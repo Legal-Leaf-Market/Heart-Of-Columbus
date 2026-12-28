@@ -41,6 +41,9 @@
 @media(max-width:900px){.practice-grid{grid-template-columns:minmax(0,1fr);gap:22px}.practice .wrap{width:calc(100% - 36px)}.coach img{width:150px;height:150px}.logo-mascot{width:40px;height:40px}.lesson{padding:19px}}@media(max-width:400px){.logo-mascot{width:34px;height:34px}.mark{gap:6px}.lang button{padding:6px 7px}.lesson{padding:16px}.practice .wrap{width:calc(100% - 28px)}}
 /* Dismissible invitation, never a blocking modal. */
 .brushup{position:fixed;z-index:7;right:24px;bottom:24px;width:min(365px,calc(100% - 28px));background:#e5edce;color:#193729;border:1px solid #a8b993;box-shadow:0 7px 28px #16332830;border-radius:12px;padding:14px;display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:10px}.brushup[hidden]{display:none!important}.brushup img{width:68px;height:68px;object-fit:contain}.brushup p{font-size:.92rem;line-height:1.35;font-weight:650;margin-bottom:9px}.brushup a{font-size:.85rem;line-height:1.3;min-height:36px;padding:8px 12px}.brushup button{align-self:start;background:transparent;border:0;font-size:1.3rem;line-height:1;width:32px;height:32px;border-radius:50%}.brushup button:hover{background:#d0ddae}@media(max-width:900px){.brushup{right:14px;bottom:calc(82px + env(safe-area-inset-bottom));grid-template-columns:48px 1fr auto;gap:8px;padding:11px}.brushup img{width:48px;height:48px}} 
+/* Full menu catalog, filtered by category or search. */
+.menu-toolbar{margin-bottom:15px}.menu-source{padding:11px 13px;background:#eceee0;border:1px solid #cfd9c4;border-radius:6px;font-size:.86rem;color:#36482f;margin-bottom:13px}.menu-tabs{display:flex;gap:6px;flex-wrap:wrap}.menu-tabs button{min-height:42px;line-height:1.2;padding:8px 11px;font-weight:650;font-size:.82rem;border:1px solid #9dab9b;color:var(--green);background:transparent;border-radius:6px}.menu-tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}.menu-search{display:grid;gap:4px;font-size:.82rem;font-weight:650;margin-top:12px}.menu-search input{width:100%;padding:10px 13px;min-height:46px;border:1px solid #a3b3a1;border-radius:6px;color:var(--ink);background:var(--white);font:inherit}.menu-price{display:block;color:var(--terra);font-weight:700;font-size:.86rem;font-variant-numeric:tabular-nums}.board li[hidden]{display:none!important}#menu-count{font-size:.8rem;color:var(--soft);margin-top:7px}.ticket{scroll-margin-top:98px}.board .what{display:block}.board .qty{align-self:center}@media(max-width:420px){.menu-tabs button{padding:7px 9px;min-height:40px;font-size:.78rem}.board li{gap:7px}.board b{font-size:.98rem}}
+.wedding-teaser{background:#e9dfca}.wedding-teaser .wrap{display:grid;grid-template-columns:1fr .85fr;gap:38px;align-items:center}.wedding-teaser figure img{width:100%;aspect-ratio:1.65;object-fit:cover;display:block;border-radius:8px}.wedding-teaser .lead{margin:14px 0 18px}@media(max-width:780px){.wedding-teaser .wrap{grid-template-columns:1fr;gap:20px}}.reviews{background:#f3ead7;border-top:1px solid var(--line)}.reviews h2{color:var(--green)}.reviews .lead{max-width:700px}.top nav{gap:17px}.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:27px 0 22px}.review-card{display:flex;flex-direction:column;gap:12px;border:1px solid #d8c9b1;border-radius:13px;background:var(--white);padding:23px;min-width:0}.review-source{font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--terra)}.review-card h3{font-size:1.35rem;line-height:1.2;color:var(--green)}.review-card p{font-size:.95rem}.review-card a{margin-top:auto;font-size:.9rem;color:var(--green);font-weight:750;text-decoration:underline;text-underline-offset:3px}.review-links{display:flex;flex-wrap:wrap;gap:10px}.review-note{margin-top:15px;font-size:.8rem;color:var(--soft)}@media(max-width:780px){.review-grid{grid-template-columns:1fr;gap:10px}.review-card{padding:18px}.review-links .btn{white-space:normal}}
 </style>
 </head>
 <body>
@@ -53,6 +56,8 @@
     <a href="#meat" data-es="Carnicería">Meat counter</a>
     <a href="#practice" data-es="Practique">Practice</a>
     <a href="#tacos" data-es="Taquería">Tacos</a>
+    <a href="#reviews" data-es="Reseñas">Reviews</a>
+    <a href="/wedding-catering/" data-es="Bodas">Weddings</a>
     <a href="#visit" data-es="Visítenos">Visit</a>
   </nav>
   <div class="lang" role="group" aria-label="Language / Idioma">
@@ -120,10 +125,17 @@
   <p class="lead" data-es="Se ordena en el mostrador a media sala y luego busca mesa. Arme su orden aquí y enséñela en el mostrador, o léala por teléfono.">Order at the counter partway into the room, then find a table. Build your order here and it's written out in Spanish, ready to say, show or phone in.</p>
   <div class="order">
     <div>
+      <div class="menu-toolbar">
+        <p class="menu-source" data-es="Precios de referencia de fotos del menú en Yelp. Confirme los precios y la disponibilidad con Mi Tierra.">Reference prices from Yelp menu photos. Confirm today's prices and availability with Mi Tierra.</p>
+        <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
+        <label class="menu-search"><span data-es="Buscar platillo">Find a dish</span><input id="menu-search" type="search" placeholder="Tacos, horchata, asada…" autocomplete="off"></label>
+        <p id="menu-count" aria-live="polite"></p>
+      </div>
       <ul class="board" id="board"></ul>
-      <p class="small" data-es="Estos son platillos que los clientes mencionan en sus reseñas, no el menú completo. El menú y los precios están en el mostrador.">These are dishes customers name in their reviews, not the full menu. The menu and prices are at the counter.</p>
+      <p id="menu-empty" class="small" hidden data-es="No hay resultados.">No matching dishes.</p>
+      <p class="small" data-es="Menú transcrito de fotos en Yelp del menú con espiral. Otra versión muestra precios diferentes. Los chips con salsa para comer aquí aparecen a $2.99; pregunte en el mostrador por cerveza y micheladas.">Menu transcribed from the supplied spiral-bound Yelp menu photos. Another photographed version has different prices. Dine-in chips and salsa was listed at $2.99; ask at the counter about beer and micheladas.</p>
     </div>
-    <div class="ticket">
+    <div class="ticket" id="order-ticket">
       <h3 data-es="Su orden">Your order</h3><p class="small rehearsal" data-es="Intente decirlo en voz alta antes de tocar Escuchar.">Try saying your order out loud before you tap Hear it.</p>
       <p id="es-order" lang="es" aria-live="polite"></p>
       <p id="en-order"></p>
@@ -140,6 +152,20 @@
       <p class="small" data-es="La demostración no envía pedidos ni cobra nada.">Nothing is sent or charged in the draft pickup demo.</p>
     </div>
   </div>
+</div></section>
+
+<section class="room wedding-teaser"><div class="wrap"><div><p class="eyebrow" data-es="Bodas y celebraciones">Weddings &amp; celebrations</p><h2 data-es="Amor, risas y tacos.">Love, laughter &amp; tacos.</h2><p class="lead" data-es="Explore una propuesta de barra de tacos para bodas con Mi Tierra y Crossroads Wedding and Event Co. Servicio y colaboración pendientes de confirmación.">Explore a wedding taco bar concept with Mi Tierra and Crossroads Wedding and Event Co. Catering and partnership are subject to confirmation.</p><div class="acts"><a class="btn" href="/wedding-catering/" data-es="Explorar la barra de tacos para bodas">Explore wedding taco catering</a></div></div><figure><img src="brand/wedding-taco-bar.webp" alt="Illustrative wedding taco bar with white flowers, tortillas and fresh toppings" width="1300" height="867" loading="lazy"><figcaption class="image-note" data-es="Imagen conceptual para la propuesta de bodas.">Concept image for the wedding proposal.</figcaption></figure></div></section>
+<section class="room reviews" id="reviews"><div class="wrap">
+  <p class="eyebrow" data-es="Voces de la comunidad">Voices from the community</p>
+  <h2 data-es="Lo que dicen nuestros vecinos.">What Columbus is saying.</h2>
+  <p class="lead" data-es="Descubra Mi Tierra a través de las experiencias de quienes ya han pasado por el mercado y llegado a la taquería. Lea las reseñas completas en sus plataformas originales.">Discover Mi Tierra through the people who have walked through the market and found the taquería. Read the full reviews on their original platforms.</p>
+  <div class="review-grid">
+    <article class="review-card"><span class="review-source">Yelp · 2016–2018</span><h3 data-es="Un lugar que vale la pena encontrar.">A place worth finding.</h3><p data-es="Varias reseñas describen cómo se llega al pequeño comedor pasando por el mercado y la carnicería, y destacan la comida.">Several reviewers describe finding the little dining room past the grocery and meat counter, then rave about the food.</p><a href="https://www.yelp.com/biz/mi-tierra-columbus" target="_blank" rel="noopener noreferrer" data-es="Leer reseñas en Yelp">Read Yelp reviews</a><a href="https://maps.roadtrippers.com/us/columbus-in/shopping/mi-tierra" target="_blank" rel="noopener noreferrer" data-es="Ver reseñas citadas en Roadtrippers">See reviews on Roadtrippers</a></article>
+    <article class="review-card"><span class="review-source">Loc8NearMe · 2026</span><h3 data-es="Tacos que hacen volver.">Tacos that bring people back.</h3><p data-es="Reseñas recientes elogian los tacos frescos, las porciones generosas y la gente que atiende.">Recent reviewers praise the fresh tacos, generous portions and the people who serve them.</p><a href="https://www.loc8nearme.com/indiana/columbus/mi-tierra/2337976/" target="_blank" rel="noopener noreferrer" data-es="Leer reseñas en Loc8NearMe">Read Loc8NearMe reviews</a></article>
+    <article class="review-card"><span class="review-source" data-es="Reseñas de Facebook · vía Restaurant Guru">Facebook reviews · via Restaurant Guru</span><h3 data-es="Sabores que recuerdan a casa.">Flavors that feel like home.</h3><p data-es="Personas que se mudaron de California destacan los sabores mexicanos y la facilidad de comprar ingredientes y comer en un solo lugar.">People who moved from California highlight the Mexican flavors and the convenience of shopping for ingredients and enjoying a meal in one place.</p><a href="https://restaurantguru.com/Mi-Tierra-Columbus-Indiana" target="_blank" rel="noopener noreferrer" data-es="Leer reseñas en Restaurant Guru">Read Restaurant Guru reviews</a></article>
+  </div>
+  <div class="review-links"><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=Mi+Tierra%2C+1461+Central+Ave%2C+Columbus%2C+IN+47201" target="_blank" rel="noopener noreferrer" data-es="Ver reseñas en Google Maps">Find Google Maps reviews</a><a class="btn line" href="https://www.yelp.com/biz/mi-tierra-columbus" target="_blank" rel="noopener noreferrer" data-es="Todas las reseñas de Yelp">All Yelp reviews</a><a class="btn line" href="https://www.facebook.com/510979718982582" target="_blank" rel="noopener noreferrer" data-es="Visitar la página de Facebook">Visit Facebook listing</a></div>
+  <p class="review-note" data-es="Resúmenes de reseñas públicas, no citas textuales. Las opiniones son de los clientes; las plataformas pueden actualizar sus reseñas.">Summaries of public reviews, not direct quotations. These are customer opinions; review platforms can update their listings.</p>
 </div></section>
 
 <section class="room visit" id="visit"><div class="wrap">
@@ -160,7 +186,7 @@
   <h2 data-es="¿Mi Tierra es su negocio?">Is Mi Tierra your business?</h2>
   <p class="lead" data-es="Heart of Columbus hizo este borrador con información pública. Falta que usted lo corrija y lo apruebe:">Heart of Columbus made this draft from public listings. It needs your corrections and your yes:</p>
   <ul>
-    <li data-es="Su menú completo con precios">Your full menu, with prices</li>
+    <li data-es="Confirmar el menú y los precios de las fotos en Yelp">Confirm the transcribed menu and current prices</li>
     <li data-es="Fotos de la comida, la tienda y su letrero">Photos of the food, the store and your sign</li>
     <li data-es="Si hay tamales de puerco y de pollo los sábados">Whether pork and chicken tamales are still a Saturday thing</li>
     <li data-es="Su horario, también en días festivos">Your hours, holidays included</li>
@@ -175,7 +201,7 @@
   <span><a href="dashboard.html" data-es="Demo para personal">Staff demo</a> · <span data-es="Borrador de">Draft by</span> <a href="https://heartofcolumbus.shop/b/mi-tierra/">Heart of Columbus</a></span>
 </div></footer>
 
-<div class="bar"><a class="btn line" href="#practice" data-es="Practique">Practice</a><a class="btn" href="#tacos" data-es="Pida tacos">Order tacos</a></div>
+<div class="bar"><a class="btn line" href="#practice" data-es="Practique">Practice</a><a class="btn" id="mobile-order" href="#tacos" data-es="Ver menú">View menu</a></div>
 
 <aside class="brushup" id="brushup" aria-label="Spanish practice invitation" hidden>
   <img src="brand/chapulin.webp" alt="" width="68" height="68">
@@ -201,20 +227,11 @@
 </dialog>
 <dialog id="big" aria-label="Your order in Spanish"><p id="show-text" lang="es"></p><form method="dialog"><button class="btn" data-es="Cerrar">Close</button></form></dialog>
 
-<script>
+<script type="module">
+import {MENU,GROUPS} from "./app/menu-data.mjs";
 (() => {
   const $ = (s) => document.querySelector(s);
   let lang = 'en';
-  const MENU = [
-    { id:'asada', name:'Tacos de asada', en:'grilled beef', es:'carne de res asada', one:'taco de asada', many:'tacos de asada', e1:'asada taco', e2:'asada tacos', taco:1 },
-    { id:'pastor', name:'Tacos al pastor', en:'marinated pork', es:'puerco adobado', one:'taco al pastor', many:'tacos al pastor', e1:'pastor taco', e2:'pastor tacos', taco:1 },
-    { id:'pollo', name:'Tacos de pollo', en:'chicken', es:'pollo', one:'taco de pollo', many:'tacos de pollo', e1:'chicken taco', e2:'chicken tacos', taco:1 },
-    { id:'cachete', name:'Tacos de cachete', en:'beef cheek', es:'cachete de res', one:'taco de cachete', many:'tacos de cachete', e1:'beef cheek taco', e2:'beef cheek tacos', taco:1 },
-    { id:'arrachera', name:'Tacos de arrachera marinada', en:'marinated skirt steak', es:'arrachera de res', one:'taco de arrachera', many:'tacos de arrachera', e1:'skirt steak taco', e2:'skirt steak tacos', taco:1 },
-    { id:'torta', name:'Torta al pastor', en:'marinated pork sandwich', es:'puerco adobado, en pan', one:'torta al pastor', many:'tortas al pastor', e1:'pastor torta', e2:'pastor tortas', fem:1 },
-    { id:'tpuerco', name:'Tamales de puerco', en:'pork; ask about availability', es:'puerco; pregunte si hay', one:'tamal de puerco', many:'tamales de puerco', e1:'pork tamale', e2:'pork tamales' },
-    { id:'tpollo', name:'Tamales de pollo', en:'chicken; ask about availability', es:'pollo; pregunte si hay', one:'tamal de pollo', many:'tamales de pollo', e1:'chicken tamale', e2:'chicken tamales' },
-  ];
   const NUM = ['','un','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
   const PHR = [
     ['¿Qué me recomienda?', 'What do you recommend?'],
@@ -236,10 +253,23 @@
   $('#phrases').innerHTML = PHR.map(([es, en], i) => `<li><span><b lang="es">${es}</b><span lang="en">${en}</span></span>${canSpeak ? `<button class="hear" type="button" data-p="${i}" aria-label="Hear: ${es}" data-es="Escuchar">Hear it</button>` : ''}</li>`).join('');
   $('#phrases').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) speak(PHR[b.dataset.p][0]); });
 
-  $('#board').innerHTML = MENU.map((m, i) => `<li><span><b lang="es">${m.name}</b><span class="what" data-es="${m.es}">${m.en}</span></span><span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One less, ${m.name}">−</button><output id="q-${m.id}">0</output><button type="button" data-i="${i}" data-d="1" aria-label="One more, ${m.name}">+</button></span></li>`).join('');
+  $('#board').innerHTML = MENU.map((m, i) => `<li><span><b lang="es">${m.name}</b><span class="what" data-es="${m.es}">${m.en}</span><span class="menu-price">$${(m.priceCents/100).toFixed(2)}</span></span><span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One less, ${m.name}">−</button><output id="q-${m.id}">0</output><button type="button" data-i="${i}" data-d="1" aria-label="One more, ${m.name}">+</button></span></li>`).join('');
   let prior = null; try { prior = JSON.parse(localStorage.getItem('mt-cart-v2') || 'null'); } catch {}
+  let category="tacos";
   const qty = MENU.map((m) => prior && Date.now() - prior.savedAt < 259200000 && Number.isInteger(prior.items?.[m.id]) ? Math.max(0,Math.min(12,prior.items[m.id])) : 0);
   if (prior && Date.now() - prior.savedAt < 259200000) { $('#todo').checked = prior.onion !== false; $('#togo').checked = !!prior.toGo; }
+  const norm = s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  $('#menu-tabs').innerHTML=GROUPS.map(([id,es,en])=>'<button type="button" data-category="'+id+'" data-es="'+es+'" aria-pressed="'+(id===category)+'">'+(id==='tortas'?'Tortas':en)+'</button>').join('');
+  function filterMenu(){
+    const q=norm($('#menu-search').value.trim()), es=lang==='es';let n=0;
+    MENU.forEach((m,i)=>{const visible=q?norm([m.name,m.en,m.es].join(' ')).includes(q):m.group===category;const li=$('#q-'+m.id).closest('li');li.hidden=!visible;if(visible)n++});
+    document.querySelectorAll('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(!q&&b.dataset.category===category)));
+    $('#menu-count').textContent=es?n+' opciones':n+' options';
+    $('#menu-empty').hidden=n!==0;
+    $('#menu-search').placeholder=es?'Tacos, horchata, asada…':'Tacos, horchata, asada…';
+  }
+  $('#menu-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;$('#menu-search').value='';filterMenu()});
+  $('#menu-search').addEventListener('input',filterMenu);
   const join = (a, w) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ' + w + ' ' + a[a.length - 1];
   function draw() {
     MENU.forEach((m, i) => { $('#q-' + m.id).textContent = qty[i]; const [less, more] = document.querySelectorAll(`[data-i="${i}"]`); less.disabled = !qty[i]; more.disabled = qty[i] >= 12; });
@@ -247,6 +277,8 @@
     $('#show').disabled = $('#say').disabled = $('#pickup-open').disabled = !on.length;
     const snapshot = { items:on.map(([m,n]) => ({id:m.id,name:m.name,qty:n})), onion:$('#todo').checked, toGo:$('#togo').checked };
     window.mtCart = snapshot;
+    const total=snapshot.items.reduce((n,x)=>n+x.qty,0),mobile=$('#mobile-order');
+    if(mobile){mobile.href=total?'#order-ticket':'#tacos';mobile.textContent=total?(lang==='es'?'Ver pedido ('+total+')':'Review order ('+total+')'):(lang==='es'?'Ver menú':'View menu')}
     try { localStorage.setItem('mt-cart-v2', JSON.stringify({items:Object.fromEntries(snapshot.items.map(x=>[x.id,x.qty])),onion:snapshot.onion,toGo:snapshot.toGo,savedAt:Date.now()})); } catch {}
     window.dispatchEvent(new Event('mt:cart'));
     if (!on.length) { $('#es-order').textContent = '¿Qué le damos?'; $('#en-order').textContent = lang === 'es' ? 'Agregue algo de la lista.' : 'Add something from the list.'; return; }
@@ -300,7 +332,7 @@
     lang = l; document.documentElement.lang = l;
     document.querySelectorAll('[data-es]').forEach((el) => { el.dataset.en ??= el.textContent; el.textContent = el.dataset[l]; });
     document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === l));
-    clock(); draw(); drawPractice(); window.dispatchEvent(new Event('mt:language'));
+    clock(); draw(); filterMenu(); drawPractice(); window.dispatchEvent(new Event('mt:language'));
   }
   document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { setLang(b.dataset.lang); try { localStorage.setItem('mt-lang', lang); } catch {} }; });
   let first = /^es/i.test(navigator.language) ? 'es' : 'en';

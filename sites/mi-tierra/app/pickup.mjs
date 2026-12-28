@@ -1,11 +1,11 @@
-import {pickupSlots,slotLabel,readDemo,writeDemo,money} from './pickup-core.mjs';
+import {pickupSlots,slotLabel,readDemo,writeDemo,money,CATALOG,availableOn} from './pickup-core.mjs';
 const $=s=>document.querySelector(s), dialog=$('#pickup-dialog');
 const tr=(en,es)=>document.documentElement.lang==='es'?es:en;
-const demoOnly=location.pathname.startsWith('/preview/');let live=false,catalog={},requestId=null,active=false;
+const demoOnly=location.pathname.startsWith('/preview/');let live=false,catalog=CATALOG,requestId=null,active=false;
 const mode=$('#pickup-mode'),contact=$('#pickup-contact'),form=$('#pickup-form'),submit=$('#pickup-submit'),result=$('#pickup-result'),select=$('#pickup-time'),demoLink=$('.staff-demo-link');
 const api='/api/pickup';
-async function config(){if(demoOnly)return;try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)return;const x=await r.json();live=x.enabled===true;catalog=x.catalog||{};}catch{}}
-function fillSlots(){const keep=select.value;select.replaceChildren();for(const ms of pickupSlots()){const o=new Option(slotLabel(ms,document.documentElement.lang),new Date(ms).toISOString());select.add(o)}if([...select.options].some(o=>o.value===keep))select.value=keep;}
+async function config(){if(demoOnly)return;try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)return;const x=await r.json();live=x.enabled===true;catalog=x.catalog||CATALOG;}catch{}}
+function fillSlots(){const keep=select.value;select.replaceChildren();for(const ms of pickupSlots().filter(ms=>availableOn(ms,window.mtCart?.items||[],catalog))){const o=new Option(slotLabel(ms,document.documentElement.lang),new Date(ms).toISOString());select.add(o)}if([...select.options].some(o=>o.value===keep))select.value=keep;}
 function updateMode(){
   mode.textContent=live?tr('Pickup request. Pay at the counter. Wait for the restaurant to confirm.','Solicitud para recoger. Pague en el mostrador. Espere la confirmación de la tienda.'):tr('Demo only. No order is sent to Mi Tierra, no payment is taken, and no contact information is collected.','Solo demostración. No se envía el pedido, no se cobra y no se recopilan datos de contacto.');
   contact.hidden=!live;for(const i of contact.querySelectorAll('input,textarea')){i.disabled=!live;if(i.name==='customerName'||i.name==='phone')i.required=live}
@@ -14,10 +14,10 @@ function updateMode(){
 }
 function review(){
   const items=window.mtCart?.items||[],review=$('#pickup-review');review.replaceChildren();const ul=document.createElement('ul');ul.className='pickup-review';
-  let subtotal=0;for(const x of items){const li=document.createElement('li');li.textContent=x.qty+' × '+x.name;if(live&&Number.isInteger(catalog[x.id]?.priceCents)){subtotal+=x.qty*catalog[x.id].priceCents;li.textContent+=' · '+money(x.qty*catalog[x.id].priceCents)}ul.append(li)}review.append(ul);
-  const p=document.createElement('p');p.textContent=live?tr('Estimated subtotal: ','Subtotal estimado: ')+money(subtotal):tr('Prices to be confirmed by Mi Tierra.','Precios pendientes de confirmar.');review.append(p);
+  let subtotal=0;for(const x of items){const li=document.createElement('li');li.textContent=x.qty+' × '+x.name;if(Number.isInteger(catalog[x.id]?.priceCents)){subtotal+=x.qty*catalog[x.id].priceCents;li.textContent+=' · '+money(x.qty*catalog[x.id].priceCents)}ul.append(li)}review.append(ul);
+  const p=document.createElement('p');p.textContent=(live?tr('Estimated subtotal: ','Subtotal estimado: '):tr('Photo-menu reference subtotal: ','Subtotal de referencia según fotos: '))+money(subtotal);review.append(p);
   const opt=document.createElement('p');opt.textContent=window.mtCart?.onion?tr('Tacos with onion and cilantro','Tacos con cebolla y cilantro'):tr('Tacos without onion or cilantro','Tacos sin cebolla ni cilantro');review.append(opt);
-  submit.disabled=active||!items.length||!select.value;
+  submit.disabled=active||!items.length||!select.value;if(!select.value)result.textContent=tr('No pickup times for the selected dishes in the next two days. Try a different order or call Mi Tierra.','No hay horarios para estos platillos en los próximos dos días. Cambie el pedido o llame a Mi Tierra.');
 }
 function open(){form.reset();form.hidden=false;result.textContent='';requestId=crypto.randomUUID();updateMode();fillSlots();review();dialog.showModal()}
 $('#pickup-open').addEventListener('click',open);
@@ -26,7 +26,7 @@ window.addEventListener('mt:language',()=>{updateMode();if(dialog.open){fillSlot
 form.addEventListener('submit',async e=>{
   e.preventDefault();if(active||!window.mtCart?.items?.length)return;active=true;submit.disabled=true;result.textContent='';
   const cart=window.mtCart, when=select.value;
-  if(!pickupSlots().some(x=>new Date(x).toISOString()===when)){result.textContent=tr('Pick another available time.','Elija otra hora disponible.');fillSlots();active=false;review();return}
+  if(!pickupSlots().some(x=>new Date(x).toISOString()===when&&availableOn(x,cart.items,catalog))){result.textContent=tr('Pick another available time.','Elija otra hora disponible.');fillSlots();active=false;review();return}
   try{
     if(live){
       const data=Object.fromEntries(new FormData(form));

@@ -9,7 +9,7 @@ create table if not exists public.mi_tierra_orders (
  customer_name text not null check (char_length(customer_name) between 2 and 80),
  customer_phone text not null check (customer_phone ~ '^\+1[2-9][0-9]{2}[2-9][0-9]{6}$'),
  pickup_time timestamptz not null,
- order_items jsonb not null check (jsonb_typeof(order_items)='array' and jsonb_array_length(order_items) between 1 and 8),
+ order_items jsonb not null check (jsonb_typeof(order_items)='array' and jsonb_array_length(order_items) between 1 and 25),
  subtotal_cents integer not null check (subtotal_cents>0),
  onion boolean not null default true,
  special_notes text check (char_length(special_notes)<=300),
