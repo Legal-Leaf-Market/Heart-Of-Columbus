@@ -25,12 +25,12 @@ export function validateDeliveryAddress(body){
  if(address.length<6||city.length<2||!/^\d{5}$/.test(zip))return {ok:false,error:'Please enter a complete Indiana delivery address.'};
  return {ok:true,delivery:{address,city,state:'IN',zip,notes:notes||null}};
 }
-export async function verifyDeliveryQuote(body,policy,{env,fetchImpl=fetch}){
+export async function verifyDeliveryQuote(body,policy,{env,fetchImpl=fetch,origin='1461 Central Ave, Columbus, IN 47201, USA'}){
  if(!policy?.enabled)return {ok:false,error:'Delivery is not available yet.'};
  const checked=validateDeliveryAddress(body);if(!checked.ok)return checked;
  const d=checked.delivery;
  try{
-  const r=await fetchImpl('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':env('MT_GOOGLE_ROUTES_KEY'),'X-Goog-FieldMask':'routes.distanceMeters'},body:JSON.stringify({origin:{address:'1461 Central Ave, Columbus, IN 47201, USA'},destination:{address:d.address+', '+d.city+', IN '+d.zip+', USA'},travelMode:'DRIVE',routingPreference:'TRAFFIC_UNAWARE'}),signal:AbortSignal.timeout(10000)});
+  const r=await fetchImpl('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':env('MT_GOOGLE_ROUTES_KEY'),'X-Goog-FieldMask':'routes.distanceMeters'},body:JSON.stringify({origin:{address:origin},destination:{address:d.address+', '+d.city+', IN '+d.zip+', USA'},travelMode:'DRIVE',routingPreference:'TRAFFIC_UNAWARE'}),signal:AbortSignal.timeout(10000)});
   if(!r.ok)return {ok:false,error:'Unable to verify delivery distance. Please call the restaurant.'};
   const x=await r.json(),q=quoteDelivery(x.routes?.[0]?.distanceMeters);
   if(!q.ok)return q;
