@@ -2,7 +2,7 @@
 export class StaffSessionError extends Error {
  constructor(message,terminal=false){super(message);this.name='StaffSessionError';this.terminal=terminal;}
 }
-export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000,initialRenewAfterMs=null}){
+export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000,initialRenewAfterMs=null,role="staff"}){
  let pair=null,verified=false,flight=null,generation=0,retryAt=0,renewAt=0,lastRenewedAt=null,pendingRenewalAt=null;
  const fail=(message,terminal=false)=>new StaffSessionError(message,terminal);
  const headers=token=>({apikey:anonKey,'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})});
@@ -25,7 +25,7 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   if(!initial)pendingRenewalAt=now();
  }
  async function verify(g){
-  const r=await send('/rest/v1/rpc/mt_is_staff',{token:pair.access,body:'{}'});assertCurrent(g);
+  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':'mt_is_staff'),{token:pair.access,body:'{}'});assertCurrent(g);
   if(r.status===401||r.status===403)lock(g,'Staff session expired or access removed. Please sign in again.');
   if(!r.ok)throw fail('Staff verification temporarily unavailable.');
   const allowed=await r.json();assertCurrent(g);

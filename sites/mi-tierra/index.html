@@ -151,7 +151,7 @@
         <button class="btn" type="button" id="show" data-es="Enseñar en grande">Show it big</button>
         <button class="btn line" type="button" id="say" data-es="Escuchar">Hear it</button>
         <a class="btn line" href="tel:+18123760668" data-es="Llamar">Call it in</a>
-        <button class="btn pickup-open" type="button" id="pickup-open" data-es="Pedido para recoger (demo)">Pickup order (demo)</button>
+        <button class="btn pickup-open" type="button" id="pickup-open" data-es="Recoger o entrega (demo)">Pickup or delivery (demo)</button>
       </div>
       <p class="small" data-es="La demostración no envía pedidos ni cobra nada.">Nothing is sent or charged in the draft pickup demo.</p>
     </div>
@@ -213,11 +213,14 @@
   <button type="button" id="brushup-close" aria-label="Dismiss invitation">×</button>
 </aside>
 <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-title">
-  <div class="pickup-head"><div><p class="eyebrow" data-es="Para llevar">Pickup</p><h2 id="pickup-title" data-es="Su pedido para recoger">Your pickup order</h2></div><button type="button" id="pickup-close" class="hear" data-es="Cerrar">Close</button></div>
+  <div class="pickup-head"><div><p class="eyebrow" data-es="Para llevar">Pickup</p><h2 id="pickup-title" data-es="Su pedido">Your order</h2></div><button type="button" id="pickup-close" class="hear" data-es="Cerrar">Close</button></div>
   <p id="pickup-mode" class="pickup-notice"></p>
   <div id="pickup-review"></div>
   <form id="pickup-form">
-    <label><span data-es="Hora para recoger">Pickup time</span><select id="pickup-time" required></select></label>
+    <label><span data-es="¿Cómo desea recibir su pedido?">How will you receive your order?</span><select id="fulfillment" name="fulfillment"><option value="pickup">Pickup / Recoger</option><option value="delivery">Delivery / Entrega</option></select></label>
+    <div id="delivery-demo-choice" hidden><label><span>Sample drop-off / Entrega de prueba</span><select id="delivery-dropoff"><option value="downtown">Downtown Columbus (sample)</option><option value="east">East Columbus (sample)</option><option value="outer">7.5 miles (sample)</option></select></label><p class="small">Fictional address only. Jake is the sole demo driver.</p></div>
+    <div id="delivery-address" hidden><label><span data-es="Dirección de entrega">Delivery street address</span><input name="deliveryAddress" maxlength="160" autocomplete="street-address" disabled></label><label><span data-es="Ciudad">City (Indiana)</span><input name="deliveryCity" maxlength="60" value="Columbus" autocomplete="address-level2" disabled></label><label><span data-es="Código postal">ZIP code</span><input name="deliveryZip" maxlength="5" autocomplete="postal-code" inputmode="numeric" disabled></label><label><span data-es="Instrucciones de entrega">Delivery instructions</span><textarea name="deliveryNotes" maxlength="160" disabled></textarea></label><button id="delivery-quote" type="button" class="hear">Check delivery fee / Cotizar entrega</button></div>
+    <label><span data-es="Hora solicitada">Requested time</span><select id="pickup-time" required></select></label>
     <div id="pickup-contact" hidden>
       <label><span data-es="Nombre">Name</span><input name="customerName" maxlength="80" autocomplete="name" disabled></label>
       <label><span data-es="Teléfono">Phone</span><input name="phone" type="tel" autocomplete="tel" disabled></label>
@@ -349,7 +352,7 @@ import {photoStyle} from "./app/menu-photos.mjs";
   if(!dismissed&&stage<PRACTICE.length&&!location.hash) setTimeout(()=>{if(!$('#pickup-dialog').open&&!$('#big').open&&stage<PRACTICE.length)$('#brushup').hidden=false},1300);
 })();
 </script>
-<script type="module" src="app/pickup.mjs"></script>
+<script type="module" src="app/pickup.mjs?v=delivery1"></script>
 </body>
 </html>
 

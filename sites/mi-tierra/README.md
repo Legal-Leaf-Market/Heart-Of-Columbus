@@ -139,3 +139,43 @@ images, not photographs of restaurant servings. The bilingual menu identifies
 them as illustrative. When adding or changing dishes, update the photo map and
 run `node --test tests/*.test.mjs` before publishing. Replace illustrative images
 with owner-approved on-site photography as it becomes available.
+
+## NDA Parcel / ZwanzigZ delivery adaptation
+
+- Shopper checkout offers pickup or delivery in the sample flow; fictional
+  drop-offs are the only options while the dedicated delivery gate is closed.
+  `/delivery-demo.html` shows staff and Jake's driver lane using same-device synthetic
+  tickets. No live order, customer information, charge, or dispatch is sent there.
+- Complete the restaurant order: accept -> ready -> dispatch to Jake. Driver
+  confirms custody at pickup and direct handoff. Failed delivery requires a
+  reason and a confirmed return before staff can redispatch; attempts and
+  custody transitions are audited. The API disallows staff performing driver
+  actions and driver performing staff actions.
+- `supabase/delivery.sql` adds separate delivery records with RLS, a
+  service-role-only atomic order creation function, private role checks,
+  guarded status transitions and restricted active driver job projection.
+  The approved sole driver identity is a verified Supabase Auth account
+  at jake@heartofcolumbus.shop; do not grant restaurant staff access to that queue.
+  `/driver.html` is the private mobile portal, uses the shared automatic renewal
+  client, and polls for assigned jobs every 4 seconds with optional sound alerts
+  while open. It shows only the necessary active delivery details. No background
+  push, SMS or email provider has been configured for driver assignments.
+- Pricing: Heart of Columbus flat $1 per delivery order, plus Jake's (gratuity
+  included) $5–$10 fee, linearly interpolated and rounded to cents over 0–7.5
+  one-way driving miles. Maximum 12,070 whole road meters. Food subtotal is
+  separate; taxes and processing fees are not represented as approved totals.
+  For example 3.75 miles = $7.50 Jake + $1 HOC = $8.50 delivery fees.
+- The live endpoint re-quotes on the server using Google Routes API
+  (distanceMeters; fixed restaurant address) and rejects stale or altered fee
+  confirmations. The route key is server-only; route billing and address
+  verification must be approved/configured before activation. The developer
+  tests mock routing and database calls; no paid route is requested.
+- **Do not activate real delivery or payment** until restaurant ownership,
+  current menu, delivery terms, verified driver account, routing provider,
+  address verification, tax/processing treatment, and a verified payment
+  provider/split settlement are approved and tested. `DELIVERY_APPROVED`
+  remains false; `MT_DELIVERY_ENABLED`, `MT_GOOGLE_ROUTES_KEY`,
+  `MT_DELIVERY_PAYMENT_READY` plus the existing ordering gate are also required.
+  The pricing records separate amounts but do not move money or settle funds.
+  Verify the $1 payment goes to Heart of Columbus and driver compensation is
+  correctly settled before allowing a single real order.

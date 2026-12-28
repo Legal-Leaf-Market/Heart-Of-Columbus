@@ -18,7 +18,7 @@ function setup(options={}){
    assert.equal(body.refresh_token,'refresh-'+rotation);
    rotation++;return reply(tokens());
   }
-  if(path.includes('mt_is_staff'))return reply(staff);
+  if(path.includes('mt_is_staff')||path.includes('mt_is_driver'))return reply(staff);
   if(path.includes('logout'))return reply({});
   if(rejectOnce){rejectOnce=false;return reply({},401)}
   assert.equal(opts.headers.authorization,'Bearer access-'+rotation);
@@ -81,3 +81,5 @@ test('first live automatic check validates rotation within twenty seconds, then 
  t.advance(3_519_000);await t.session.request(queue);assert.equal(t.refreshes(),2);
  t.session.signOut();assert.equal(t.session.lastRenewedAt,null);
 });
+
+test('driver verifies the separate approved driver role, never the restaurant staff role',async()=>{const t=setup({role:'driver'});await signIn(t);await t.session.renew();assert.equal(t.requests.filter(x=>x.path.includes('mt_is_driver')).length,2);assert.equal(t.requests.filter(x=>x.path.includes('mt_is_staff')).length,0)});

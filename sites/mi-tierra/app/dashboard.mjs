@@ -1,4 +1,4 @@
-import {createStaffSession} from './staff-session.mjs?v=2';
+import {createStaffSession} from './staff-session.mjs?v=delivery1';
 import {readDemo,writeDemo,slotLabel,money,DEMO_KEY,pickupSlots} from './pickup-core.mjs';
 const $=s=>document.querySelector(s);let config=null,orderingLive=false,cateringLive=false,session=null,rows=[],inquiries=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,signingIn=false,manualRenewing=false,manualFailureRenewedAt=undefined,seen=new Set();
 const demoOnly=location.pathname.startsWith('/preview/');
@@ -18,6 +18,25 @@ $('#sound').onclick=async()=>{try{audioCtx??=new (window.AudioContext||window.we
 function addText(parent,tag,t,cls){const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;parent.append(e);return e}
 function action(parent,label,fn,cls=''){const b=addText(parent,'button',label,cls);b.type='button';b.onclick=fn;return b}
 let renderSignature='';
+function deliveryControls(card,row){
+ const d=row.mi_tierra_deliveries;if(!d)return false;
+ const data=Array.isArray(d)?d[0]:d;if(!data)return false;
+ const labels={new:'New delivery',accepted:'Accepted',ready:'Ready for dispatch',assigned:'Dispatched to Jake',picked_up:'In Jake’s custody',handed_off:'Delivered',failed:'Failed handoff — return required',returned:'Returned to counter',cancelled:'Cancelled'};
+ addText(card,'p','Delivery · '+labels[data.status]+' · Attempt '+data.attempt,'small');
+ addText(card,'p',data.address+', '+data.city+', IN '+data.zip);
+ if(data.notes)addText(card,'p',data.notes);
+ addText(card,'p','Jake '+money(data.driver_fee_cents)+' (gratuity included) · HOC '+money(data.hoc_fee_cents)+' · '+(data.distance_meters/1609.344).toFixed(2)+' mi');
+ const actions=document.createElement('div');actions.className='actions';card.append(actions);
+ const run=(ev,label,confirmText)=>action(actions,label,async()=>{const confirmed=confirmText?confirm(confirmText):false;if(confirmText&&!confirmed)return;try{await rpc('/rest/v1/rpc/mt_delivery_action',{method:'POST',body:JSON.stringify({p_id:row.id,p_event:ev,p_attempt:data.attempt,p_confirm:confirmed})});await refresh()}catch{if(session?.active)$('#status').textContent='Delivery action failed. Refresh and retry.'}});
+ if(data.status==='new')run('accepted','Accept delivery');
+ if(data.status==='accepted')run('ready','Mark ready');
+ if(data.status==='ready')run('assigned','Dispatch to Jake');
+ if(data.status==='failed')run('returned','Confirm returned','Has Jake returned the food to the counter?');
+ if(data.status==='returned')run('rescheduled','Redispatch to Jake');
+ if(['new','accepted','ready','assigned','returned'].includes(data.status))run('cancelled','Cancel delivery','Confirm the customer was informed and no order is in driver custody.');
+ const events=addText(card,'details','');addText(events,'summary','Delivery attempt history');for(const x of data.events||[])addText(events,'p',x.event+' · '+new Date(x.at).toLocaleString()+(x.reason?' · '+x.reason:''),'small');
+ return true;
+}
 function render(){
  const signature=JSON.stringify([rows,inquiries]);if(signature===renderSignature){notifyPending();return}renderSignature=signature;
  for(const [id,list] of [['pending',rows.filter(x=>x.status==='pending')],['accepted',rows.filter(x=>x.status==='accepted')],['done',rows.filter(x=>['completed','cancelled'].includes(x.status))]]) {
@@ -29,6 +48,7 @@ function render(){
  if(row.special_notes)addText(e,'p',row.special_notes);
  if(Number.isInteger(row.subtotal_cents))addText(e,'p','Subtotal '+money(row.subtotal_cents)+' · Pay at counter');
  if(row.customer_phone){const a=addText(e,'a','Call '+row.customer_phone);a.href='tel:'+row.customer_phone}
+ if(deliveryControls(e,row))continue;
  const actions=document.createElement('div');actions.className='actions';e.append(actions);
  if(row.status==='pending')action(actions,'Accept / Aceptar',()=>change(row,'accepted'));
  if(row.status==='accepted')action(actions,'Picked up / Entregado',()=>change(row,'completed'));
@@ -63,7 +83,7 @@ function connectionLost(){
 }
 async function rpc(path,options={}){return session.request(path,options)}
 async function refresh(){if(busy)return;busy=true;const g=session?.generation;try{
- if(config){if(!session?.active||!$('#login').hidden)return;const [r,q]=await Promise.all([orderingLive?rpc('/rest/v1/mi_tierra_orders?select=*&order=created_at.desc&limit=100'):[],cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[]]);if(g!==session.generation)return;rows=r;inquiries=q;}
+ if(config){if(!session?.active||!$('#login').hidden)return;const [r,q]=await Promise.all([orderingLive?rpc('/rest/v1/mi_tierra_orders?select=*,mi_tierra_deliveries(*)&order=created_at.desc&limit=100'):[],cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[]]);if(g!==session.generation)return;rows=r;inquiries=q;}
  else {rows=readDemo();inquiries=readCateringDemo();}render();showSessionStatus();$('#status').textContent='Updated '+new Date().toLocaleTimeString();
  }catch{if(session?.active&&g===session.generation)connectionLost();}finally{busy=false}}
 async function change(row,next){

@@ -2,4 +2,4 @@
 import {mkdir,cp,rm} from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist',{recursive:true});
-for(const p of ['index.html','dashboard.html','wedding-catering','brand','app'])await cp(p,'dist/'+p,{recursive:true});
+for(const p of ['index.html','dashboard.html','driver.html','delivery-demo.html','wedding-catering','brand','app'])await cp(p,'dist/'+p,{recursive:true});
