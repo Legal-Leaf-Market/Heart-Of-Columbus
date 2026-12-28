@@ -1,31 +1,220 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Heart of Columbus | Driver</title><meta name="theme-color" content="#193729"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="driver.webmanifest"><link rel="apple-touch-icon" href="brand/driver-icon-192.png"><link rel="stylesheet" href="brand/delivery.css?v=mobile1"></head>
-<body><header><img src="brand/chapulin.webp" alt=""><div><h1>Heart of Columbus <span>Driver</span></h1><p>Delivery network · Columbus, IN</p></div><a id="merchant-link" href="delivery-network.html">Merchants</a></header>
-<main><div class="notice" id="portal-notice">Private driver portal. Only Jake's verified driver account can access assigned orders and earnings.</div>
-<form id="login" hidden><h2>Driver sign-in</h2><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Sign in</button></form>
-<section id="workspace" hidden>
-<div class="install-bar" id="install-bar"><div><strong>Take your dispatch with you</strong><p>Install this app from your browser’s Add to Home Screen menu.</p></div><button id="install-app" class="secondary" hidden>Install app</button></div>
-<nav class="driver-tabs" aria-label="Driver app sections"><button data-tab="drive" aria-current="page">Drive</button><button data-tab="earn">Earnings</button><button data-tab="mileage">Mileage</button></nav>
-<div id="drive-view" class="app-view" data-view="drive">
-<div class="driver-hero"><div><span id="availability" class="availability offline">Offline</span><h2>Ready to deliver?</h2><p id="availability-copy">Go online when you're ready to receive a dispatch.</p></div><button id="availability-toggle">Go online</button></div>
-<section id="training-panel" class="ops-panel" hidden><h2>Simulate a merchant dispatch</h2><p>Go online, then choose a fictional prepaid order.</p><label for="training-merchant">Sample merchant</label><select id="training-merchant"></select><div class="controls"><button id="training-add">Add sample offer</button><button id="training-reset" class="secondary">Reset training</button></div></section><div class="controls" id="controls"><button id="alerts">Enable delivery alerts</button><button id="refresh" class="secondary">Renew session</button><button id="signout" class="secondary">Sign out</button></div>
-<div class="gps-strip"><div><strong id="gps-state">GPS off</strong><p id="gps-message">Start a GPS mileage session from Mileage.</p></div><button id="gps-shortcut" class="secondary">Mileage tracker</button></div>
-<div class="shift-summary"><div><span>Today's accrued pay</span><strong id="today-pay">N/A</strong></div><div><span>Today's completed</span><strong id="today-orders">N/A</strong></div></div>
-<div id="drive-help" class="notice">Park safely before accepting, changing stops or confirming a delivery. Google Maps handles navigation.</div>
-<section class="ops-panel"><div class="section-heading"><div><h2>Delivery queue</h2><p>Choose up to three compatible stops; arrange them before driving.</p></div><span id="job-count" class="counter">0 active</span></div><div id="jobs"></div><div id="batch-panel" class="batch-panel"><h3>My route</h3><p>Choose orders to batch. Each merchant's preparation and custody controls still apply to each ticket.</p><ol id="batch-list"></ol><button id="clear-batch" class="secondary" disabled>Clear route</button> <a id="batch-map" class="button" hidden target="_blank" rel="noopener noreferrer">Open route in Maps</a><p class="history">Set stop order yourself; directions are not optimized automatically. Only interact while parked.</p></div></section>
-</div><div id="earn-view" class="app-view" data-view="earn" hidden><section class="ops-panel"><div class="section-heading"><div><h2>Daily earnings</h2><p>Columbus local time · completed deliveries only</p></div><label>Date<input id="report-day" type="date"></label></div>
-<div class="metric-grid"><div><span>Driver + gratuity</span><strong id="gross">$0.00</strong></div><div><span>Completed orders</span><strong id="completed">0</strong></div><div><span>Heart of Columbus</span><strong id="hoc">$0.00</strong></div><div><span>Business miles logged</span><strong id="miles">0.0</strong></div><div><span>Estimated vehicle cost</span><strong id="cost">$0.00</strong></div><div class="accent"><span>After vehicle reserve</span><strong id="net">$0.00</strong></div></div>
-<p class="history">Earnings are accrued, not confirmed payouts. Costs are estimates, before taxes, insurance, payment processing and other overhead.</p>
-<details><summary>Vehicle cost assumptions</summary><div class="input-grid"><label>Gas ($/gal)<input type="number" id="gas" min="0" max="20" step=".01" value="3.50"></label><label>MPG<input type="number" id="mpg" min="1" max="150" step=".1" value="17"></label><label>Repair reserve ($/mi)<input type="number" id="reserve" min="0" max="5" step=".01" value=".20"></label></div></details><button id="export" class="secondary">Export daily CSV</button></section>
-<section class="ops-panel"><div class="section-heading"><div><h2>Driver profit &amp; loss</h2><p id="pnl-dates">Selected date · accrual revenue / recorded cash expenses</p></div><label>Period<select id="pnl-period"><option value="day">Day</option><option value="week">Week to date</option><option value="month">Month to date</option></select></label></div>
-<div id="pnl-table" class="pnl-table"></div>
-<div class="metric-grid"><div><span>Estimated profit / hour</span><strong id="profit-hour">N/A</strong></div><div><span>Estimated profit / order</span><strong id="profit-order">N/A</strong></div><div><span>Orders / hour</span><strong id="orders-hour">N/A</strong></div><div class="accent"><span>Required driver fee / order</span><strong id="target-fee">N/A</strong></div></div>
-<label>Target pay after vehicle costs ($/hr)<input id="target-pay" type="number" min="0" max="200" step=".5" value="20"></label>
-<p class="history">Required fee uses recorded orders, work time and normalized costs; add $1 HOC to obtain the customer delivery fee. Log all work time and business miles before using it to judge rates. Normalized P&amp;L replaces recorded fuel and maintenance with the mileage reserve, avoiding double-counting. Cash-expense margin uses only recorded expenses; neither is confirmed cash paid. Pre-tax.</p>
-<button id="pnl-export" class="secondary">Export P&amp;L CSV</button>
-<details open class="scenario"><summary>Stress-test the delivery model</summary><p>Try different order volumes, mileage per order (including deadhead), fee and additional hourly overhead without affecting the real ledger.</p><div class="input-grid"><label>Orders / hour<input id="scenario-orders" type="number" min=".1" max="20" step=".1" value="3"></label><label>Driver fee / order ($)<input id="scenario-fee" type="number" min="0" max="100" step=".25" value="7.50"></label><label>Total miles / order<input id="scenario-miles" type="number" min="0" max="200" step=".1" value="5"></label><label>Other overhead / hour ($)<input id="scenario-overhead" type="number" min="0" max="100" step=".25" value="1"></label></div><div class="metric-grid"><div><span>Projected driver profit / hour</span><strong id="scenario-profit">N/A</strong></div><div><span>Required driver fee / order</span><strong id="scenario-required">N/A</strong></div><div><span>Required customer fee (incl. HOC)</span><strong id="scenario-customer">N/A</strong></div></div><p class="history">Scenario only; pre-tax. Includes the vehicle assumptions above. Does not change real checkout rates.</p></details><h3>Time worked on selected date</h3><form id="hours-form"><div class="input-grid"><label>Total hours (including waiting and return driving)<input name="hours" type="number" min="0" max="24" step=".25" required></label><button>Save hours</button></div></form>
-<h3>Actual business expenses on selected date</h3><form id="expense-form"><div class="input-grid"><label>Expense category<select name="category"><option value="fuel">Fuel</option><option value="maintenance">Maintenance / repairs</option><option value="insurance">Delivery insurance</option><option value="parking">Parking / tolls</option><option value="processing">Payment processing</option><option value="other">Other overhead</option></select></label><label>Business portion ($)<input name="amount" type="number" min=".01" max="10000" step=".01" required></label></div><button>Record expense</button></form><div id="expense-list"></div></section>
-</div><div id="mileage-view" class="app-view" data-view="mileage" hidden>
-<section class="ops-panel gps-panel"><div class="section-heading"><div><h2>GPS mileage tracker</h2><p>Business trips only · foreground estimate</p></div><span id="gps-indicator" class="counter">Off</span></div>
-<div class="gps-number"><strong id="gps-miles">0.0</strong><span>estimated miles</span></div><p id="gps-detail">Start when you begin a business run. Allow location access only if you want to track mileage. Coordinates stay in the page; only a reviewed total can be saved.</p><div class="controls"><button id="gps-start">Start GPS tracking</button><button id="gps-stop" class="secondary" disabled>Stop &amp; review</button></div><div id="gps-review" hidden><p id="gps-review-copy"></p><label>Review total business miles<input id="gps-reviewed" type="number" min=".1" max="500" step=".1" inputmode="decimal"></label><button id="gps-save">Save reviewed mileage</button> <button id="gps-discard" class="secondary">Discard</button></div><p class="history">GPS cannot reliably track in the background while Maps is open or the phone is locked. Use your odometer for complete shift mileage. Use only one mileage method per date to avoid double counting.</p></section>
-<section class="ops-panel"><h2>Business mileage</h2><label>Record date (same as Earnings)<input id="mileage-day" type="date"></label><p>Log the start and end odometer for each business-only run or shift (include the return to Mi Tierra). Select the correct date above.</p><form id="mileage-form"><div class="input-grid"><label>Start odometer (mi)<input type="number" name="start" min="0" max="999999" step=".1" required inputmode="decimal"></label><label>End odometer (mi)<input type="number" name="end" min="0" max="999999" step=".1" required inputmode="decimal"></label></div><button>Save mileage</button></form><div id="mileage-list"></div></section>
-</div><div id="ops-message" role="status" aria-live="polite"></div></section><p id="status" role="status" aria-live="polite">Checking connection…</p><a id="training-link" href="driver.html?mode=training">Open driver training mode</a></main><script type="module" src="app/driver.mjs?v=training1"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>HOC Driver</title>
+<meta name="theme-color" content="#17392b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HOC Driver">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="driver.webmanifest">
+<link rel="icon" href="brand/hoc-driver-192.png">
+<link rel="apple-touch-icon" href="brand/hoc-driver-192.png">
+<link rel="stylesheet" href="brand/driver.css?v=2">
+</head>
+<body>
+<header class="bar">
+  <h1 class="wordmark"><span>Heart of Columbus</span> Driver</h1>
+  <button type="button" id="open-settings" class="icon-button" aria-label="Settings and help" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+  </button>
+</header>
+
+<p id="banner" class="banner" role="status" hidden></p>
+
+<main id="main">
+  <p id="boot" class="boot" role="status">Opening HOC Driver</p>
+
+  <section id="login-view" class="login" aria-labelledby="login-title" hidden>
+    <h2 id="login-title">Ready for your shift?</h2>
+    <p class="lede">Sign in with your approved driver account.</p>
+    <form id="login">
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="password">Password</label>
+      <div class="with-toggle">
+        <input id="password" type="password" name="password" autocomplete="current-password" required>
+        <button type="button" id="show-password" class="text-button" aria-pressed="false">Show</button>
+      </div>
+      <p id="login-error" class="field-error" role="alert"></p>
+      <button class="primary" id="login-submit">Sign in</button>
+    </form>
+    <p class="fine">You stay signed in while this page is open. Your password and session are never saved on this device by the app.</p>
+  </section>
+
+  <div id="workspace" hidden>
+    <section class="view" data-view="drive" aria-labelledby="shift-title">
+      <div class="shift" id="shift" data-state="loading">
+        <p class="shift-state"><span class="dot" aria-hidden="true"></span><span id="shift-label">Loading</span></p>
+        <h2 id="shift-title" tabindex="-1">Getting your shift</h2>
+        <p id="shift-copy">Checking for orders.</p>
+        <button type="button" id="availability-toggle" class="primary" data-live>Go online</button>
+        <button type="button" id="alerts-nudge" class="text-button" hidden>Turn on the new order sound</button>
+      </div>
+      <button type="button" id="gps-shortcut" class="gps-line" hidden><span class="dot live" aria-hidden="true"></span><span id="gps-line-text">Tracking miles</span><span class="chev" aria-hidden="true"></span></button>
+      <div id="jobs"></div>
+      <section id="route" class="block" aria-labelledby="route-title" hidden>
+        <div class="block-head"><h2 id="route-title">Your route</h2><button type="button" id="clear-route" class="text-button" data-live>Clear</button></div>
+        <p class="hint">Add up to three stops and put them in the order you want to drive.</p>
+        <ol id="route-list" class="route-list"></ol>
+        <a id="route-map" class="button" target="_blank" rel="noopener noreferrer" hidden>Open route in Maps</a>
+      </section>
+      <dl class="glance" aria-label="Today">
+        <div><dt>Pay today</dt><dd id="today-pay">…</dd></div>
+        <div><dt>Miles</dt><dd id="today-miles">…</dd></div>
+        <div><dt>Active</dt><dd id="today-active">…</dd></div>
+      </dl>
+      <p class="fine">Park before you tap. Google Maps handles directions.</p>
+    </section>
+
+    <section class="view" data-view="earnings" aria-labelledby="earnings-title" hidden>
+      <h2 id="earnings-title" class="view-title" tabindex="-1">Earnings</h2>
+      <div class="period">
+        <div class="segments" role="group" aria-label="Period">
+          <button type="button" data-period="day" aria-pressed="true">Day</button>
+          <button type="button" data-period="week" aria-pressed="false">Week</button>
+          <button type="button" data-period="month" aria-pressed="false">Month</button>
+        </div>
+        <div class="day-nav">
+          <button type="button" class="icon-button" data-shift-day="-1" aria-label="Previous day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+          <label class="day-field"><span class="sr" data-day-label>Date</span><input type="date" id="report-day"></label>
+          <button type="button" class="icon-button" data-shift-day="1" aria-label="Next day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+        </div>
+      </div>
+      <div class="takehome">
+        <p id="takehome-label">Estimated take-home</p>
+        <p class="figure" id="takehome">…</p>
+        <p id="takehome-range" class="range"></p>
+      </div>
+      <dl class="sum" id="sum"></dl>
+      <p class="fine">An estimate before taxes, not a payout. Pay is counted when you complete a delivery, whether or not it has reached you yet.</p>
+      <dl class="glance four" aria-label="Work in this period">
+        <div><dt>Deliveries</dt><dd id="e-orders">…</dd></div>
+        <div><dt>Miles</dt><dd id="e-miles">…</dd></div>
+        <div><dt>Hours</dt><dd id="e-hours">…</dd></div>
+        <div><dt>Per hour</dt><dd id="e-per-hour">…</dd></div>
+      </dl>
+      <div class="pair">
+        <button type="button" id="add-hours" data-live>Log hours</button>
+        <button type="button" id="add-expense" data-live>Add expense</button>
+      </div>
+      <section class="block" aria-labelledby="expense-title"><h3 id="expense-title">Expenses <span id="expense-day" class="quiet"></span></h3><div id="expense-list"></div></section>
+
+      <details class="fold"><summary>Full profit and loss</summary>
+        <p class="hint">Two ways to look at the same work. Do not add them together.</p>
+        <h3>By cash you recorded</h3>
+        <p class="hint">Pay earned, minus the expenses you entered.</p>
+        <dl class="lines" id="pnl-cash"></dl>
+        <h3>By miles driven</h3>
+        <p class="hint">Pay earned, minus a fuel and repair reserve for each mile. The reserve replaces fuel and maintenance you entered, so nothing counts twice.</p>
+        <dl class="lines" id="pnl-miles"></dl>
+        <h3>By merchant</h3>
+        <dl class="lines" id="pnl-merchants"></dl>
+      </details>
+      <details class="fold"><summary>Vehicle cost settings</summary>
+        <p class="hint">Used for every estimate on this page. They reset when you reopen the app.</p>
+        <div class="fields">
+          <label>Gas, $ per gallon<input type="number" inputmode="decimal" id="gas" min="0" max="20" step=".01" value="3.50"></label>
+          <label>Miles per gallon<input type="number" inputmode="decimal" id="mpg" min="1" max="150" step=".1" value="17"></label>
+          <label>Repair reserve, $ per mile<input type="number" inputmode="decimal" id="reserve" min="0" max="5" step=".01" value="0.20"></label>
+          <label>Target pay, $ per hour<input type="number" inputmode="decimal" id="target-pay" min="0" max="200" step=".5" value="20"></label>
+        </div>
+      </details>
+      <details class="fold"><summary>What if? Test the delivery fee</summary>
+        <p class="hint">Try different volumes and fees. This never changes your records or what customers pay.</p>
+        <div class="fields">
+          <label>Orders per hour<input id="scenario-orders" inputmode="decimal" type="number" min=".1" max="20" step=".1" value="3"></label>
+          <label>Driver fee, $ per order<input id="scenario-fee" inputmode="decimal" type="number" min="0" max="100" step=".25" value="7.50"></label>
+          <label>Total miles per order<input id="scenario-miles" inputmode="decimal" type="number" min="0" max="200" step=".1" value="5"></label>
+          <label>Other costs, $ per hour<input id="scenario-overhead" inputmode="decimal" type="number" min="0" max="100" step=".25" value="1"></label>
+        </div>
+        <dl class="lines">
+          <div class="total"><dt>Projected pay after costs, per hour</dt><dd id="scenario-profit">…</dd></div>
+          <div><dt>Driver fee needed for your target</dt><dd id="scenario-required">…</dd></div>
+          <div><dt>Customer fee, with the $1 HOC fee</dt><dd id="scenario-customer">…</dd></div>
+          <div><dt>Fee needed at your recorded pace</dt><dd id="target-fee">…</dd></div>
+        </dl>
+      </details>
+      <div class="block" id="exports"><h3>Export</h3><div class="pair"><button type="button" id="export">Daily CSV</button><button type="button" id="pnl-export">Period P&amp;L CSV</button></div></div>
+      <p class="fine" id="exports-native" hidden>To export a CSV, open HOC Driver in a web browser.</p>
+    </section>
+
+    <section class="view" data-view="mileage" aria-labelledby="mileage-title" hidden>
+      <h2 id="mileage-title" class="view-title" tabindex="-1">Mileage</h2>
+      <section class="tracker" id="tracker" data-state="off" aria-label="GPS mileage">
+        <p class="shift-state"><span class="dot" aria-hidden="true"></span><span id="gps-state" role="status">GPS off</span></p>
+        <p class="figure"><span id="gps-miles">0.0</span> <small>mi</small></p>
+        <p id="gps-detail">Start when a business run begins and stop when you are back.</p>
+        <button type="button" id="gps-start" class="primary">Start tracking</button>
+        <button type="button" id="gps-stop" class="primary" hidden>Stop and review</button>
+        <form id="gps-review" hidden>
+          <p id="gps-review-copy"></p>
+          <label for="gps-reviewed">Business miles to save</label>
+          <input id="gps-reviewed" type="number" min=".1" max="500" step=".1" inputmode="decimal" required>
+          <button class="primary" id="gps-save" data-live>Save miles</button>
+          <button type="button" id="gps-discard" class="text-button danger">Discard this run</button>
+        </form>
+      </section>
+      <p class="fine">Tracking works only while this screen is open and unlocked, so miles driven while Maps covers the app are missed. Your location stays on this phone. Only the total you review is saved.</p>
+
+      <section class="block" aria-labelledby="log-title">
+        <div class="block-head"><h3 id="log-title">Logged miles</h3><label class="day-field small"><span class="sr">Mileage date</span><input type="date" id="mileage-day"></label></div>
+        <div id="mileage-list"></div>
+      </section>
+      <section class="block" aria-labelledby="odo-title">
+        <h3 id="odo-title">Enter odometer readings</h3>
+        <p class="hint">Use this for a full shift, including the drive back. Pick GPS or odometer for a day, not both.</p>
+        <form id="mileage-form">
+          <div class="fields two">
+            <label>Start<input type="number" name="start" min="0" max="999999" step=".1" required inputmode="decimal"></label>
+            <label>End<input type="number" name="end" min="0" max="999999" step=".1" required inputmode="decimal"></label>
+          </div>
+          <button data-live id="mileage-save">Save readings</button>
+        </form>
+      </section>
+    </section>
+  </div>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="Driver sections" hidden>
+  <button type="button" data-tab="drive" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>Drive</button>
+  <button type="button" data-tab="earnings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Earnings</button>
+  <button type="button" data-tab="mileage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l4-5"/></svg>Mileage</button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <form method="dialog" id="sheet-form" novalidate>
+    <h2 id="sheet-title"></h2>
+    <p id="sheet-body"></p>
+    <div id="sheet-fields"></div>
+    <p id="sheet-error" class="field-error" role="alert"></p>
+    <div class="sheet-actions"><button type="button" id="sheet-cancel">Cancel</button><button id="sheet-ok" class="primary">OK</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-labelledby="settings-title">
+  <div class="block-head"><h2 id="settings-title">Settings and help</h2><button type="button" id="close-settings" class="text-button">Close</button></div>
+  <div class="setting"><div><strong>New order sound</strong><p id="alerts-copy">Off. Turn it on at the start of each shift.</p></div><button type="button" id="alerts" aria-pressed="false">Turn on</button></div>
+  <div class="setting"><div><strong>Connection</strong><p id="connection-copy">Connecting</p></div><button type="button" id="refresh">Refresh</button></div>
+  <div class="setting" id="install-row" hidden><div><strong>Add to home screen</strong><p>Open HOC Driver like an app.</p></div><button type="button" id="install-app">Install</button></div>
+  <div class="setting"><div><strong>Version</strong><p id="version-copy"></p></div></div>
+  <details class="fold"><summary>How a delivery works</summary>
+    <ol class="help">
+      <li>Go online to receive orders. Keep HOC Driver open: after about three minutes in the background you stop receiving new ones.</li>
+      <li>Accept an offer, or decline it. Declining sends it back to the merchant and takes you offline.</li>
+      <li>Collect the order, check the items, then tap I have the order.</li>
+      <li>Hand it to the customer, then tap Delivered. If you cannot, tap Could not deliver and take it back. The merchant confirms the return.</li>
+    </ol>
+  </details>
+  <button type="button" id="signout" class="text-button danger">Sign out</button>
+</dialog>
+
+<noscript><p class="boot">HOC Driver needs JavaScript.</p></noscript>
+<script type="module" src="app/driver.mjs?v=2"></script>
+</body>
+</html>
