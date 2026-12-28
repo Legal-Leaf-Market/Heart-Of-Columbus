@@ -1,6 +1,6 @@
 import {createStaffSession} from './staff-session.mjs?v=delivery1';
 import {readDemo,writeDemo,slotLabel,money,DEMO_KEY,pickupSlots} from './pickup-core.mjs';
-const $=s=>document.querySelector(s);let config=null,orderingLive=false,cateringLive=false,session=null,rows=[],inquiries=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,signingIn=false,manualRenewing=false,manualFailureRenewedAt=undefined,seen=new Set();
+const $=s=>document.querySelector(s);let config=null,orderingLive=false,cateringLive=false,session=null,rows=[],inquiries=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,signingIn=false,manualRenewing=false,manualFailureRenewedAt=undefined,seen=new Set(),driverOnline=false;
 const demoOnly=location.pathname.startsWith('/preview/');
 const CATERING_DEMO='mt-catering-demo-v1';
 function readCateringDemo(){try{return JSON.parse(localStorage.getItem(CATERING_DEMO)||'[]').filter(x=>x.demo===true&&Date.now()-Date.parse(x.created_at)<86400000).slice(0,30)}catch{return[]}}
@@ -30,15 +30,15 @@ function deliveryControls(card,row){
  const run=(ev,label,confirmText)=>action(actions,label,async()=>{const confirmed=confirmText?confirm(confirmText):false;if(confirmText&&!confirmed)return;try{await rpc('/rest/v1/rpc/mt_delivery_action',{method:'POST',body:JSON.stringify({p_id:row.id,p_event:ev,p_attempt:data.attempt,p_confirm:confirmed})});await refresh()}catch{if(session?.active)$('#status').textContent='Delivery action failed. Refresh and retry.'}});
  if(data.status==='new')run('accepted','Accept delivery');
  if(data.status==='accepted')run('ready','Mark ready');
- if(data.status==='ready')run('assigned','Dispatch to Jake');
+ if(data.status==='ready'){if(driverOnline)run('assigned','Dispatch to Jake');else addText(actions,'span','Jake offline — hold this order until available.','small');}
  if(data.status==='failed')run('returned','Confirm returned','Has Jake returned the food to the counter?');
- if(data.status==='returned')run('rescheduled','Redispatch to Jake');
+ if(data.status==='returned'){if(driverOnline)run('rescheduled','Redispatch to Jake');else addText(actions,'span','Jake offline — wait to redispatch.','small');}
  if(['new','accepted','ready','assigned','returned'].includes(data.status))run('cancelled','Cancel delivery','Confirm the customer was informed and no order is in driver custody.');
  const events=addText(card,'details','');addText(events,'summary','Delivery attempt history');for(const x of data.events||[])addText(events,'p',x.event+' · '+new Date(x.at).toLocaleString()+(x.reason?' · '+x.reason:''),'small');
  return true;
 }
 function render(){
- const signature=JSON.stringify([rows,inquiries]);if(signature===renderSignature){notifyPending();return}renderSignature=signature;
+ const signature=JSON.stringify([rows,inquiries,driverOnline]);if(signature===renderSignature){notifyPending();return}renderSignature=signature;
  for(const [id,list] of [['pending',rows.filter(x=>x.status==='pending')],['accepted',rows.filter(x=>x.status==='accepted')],['done',rows.filter(x=>['completed','cancelled'].includes(x.status))]]) {
  const root=$('#'+id);root.replaceChildren();$('#'+id+'-count').textContent='('+list.length+')';if(!list.length)addText(root,'p','No tickets','empty');
  for(const row of list){const e=document.createElement('article');e.className='ticket '+id;root.append(e);
@@ -68,7 +68,7 @@ function render(){
 function notifyPending(){
  const pending=[...rows.filter(x=>x.status==='pending'),...inquiries.filter(x=>x.status==='new')];const unseen=pending.some(x=>!seen.has(x.id));seen=new Set(pending.map(x=>x.id));if(alerting&&pending.length&&(unseen||Date.now()-lastAlert>=30000)){chime();lastAlert=Date.now()}
 }
-function clearQueue(){rows=[];inquiries=[];renderSignature='';render();}
+function clearQueue(){driverOnline=false;$('#driver-presence').hidden=true;rows=[];inquiries=[];renderSignature='';render();}
 function lockTablet(message='Signed out.'){
  alerting=false;manualRenewing=false;manualFailureRenewedAt=undefined;seen.clear();clearQueue();$('#session-status').hidden=true;$('#refresh').textContent='Renew session / Renovar sesión';$('#login').hidden=false;$('#signout').hidden=true;$('#refresh').disabled=true;$('#sound').disabled=true;$('#sound').textContent='Start order alerts';$('#status').textContent=message;
 }
@@ -83,7 +83,7 @@ function connectionLost(){
 }
 async function rpc(path,options={}){return session.request(path,options)}
 async function refresh(){if(busy)return;busy=true;const g=session?.generation;try{
- if(config){if(!session?.active||!$('#login').hidden)return;const [r,q]=await Promise.all([orderingLive?rpc('/rest/v1/mi_tierra_orders?select=*,mi_tierra_deliveries(*)&order=created_at.desc&limit=100'):[],cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[]]);if(g!==session.generation)return;rows=r;inquiries=q;}
+ if(config){if(!session?.active||!$('#login').hidden)return;const [r,q,a]=await Promise.all([rpc('/rest/v1/mi_tierra_orders?select=*,mi_tierra_deliveries(*)&order=created_at.desc&limit=100'),cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[],rpc('/rest/v1/rpc/mt_driver_presence',{method:'POST',body:'{}'})]);if(g!==session.generation)return;rows=r;inquiries=q;driverOnline=a===true;$('#driver-presence').hidden=false;$('#driver-presence').textContent=driverOnline?'Jake online · Disponible':'Jake offline · No disponible';}
  else {rows=readDemo();inquiries=readCateringDemo();}render();showSessionStatus();$('#status').textContent='Updated '+new Date().toLocaleTimeString();
  }catch{if(session?.active&&g===session.generation)connectionLost();}finally{busy=false}}
 async function change(row,next){

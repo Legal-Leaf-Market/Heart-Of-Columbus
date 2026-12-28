@@ -34,3 +34,13 @@
   for = "/app/staff-session.mjs"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/driver.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/app/driver.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
