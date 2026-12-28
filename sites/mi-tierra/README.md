@@ -204,7 +204,7 @@ ZwanzigZ Pizza & Brewing is the first pizza prospect. Reuse the existing sourced
 
 `tests/driver-browser.cjs` runs the whole shift in a real browser with the production security headers, answering database calls from `tests/fixtures/driver-sim.mjs`. That fixture is never published.
 
-The Android project at `android/` is a private, offline training shell. It bundles its own frozen page from `android/training-ui/`, not the live driver, has no Internet permission and is not a live driver app.
+The Android project at `android/` is a private, offline training shell. It bundles its own frozen page from `android/training-ui/`, not the live driver, has no Internet permission and is not a live driver app. The live Android app is `android-live/`; see its README.
 
 ### Homegrown CI (no GitHub Actions minutes)
 

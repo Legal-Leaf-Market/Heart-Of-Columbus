@@ -1,0 +1,36 @@
+# HOC Driver for Android (live app)
+
+App ID `shop.heartofcolumbus.driver`. It shows one page, `https://mitierra.heartofcolumbus.shop/driver.html`, and lends it the phone's GPS while the app is on screen. It is separate from the private training shell in `../android/` (`shop.heartofcolumbus.driver.training`); the two install side by side and never replace each other.
+
+## What it can and cannot do
+
+- Sign-in happens on the page. The app holds no password, key or order data, keeps cookies and web storage off, and is excluded from backup.
+- Only the exact page address can load as a page. Requests are limited to the site and the delivery database, over HTTPS.
+- GPS uses a message channel limited to that origin, main frame and exact address. No JavaScript interface object is exposed. Tracking stops when the app leaves the screen. Only the mileage total the driver reviews is saved.
+- Google Maps directions open in Maps. Phone links open the dialer. Nothing else can leave the app.
+- Permissions: Internet, precise location, approximate location. No background location, service, storage or install permission.
+
+## Build and check
+
+    gradle :app:assembleRelease :app:lintRelease
+    ./verify.sh app/build/outputs/apk/release/app-release-unsigned.apk unsigned
+
+Pass the private download page with `-PhocUpdateDriveUrl=` when building the file to sign. Never commit that address, a key or a password. Release output is unsigned on purpose.
+
+## Release
+
+1. Sign once on the trusted computer with the single durable release key. Never create a second key for this app ID.
+2. Run `./verify.sh <file> signed <signer SHA-256>`, or compare the signer digest and file hash by hand.
+3. Install on the phone and complete the checks below.
+4. Build version code 2, sign it with the same key and prove it installs over version 1.
+5. Only then fill in `../driver-app-release.json` (`version_code`, `version_name`, `app_id`, `signer_sha256`, `apk_sha256`) and set `enabled` to true. The app ignores any notice with a different app ID or signer.
+
+## Phone checks, not yet done
+
+- Install, open, sign in with the approved driver account, sign out.
+- Airplane mode at launch and in the middle of an order, then reconnect.
+- Go online, turn on the order sound, and hear it with the screen on.
+- Accept, navigate in Maps, come back still signed in, collect and deliver a real order.
+- Allow, deny and approximate-only location; Location switched off; a short drive with review and save against the odometer.
+- Back button, screen rotation, large text, and the keyboard on the hours and expense sheets.
+- Update from version 1 to version 2 without uninstalling.

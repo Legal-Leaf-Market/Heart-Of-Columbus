@@ -99,3 +99,20 @@ jobs:
             sites/mi-tierra/android/apk-permissions.txt
             sites/mi-tierra/android/apk-sha256.txt
           retention-days: 14
+  android-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build and check the unsigned live driver app
+        working-directory: sites/mi-tierra/android-live
+        run: |
+          gradle :app:assembleRelease :app:lintRelease --no-daemon --stacktrace
+          ./verify.sh app/build/outputs/apk/release/app-release-unsigned.apk unsigned
