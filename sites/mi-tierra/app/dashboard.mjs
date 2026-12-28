@@ -1,9 +1,14 @@
 import {readDemo,writeDemo,slotLabel,money,DEMO_KEY,pickupSlots} from './pickup-core.mjs';
-const $=s=>document.querySelector(s);let config=null,token=null,rows=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,seen=new Set();
+const $=s=>document.querySelector(s);let config=null,orderingLive=false,cateringLive=false,token=null,rows=[],inquiries=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,seen=new Set();
 const demoOnly=location.pathname.startsWith('/preview/');
-async function setup(){if(!demoOnly)try{const res=await fetch('/api/pickup',{cache:'no-store'});if(res.ok){const x=await res.json();if(x.enabled===true)config=x}}catch{}
- $('#mode').textContent=config?'Staff access only. Orders are real once the restaurant activates pickup.':'DEMO MODE: all tickets are sample orders on this browser only. No customer information or real orders are collected.';
- $('#login').hidden=!config;$('#sample').hidden=!!config;$('#sound').disabled=!!config;$('#refresh').disabled=!!config;
+const CATERING_DEMO='mt-catering-demo-v1';
+function readCateringDemo(){try{return JSON.parse(localStorage.getItem(CATERING_DEMO)||'[]').filter(x=>x.demo===true&&Date.now()-Date.parse(x.created_at)<86400000).slice(0,30)}catch{return[]}}
+function writeCateringDemo(r){try{localStorage.setItem(CATERING_DEMO,JSON.stringify(r))}catch{}}
+async function setup(){
+ if(!demoOnly){const get=async path=>{try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}};const [p,c]=await Promise.all([get('/api/pickup'),get('/api/catering-config')]);orderingLive=p?.enabled===true;cateringLive=c?.enabled===true;config=orderingLive?p:cateringLive?c:null;}
+ $('#mode').textContent=config?(orderingLive?'Staff access only. Online pickup is active.':'Staff access only. Food pickup remains disabled; catering inquiries are active.'):'DEMO MODE: all tickets and inquiries are samples on this browser only. No customer information or real orders are collected.';
+ $('#catering-mode').textContent=cateringLive?'Live, private staff queue':'Demo inquiries only';
+ $('#login').hidden=!config;$('#sample').hidden=!!config;$('#sample-catering').hidden=!!config;$('#sound').disabled=!!config;$('#refresh').disabled=!!config;
  if(!config)await refresh();
 }
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;for(const [i,hz] of [740,980,740].entries()){let o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.19;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.18)}}
@@ -26,25 +31,35 @@ function render(){
  if(['pending','accepted'].includes(row.status))action(actions,'Cancel / Cancelar',()=>change(row,'cancelled'),'danger');
  if(id==='done')addText(actions,'span',row.status==='completed'?'Picked up':'Cancelled','small');
  }}
- const pending=rows.filter(x=>x.status==='pending');const unseen=pending.some(x=>!seen.has(x.id));seen=new Set(pending.map(x=>x.id));if(alerting&&pending.length&&(unseen||Date.now()-lastAlert>=30000)){chime();lastAlert=Date.now()}
+ const root=$('#catering-queue');root.replaceChildren();const active=inquiries.filter(x=>x.status!=='closed');$('#catering-count').textContent='('+active.length+' active)';
+ if(!inquiries.length)addText(root,'p','No catering inquiries','empty');
+ for(const q of inquiries){const card=document.createElement('article');card.className='ticket '+q.status;root.append(card);addText(card,'h3',q.service||'Wedding taco bar');addText(card,'p',q.customer_name||'Sample couple');addText(card,'p',(q.event_date||'Date TBD')+' · '+q.guests+' guests');if(q.venue)addText(card,'p',q.venue);if(q.notes)addText(card,'p',q.notes);if(q.crossroads)addText(card,'p','Interested in Crossroads DJ / MC');
+ if(q.customer_email){const a=addText(card,'a',q.customer_email);a.href='mailto:'+encodeURIComponent(q.customer_email)}
+ if(q.customer_phone){const a=addText(card,'a','Call '+q.customer_phone);a.href='tel:'+q.customer_phone}
+ addText(card,'p',q.status==='new'?'New inquiry':q.status==='contacted'?'Contacted':'Closed','small');const buttons=document.createElement('div');buttons.className='actions';card.append(buttons);
+ if(q.status==='new')action(buttons,'Mark contacted / Contactado',()=>changeCatering(q,'contacted'));
+ if(q.status==='contacted')action(buttons,'Close inquiry / Cerrar',()=>changeCatering(q,'closed'));}
+ const pending=[...rows.filter(x=>x.status==='pending'),...inquiries.filter(x=>x.status==='new')];const unseen=pending.some(x=>!seen.has(x.id));seen=new Set(pending.map(x=>x.id));if(alerting&&pending.length&&(unseen||Date.now()-lastAlert>=30000)){chime();lastAlert=Date.now()}
 }
 async function rpc(path,options={}){const r=await fetch(config.supabaseUrl+path,{...options,headers:{apikey:config.anonKey,authorization:'Bearer '+token,'content-type':'application/json',...(options.headers||{})},cache:'no-store'});if(!r.ok)throw Error('Staff session unavailable.');return r.json()}
 async function refresh(){if(busy)return;busy=true;try{
- if(config){if(!token)return;rows=await rpc('/rest/v1/mi_tierra_orders?select=*&order=created_at.desc&limit=100');}
- else rows=readDemo();render();$('#status').textContent='Updated '+new Date().toLocaleTimeString();
+ if(config){if(!token)return;const [r,q]=await Promise.all([orderingLive?rpc('/rest/v1/mi_tierra_orders?select=*&order=created_at.desc&limit=100'):[],cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[]]);rows=r;inquiries=q;}
+ else {rows=readDemo();inquiries=readCateringDemo();}render();$('#status').textContent='Updated '+new Date().toLocaleTimeString();
  }catch{$('#status').textContent='Unable to refresh. Check your connection or sign in again.'}finally{busy=false}}
 async function change(row,next){
  let staffName='';if(next==='cancelled'){if(config){staffName=prompt('Confirm you have informed the customer. Enter staff name:')?.trim()||'';if(staffName.length<2)return;}else if(!confirm('Cancel this demo ticket?'))return;}
  try{if(config)await rpc('/rest/v1/rpc/mt_update_status',{method:'POST',body:JSON.stringify({p_id:row.id,p_status:next,p_staff_name:staffName})});else writeDemo(readDemo().map(x=>x.id===row.id?{...x,status:next}:x));await refresh()}
  catch{$('#status').textContent='Could not update this ticket. Refresh and try again.'}
 }
+async function changeCatering(row,next){try{if(config){const result=await rpc('/rest/v1/rpc/mt_catering_status',{method:'POST',body:JSON.stringify({p_id:row.id,p_status:next})});if(result!==true)throw Error('Invalid state')}else writeCateringDemo(readCateringDemo().map(x=>x.id===row.id?{...x,status:next}:x));await refresh()}catch{$('#status').textContent='Could not update this inquiry. Refresh and try again.'}}
 $('#login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{
  const r=await fetch(config.supabaseUrl+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:config.anonKey,'content-type':'application/json'},body:JSON.stringify({email:f.get('email'),password:f.get('password')})});
  if(!r.ok)throw Error('Sign-in failed');const x=await r.json();token=x.access_token;
  const allowed=await rpc('/rest/v1/rpc/mt_is_staff',{method:'POST',body:'{}'});if(allowed!==true)throw Error('Not staff');
  e.target.reset();e.target.hidden=true;$('#sound').disabled=false;$('#refresh').disabled=false;$('#signout').hidden=false;await refresh();
  }catch{token=null;$('#status').textContent='Sign-in failed or account is not approved for Mi Tierra.'}});
-$('#signout').onclick=()=>{token=null;rows=[];render();$('#login').hidden=false;$('#signout').hidden=true;$('#refresh').disabled=true;$('#sound').disabled=true;alerting=false};
+$('#signout').onclick=()=>{token=null;rows=[];inquiries=[];render();$('#login').hidden=false;$('#signout').hidden=true;$('#refresh').disabled=true;$('#sound').disabled=true;alerting=false};
 $('#refresh').onclick=refresh;
 $('#sample').onclick=()=>{const id='DEMO-'+String(Date.now()).slice(-6);writeDemo([{id,order_number:id,created_at:new Date().toISOString(),pickup_time:new Date(pickupSlots()[0]).toISOString(),order_items:[{id:'asada',name:'Tacos de asada',qty:2},{id:'pastor',name:'Tacos al pastor',qty:1}],status:'pending',customer_name:'Demo guest',onion:true,demo:true},...readDemo()]);refresh()};
-window.addEventListener('storage',e=>{if(e.key===DEMO_KEY&&!config)refresh()});setInterval(refresh,4000);await setup();
+$('#sample-catering').onclick=()=>{const id='DEMO-CATERING-'+Date.now();writeCateringDemo([{id,service:'Wedding taco bar',customer_name:'Sample couple',guests:125,venue:'Columbus, Indiana',notes:'Ask about a live trompo and vegetarian options.',crossroads:true,status:'new',created_at:new Date().toISOString(),demo:true},...readCateringDemo()]);refresh()};
+window.addEventListener('storage',e=>{if([DEMO_KEY,CATERING_DEMO].includes(e.key)&&!config)refresh()});setInterval(refresh,4000);await setup();

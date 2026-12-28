@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateInquiry} from '../app/catering-core.mjs';
+import {getCateringConfig} from '../netlify/functions/catering-config.mjs';
+import {mirrorInquiry} from '../netlify/functions/catering-event.mjs';
+const valid={kind:'mi-tierra-wedding-v1',request_id:'37c52c53-b952-4d34-833e-a79a1963e528',name:'Sample guest',email:'example@example.com',phone:'812-555-0100',date:'2027-05-01',guests:'125',venue:'Columbus',service:'Wedding taco bar',notes:'Ask about catering',crossroads:'yes',consent:'yes'};
+const envMap={MT_SUPABASE_URL:'https://example.supabase.co',MT_SUPABASE_SERVICE_KEY:'server-test-key',MT_SUPABASE_ANON_KEY:'public-test-key',MT_CATERING_ENABLED:'true',MT_CATERING_EMAIL_READY:'true'};
+const env=k=>envMap[k];
+test('valid inquiry normalizes fields and preserves Crossroads interest',()=>{const x=validateInquiry(valid);assert.equal(x.ok,true);assert.equal(x.inquiry.guests,125);assert.equal(x.inquiry.crossroads,true);assert.equal(x.inquiry.status,undefined)});
+test('consent, honeypot, contact, guests, date and service all validated',()=>{for(const patch of [{consent:'no'},{'bot-field':'spam'},{name:'a'},{email:'bad'},{guests:'0'},{date:'2027-02-31'},{service:'fake'},{request_id:'wrong'},{phone:'abc'}])assert.equal(validateInquiry({...valid,...patch}).ok,false,JSON.stringify(patch));});
+test('disabled gate is independent of pickup; never returns server keys',()=>{assert.deepEqual(getCateringConfig(k=>k==='MT_CATERING_EMAIL_READY'?'false':env(k)),{enabled:false});const x=getCateringConfig(env);assert.equal(x.enabled,true);assert.equal(x.anonKey,'public-test-key');assert.ok(!JSON.stringify(x).includes('server-test-key'))});
+test('mirror ignores unrelated or disabled forms',async()=>{let count=0;const fetchImpl=async()=>{count++;return new Response(null,{status:201})};await mirrorInquiry({data:{kind:'other'}},{env,fetchImpl});await mirrorInquiry({data:valid},{env:k=>k==='MT_CATERING_ENABLED'?'false':env(k),fetchImpl});assert.equal(count,0)});
+test('verified mirror uses idempotent insert and server key only',async()=>{let calls=[];await mirrorInquiry({data:valid},{env,fetchImpl:async(...a)=>{calls.push(a);return new Response(null,{status:201})}});assert.equal(calls.length,1);assert.match(calls[0][0],/mi_tierra_catering\?on_conflict=request_id$/);assert.equal(calls[0][1].headers.apikey,'server-test-key');assert.match(calls[0][1].headers.Prefer,/ignore-duplicates/);assert.equal(JSON.parse(calls[0][1].body).customer_email,valid.email)});
+test('mirror failure is not silently acknowledged',async()=>{await assert.rejects(()=>mirrorInquiry({data:valid},{env,fetchImpl:async()=>new Response(null,{status:500})}),/mirror failed/)});
