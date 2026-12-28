@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'shop.heartofcolumbus.driver'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'shop.heartofcolumbus.driver.training'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0-training'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDir(layout.buildDirectory.dir('generated/hocAssets'))
+    }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+
+// Use the actual driver UI and specific dependencies, not a second app or the
+// entire restaurant site. No checkout, database config, or service credentials.
+def stageDriverAssets = tasks.register('stageDriverAssets', Sync) {
+    from(rootProject.projectDir.parentFile) {
+        include 'driver.html', 'driver.webmanifest'
+        include 'app/driver.mjs', 'app/driver-training.mjs', 'app/driver-trip-core.mjs', 'app/driver-ops-core.mjs'
+        include 'app/staff-session.mjs', 'app/delivery-core.mjs', 'app/pickup-core.mjs', 'app/menu-data.mjs'
+        include 'brand/delivery.css', 'brand/archivo-latin-wght-normal.woff2', 'brand/chapulin.webp'
+        include 'brand/driver-icon-192.png', 'brand/driver-icon-512.png'
+    }
+    into layout.buildDirectory.dir('generated/hocAssets')
+}
+tasks.named('preBuild').configure { dependsOn stageDriverAssets }
