@@ -24,16 +24,17 @@ android {
 
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
 
-// Use the actual driver UI and specific dependencies, not a second app or the
-// entire restaurant site. No checkout, database config, or service credentials.
+// The training shell bundles its own frozen page from training-ui/, which is never
+// published. The live driver at driver.html has no training mode.
 def stageDriverAssets = tasks.register('stageDriverAssets', Sync) {
     from(rootProject.projectDir.parentFile) {
-        include 'driver.html', 'driver.webmanifest'
-        include 'app/driver.mjs', 'app/driver-training.mjs', 'app/driver-trip-core.mjs', 'app/driver-ops-core.mjs'
+        include 'driver.webmanifest'
+        include 'app/driver-trip-core.mjs', 'app/driver-ops-core.mjs'
         include 'app/staff-session.mjs', 'app/delivery-core.mjs', 'app/pickup-core.mjs', 'app/menu-data.mjs'
         include 'brand/delivery.css', 'brand/archivo-latin-wght-normal.woff2', 'brand/chapulin.webp'
         include 'brand/driver-icon-192.png', 'brand/driver-icon-512.png'
     }
+    from(rootProject.file('training-ui'))
     into layout.buildDirectory.dir('generated/hocAssets')
 }
 tasks.named('preBuild').configure { dependsOn stageDriverAssets }

@@ -39,6 +39,8 @@
   for = "/driver.html"
   [headers.values]
     Cache-Control = "no-store"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://jpsxgpnpopuczwqqfwft.supabase.co; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    Permissions-Policy = "geolocation=(self), camera=(), microphone=(), payment=()"
 
 [[headers]]
   for = "/app/driver.mjs"
@@ -63,5 +65,30 @@
 
 [[headers]]
   for = "/app/merchant-tablet.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/driver-ui.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/driver-gps-source.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/driver-trip-core.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/driver-ops-core.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/brand/driver.css"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"

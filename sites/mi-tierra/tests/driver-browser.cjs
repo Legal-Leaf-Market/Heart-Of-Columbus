@@ -1,0 +1,170 @@
+// Real browser workflows for the published driver page. Serves dist/ with the production
+// headers from netlify.toml and answers database calls from an in-memory fixture, so no
+// live account, order or payment is involved. Needs Playwright on NODE_PATH.
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),{readFileSync,existsSync}=require('node:fs'),{execFileSync}=require('node:child_process');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..'),shots=process.env.HOC_SHOTS,toml=readFileSync(path.join(root,'netlify.toml'),'utf8');
+const csp=toml.match(/for = "\/driver\.html"[\s\S]*?Content-Security-Policy = "([^"]+)"/)[1],db=csp.match(/https:\/\/[\w.]+/)[0];
+const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+const json=(route,body,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(body)});
+// Ten seconds and about 200 metres between fixes.
+const scriptedGps=()=>{let send;const start=Date.now();window.fix=(i,accuracy=5)=>send({coords:{latitude:39.2+i*.0018,longitude:-85.92,accuracy},timestamp:start+i*10000});Object.defineProperty(navigator,'geolocation',{value:{watchPosition:success=>{send=success;return 1},clearWatch(){}}})};
+let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
+
+(async()=>{
+ execFileSync(process.execPath,['build.mjs'],{cwd:root});
+ const {createTrainingSession:createSim}=await import('./fixtures/driver-sim.mjs');
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url,'http://x').pathname,file=path.join(root,'dist',name);
+  if(!file.startsWith(path.join(root,'dist'))||!path.extname(name)||!existsSync(file)){res.writeHead(404).end();return}
+  res.writeHead(200,{'content-type':types[path.extname(name)]??'application/octet-stream',...(name==='/driver.html'?{'content-security-policy':csp}:{})}).end(readFileSync(file));
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
+ async function open({width=390,height=844,driver=true,query='',init,geo=true}={}){
+  const context=await browser.newContext({viewport:{width,height},hasTouch:width<800,isMobile:width<800,deviceScaleFactor:shots?2:1,serviceWorkers:'block',timezoneId:'America/Indiana/Indianapolis',permissions:geo?['geolocation']:[],acceptDownloads:true});
+  context.setDefaultTimeout(8000);
+  const page=await context.newPage(),sim=createSim(),state={down:false,deny:false,calls:[],errors:[],stray:[]};
+  page.on('pageerror',error=>state.errors.push(error.message));
+  page.on('console',message=>{if(message.type()==='error'&&/Content Security Policy|Uncaught/i.test(message.text()))state.errors.push(message.text())});
+  if(init)await page.addInitScript(init);
+  await context.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url());
+   if(url.pathname==='/api/driver-config')return json(route,{enabled:true,supabaseUrl:db,anonKey:'test-anon'});
+   if(url.origin===origin||url.protocol==='blob:')return route.continue();
+   if(url.origin!==db){state.stray.push(url.href);return route.abort()}
+   if(request.method()==='OPTIONS')return json(route,{});
+   state.calls.push({path:url.pathname,body:request.postData()??''});
+   if(state.down)return route.abort('internetdisconnected');
+   if(url.pathname==='/auth/v1/token')return JSON.parse(request.postData()).password==='wrong'?json(route,{},400):json(route,{access_token:'access-'+state.calls.length,refresh_token:'refresh',expires_in:3600});
+   if(url.pathname==='/auth/v1/logout')return json(route,{});
+   if(url.pathname.endsWith('/mt_is_driver'))return json(route,driver);
+   if(state.deny)return json(route,{},403);
+   try{return json(route,await sim.request(url.pathname,{body:request.postData()}))}catch(error){return json(route,{message:error.message},400)}
+  });
+  await page.goto(origin+'/driver.html'+query);
+  await page.locator('#login-view').waitFor();
+  const rpcs=name=>state.calls.filter(call=>call.path.endsWith('/'+name));
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const sheet=name=>page.locator('#sheet').getByRole('button',{name,exact:true}).click();
+  const tab=name=>page.locator('#tabs').getByRole('button',{name,exact:true}).click();
+  const signIn=async(password='right')=>{await page.fill('#email','driver@example.test');await page.fill('#password',password);await button('Sign in').click()};
+  const start=async()=>{await signIn();await page.getByRole('heading',{name:'Ready to drive?'}).waitFor()};
+  const shot=async name=>{if(shots){await page.waitForTimeout(350);await page.screenshot({path:path.join(shots,name+'.png'),fullPage:false})}};
+  return {context,page,sim,state,rpcs,button,sheet,tab,signIn,start,shot,poll:()=>page.evaluate(()=>window.dispatchEvent(new Event('online')))};
+ }
+ const clean=t=>{assert.deepEqual(t.state.errors,[]);assert.deepEqual(t.state.stray,[])};
+ try{
+  { // Training is gone, whatever the address says.
+   const t=await open({query:'?mode=training&native=1'});
+   assert.equal(await t.page.locator('#workspace').isVisible(),false);assert.equal(await t.page.locator('#tabs').isVisible(),false);
+   assert.doesNotMatch(await t.page.content(),/training|fictional|simulat/i);assert.equal(t.state.calls.length,0);
+   assert.equal((await t.context.request.get(origin+'/app/driver-training.mjs')).status(),404);
+   await t.shot('login');clean(t);await t.context.close();ok('old training link shows only the sign-in page');
+  }
+  { // Only the driver role gets in; a merchant account never reaches an order query.
+   const t=await open({driver:false});await t.signIn();await t.page.getByText('Sign-in failed.').waitFor();
+   assert.equal(await t.page.locator('#workspace').isVisible(),false);assert.equal(t.rpcs('mt_driver_jobs').length,0);
+   clean(t);await t.context.close();
+   const w=await open();await w.signIn('wrong');await w.page.getByText('Sign-in failed.').waitFor();assert.equal(w.state.calls.length,1);assert.equal(await w.page.inputValue('#password'),'');
+   await w.context.close();ok('merchant accounts and wrong passwords are refused before any order query');
+  }
+  { // A full shift.
+   const t=await open({init:scriptedGps}),{page,sim,button,sheet,tab}=t;await t.start();await t.shot('drive-offline');
+   await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();await t.shot('drive-online');
+   const first=sim.addOffer('cookie-paradise'),second=sim.addOffer('zwanzigz-pizza-and-brewing');await t.poll();
+   await page.getByRole('heading',{name:'2 orders waiting'}).waitFor();
+   const offer=page.locator('.offer').first();assert.match(await offer.innerText(),/Cookie Paradise[\s\S]*\$7\.50[\s\S]*Pick up[\s\S]*Drop off, 3\.7 mi/);await t.shot('offer');
+   assert.equal(await button('I have the order').count(),0);
+   await offer.getByRole('button',{name:'Accept order'}).click();await page.getByRole('heading',{name:'Pick up at Cookie Paradise'}).waitFor();
+   await page.locator('.offer').getByRole('button',{name:'Accept order'}).click();await page.locator('.next').waitFor();
+   const order=page.locator('#jobs > .order');
+   assert.match(await order.innerText(),/Cookie Paradise has the order/);
+   assert.equal(new URL(await order.getByRole('link',{name:'Navigate to pickup'}).getAttribute('href')).searchParams.get('destination'),'Cookie Paradise · fictional pickup');
+   await order.getByRole('button',{name:'Add to route'}).click();await page.locator('#route-list li').waitFor();
+   await page.locator('.next summary').click();await page.locator('.next').getByRole('button',{name:'Add to route'}).click();await page.locator('#route-list li').nth(1).waitFor();
+   await page.getByRole('button',{name:'Move order SIM-002 earlier'}).click();await page.locator('#jobs > .order').getByRole('heading',{name:'Pick up at ZwanzigZ Pizza & Brewing'}).waitFor();
+   assert.deepEqual(JSON.parse(t.rpcs('mt_driver_save_batch').at(-1).body).p_ids,[second,first]);await t.shot('route');
+   await page.getByRole('button',{name:'Move order SIM-001 earlier'}).click();await order.getByRole('heading',{name:'Pick up at Cookie Paradise'}).waitFor();
+   // Custody changes only after an explicit yes.
+   await order.getByRole('button',{name:'I have the order'}).click();await sheet('Not yet');assert.equal(t.rpcs('mt_delivery_action').length,0);
+   await order.getByRole('button',{name:'I have the order'}).click();await sheet('Yes, I have it');await order.getByRole('heading',{name:'Deliver to Training customer'}).waitFor();
+   assert.match(await order.innerText(),/You have the order\.[\s\S]*Navigate to customer/);await t.shot('dropoff');
+   await order.getByRole('button',{name:'Delivered'}).click();await sheet('Yes, delivered');await order.getByRole('heading',{name:'Pick up at ZwanzigZ'}).waitFor();
+   assert.deepEqual(JSON.parse(t.rpcs('mt_delivery_action').at(-1).body),{p_id:first,p_event:'handed_off',p_attempt:1,p_reason:null,p_confirm:true});
+   assert.equal(await page.locator('#today-pay').innerText(),'$7.50');
+   ok('two orders: accept, route order, custody and delivery');
+   await order.getByRole('button',{name:'I have the order'}).click();await sheet('Yes, I have it');await order.getByRole('button',{name:'Could not deliver'}).click();
+   await sheet('Start the return');await page.getByText('Choose a reason.').waitFor();await t.shot('failed-sheet');
+   await page.getByText('Recipient unavailable').click();await sheet('Start the return');await order.getByRole('heading',{name:'Return to ZwanzigZ'}).waitFor();
+   assert.equal(await order.getByRole('button',{name:'Delivered'}).count(),0);await t.shot('return');
+   sim.returnToCounter(second);await t.poll();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
+   assert.equal(await page.locator('#today-pay').innerText(),'$7.50');
+   sim.addOffer('mi-tierra');await t.poll();await button('Decline').click();await sheet('Decline and go offline');await page.getByRole('heading',{name:'Ready to drive?'}).waitFor();
+   assert.equal(await page.locator('.order').count(),0);ok('failed delivery returns with no pay; decline goes offline');
+   // Earnings.
+   await tab('Earnings');await page.getByText('Log miles to include').waitFor();assert.equal(await page.locator('#takehome').innerText(),'$7.50');
+   await button('Log hours').click();await page.fill('#hours-input','25');await sheet('Save hours');await page.getByText('Enter 0 to 24 hours.').waitFor();await page.fill('#hours-input','1.5');await sheet('Save hours');
+   await page.locator('#e-hours',{hasText:'1.5'}).waitFor();assert.equal(await page.locator('#e-per-hour').innerText(),'$5.00');
+   await button('Add expense').click();await page.fill('#expense-amount','2.25');await page.selectOption('#expense-category','parking');await sheet('Save expense');await page.locator('#takehome',{hasText:'$5.25'}).waitFor();
+   assert.match(await page.locator('[data-view=earnings]').innerText(),/not a payout/);
+   await button('Week').click();await page.getByText('Estimated take-home, week to date').waitFor();await page.locator('#takehome',{hasText:'$5.25'}).waitFor();
+   await page.getByText('Full profit and loss').click();assert.match(await page.locator('#pnl-cash').innerText(),/Left after recorded expenses\s+\$5\.25/);
+   const [file]=await Promise.all([page.waitForEvent('download'),button('Period P&L CSV').click()]);assert.match(readFileSync(await file.path(),'utf8'),/Normalized driver profit,5\.25/);
+   await button('Day').click();await page.locator('#takehome',{hasText:'$5.25'}).waitFor();await page.getByText('Full profit and loss').click();await t.shot('earnings');
+   ok('earnings estimate, hours, expense, period and export');
+   // GPS: reviewed total only, one method per day.
+   await tab('Mileage');await button('Start tracking').click();await page.evaluate(()=>window.fix(0));await page.locator('#tracker[data-state=good]').waitFor();
+   for(let i=1;i<=10;i++)await page.evaluate(i=>window.fix(i),i);
+   assert.equal(await page.locator('#gps-miles').innerText(),'1.2');
+   await page.evaluate(()=>window.fix(11,80));await page.locator('#tracker[data-state=weak]').waitFor();assert.equal(await page.locator('#gps-miles').innerText(),'1.2');await page.evaluate(()=>window.fix(10.2));await page.locator('#tracker[data-state=good]').waitFor();await t.shot('gps-tracking');
+   await tab('Drive');await page.locator('#gps-shortcut').click();await button('Stop and review').click();await t.shot('gps-review');
+   await page.fill('#gps-reviewed','4.2');await button('Save miles').click();await page.locator('#mileage-list',{hasText:'4.2 mi'}).waitFor();
+   const saved=t.rpcs('mt_driver_gps_log');assert.equal(saved.length,1);assert.deepEqual(Object.keys(JSON.parse(saved[0].body)).sort(),['p_day','p_id','p_miles']);
+   for(const call of t.state.calls)assert.doesNotMatch(call.body,/39\.2|85\.92|latitude|longitude/);
+   await page.fill('[name=start]','100');await page.fill('[name=end]','110');await button('Save readings').click();await page.getByText('cannot be combined on one day').waitFor();assert.equal(t.rpcs('mt_driver_log_mileage').length,0);
+   await page.getByRole('button',{name:'Remove 4.2 mi'}).click();await sheet('Remove');await page.getByText('No miles logged today.').waitFor();
+   await button('Save readings').click();await page.locator('#mileage-list',{hasText:'10.0 mi'}).waitFor();await t.shot('mileage');
+   await tab('Earnings');await page.locator('#takehome',{hasText:'$1.19'}).waitFor();
+   ok('GPS sends only the reviewed total; GPS and odometer never mix');
+   await button('Settings and help').click();await t.shot('settings');await button('Sign out').click();await sheet('Sign out');await page.locator('#login-view').waitFor();
+   assert.equal(JSON.parse(t.rpcs('mt_driver_set_available').at(-1).body).p_available,false);
+   assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length,document.cookie]),[0,0,'']);
+   clean(t);await t.context.close();ok('sign out goes offline and stores nothing');
+  }
+  { // Losing the connection, then losing access.
+   const t=await open(),{page,sim,button,sheet}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
+   sim.addOffer('cookie-paradise');await t.poll();await button('Accept order').click();await button('I have the order').click();await sheet('Yes, I have it');await button('Delivered').waitFor();
+   sim.addOffer('mi-tierra');await t.poll();await page.locator('.offer').waitFor();
+   t.state.down=true;await t.poll();await page.getByText('No connection. Last updated').waitFor();
+   assert.match(await page.locator('#jobs .address').innerText(),/Fictional drop-off/);assert.equal(await page.locator('.offer').count(),0);assert.equal(await button('Delivered').isDisabled(),true);assert.equal(await button('Go offline').isDisabled(),true);await t.shot('no-connection');
+   t.state.down=false;await t.poll();await page.locator('#banner').waitFor({state:'hidden'});assert.equal(await button('Delivered').isDisabled(),false);
+   t.state.deny=true;await t.poll();await page.getByText('Your session ended.').waitFor();
+   assert.equal(await page.locator('.order').count(),0);assert.doesNotMatch(await page.locator('#workspace').innerHTML(),/Fictional drop-off/);
+   clean(t);await t.context.close();ok('connection loss keeps the current stop but blocks changes; lost access clears everything');
+  }
+  { // The Android bridge is used only when the app provides it, and errors are explained.
+   const t=await open({init:()=>{window.sent=[];window.HOCNativeLocation={postMessage:message=>window.sent.push(message)}}}),{page,button}=t;await t.start();await t.tab('Mileage');await button('Start tracking').click();
+   assert.deepEqual(await page.evaluate(()=>window.sent),['start:1']);await page.locator('#gps-state',{hasText:'Looking for GPS'}).waitFor();
+   await page.evaluate(()=>window.HOCNativeLocation.onmessage({data:JSON.stringify({id:1,type:'error',code:1,message:'Precise location is off.',terminal:true})}));
+   await page.locator('#tracker[data-state=error]').waitFor();assert.equal(await page.locator('#gps-detail').innerText(),'Precise location is off.');assert.equal(await button('Start tracking').isVisible(),true);await t.shot('gps-denied');
+   clean(t);await t.context.close();
+   const w=await open({geo:false});await w.start();await w.tab('Mileage');await w.button('Start tracking').click();await w.page.getByText('Location is blocked.').waitFor();await w.context.close();ok('blocked location is explained on Android and on the web');
+  }
+  for(const width of [320,360,390,430,1280]){ // Layout.
+   const t=await open({width,height:width>800?900:740}),{page,sim,button}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
+   sim.addOffer('zwanzigz-pizza-and-brewing');await t.poll();await button('Accept order').click();await page.getByRole('heading',{name:'Pick up at ZwanzigZ'}).waitFor();sim.addOffer('cookie-paradise');await t.poll();await page.locator('.offer').waitFor();
+   for(const name of ['Drive','Earnings','Mileage']){
+    await t.tab(name);for(const fold of await page.locator('.view:not([hidden]) .fold').all())await fold.evaluate(node=>{node.open=true});
+    const problems=await page.evaluate(()=>{const out=[];if(document.documentElement.scrollWidth>innerWidth)out.push('horizontal scroll '+document.documentElement.scrollWidth);
+     for(const node of document.querySelectorAll('button,a,input,select,summary')){const box=node.getBoundingClientRect();if(!box.width||!box.height||!node.checkVisibility())continue;if(box.height<44||(node.tagName!=='A'&&box.width<44))out.push(`${node.id||node.textContent} ${Math.round(box.width)}x${Math.round(box.height)}`);if(box.right>innerWidth+1||box.left<-1)out.push((node.id||node.textContent)+' off screen')}return out});
+    assert.deepEqual(problems,[],`${name} at ${width}px`);await t.shot(`w${width}-${name.toLowerCase()}`);
+   }
+   clean(t);await t.context.close();
+  }
+  ok('no sideways scroll and 44px targets at 320, 360, 390, 430 and 1280px');
+  // The runner keeps this screenshot under its existing allowlisted name.
+  const t=await open();await t.start();await t.page.screenshot({path:path.join(root,'training-mobile.png'),fullPage:true});await t.context.close();
+  console.log(`PASS: ${passed} driver workflows`);
+ }finally{await browser.close();server.close()}
+})().catch(error=>{console.error(error);process.exit(1)});

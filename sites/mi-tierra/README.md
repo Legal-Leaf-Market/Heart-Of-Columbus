@@ -199,8 +199,12 @@ Android plan: retain this PWA and stable API contract; wrap the driver app for A
 ## Additional merchant prospects
 ZwanzigZ Pizza & Brewing is the first pizza prospect. Reuse the existing sourced, size-aware pizza menu and half-pizza builder (`src/data/pickup-menus.mjs`, `/pickup/demo/zwanzigz-pizza-and-brewing/`) rather than duplicating its catalog in the delivery database. Its listed Lafayette Avenue pickup origin must be owner-confirmed before enabling. Winnie Mochi Donut (existing directory entry at 710 Creekview Dr, WooCommerce site) is the likely match for Jake's Mochi Donuts prospect. Confirm this is the intended merchant, current pickup address, menu and owner authorization; no enrollment is implied. Both remain disabled. The merchant tablet accepts the relevant slug after staff grants and payment terms are verified.
 
-## Android training and network proof
-Open `/driver.html?mode=training` for a five-merchant, in-memory simulation using the real driver interface. No real identity, orders or fees are used; no driver API calls are made. The native Android training project at `android/` bundles this exact UI and has no INTERNET permission. Android Studio/Gradle builds a debug APK; the HOC delivery proof workflow publishes it as a temporary GitHub Actions artifact and separately runs the actual SQL migrations against isolated PostgreSQL 16 with Supabase-shaped roles. This is a draft verification environment, not an activated backend. See android/README.md for device and emulator instructions. A later signed/live APK is gated on verified merchant access, routing/payment settlement and staging acceptance. Pickup origin is now captured on the delivery row rather than read from mutable merchant settings at collection time.
+## Driver app, Android training shell and network proof
+`/driver.html` is the live driver app (Drive, Earnings, Mileage). It always needs the approved driver account and has no training mode, sample orders or query string switches. `tests/driver-public.test.mjs` fails if any of that reaches `dist/`. If the connection drops, the page keeps the current stop on screen, hides offers and blocks every change until it reconnects; losing the session clears everything.
+
+`tests/driver-browser.cjs` runs the whole shift in a real browser with the production security headers, answering database calls from `tests/fixtures/driver-sim.mjs`. That fixture is never published.
+
+The Android project at `android/` is a private, offline training shell. It bundles its own frozen page from `android/training-ui/`, not the live driver, has no Internet permission and is not a live driver app.
 
 ### Homegrown CI (no GitHub Actions minutes)
 
