@@ -99,16 +99,18 @@ The user supplied six photos from Yelp on 2026-12-28. The colorful spiral-bound 
 
 Review summaries link to Yelp (via the exact listing referenced by Roadtrippers), Loc8NearMe, and Facebook reviews surfaced by Restaurant Guru. Google Maps uses an address-qualified search link. No platform rating is represented as live and no review is presented as a verbatim endorsement.
 
-The separate `/wedding-catering/` landing page is a proposal for Mi Tierra and Crossroads Wedding and Event Co., not a confirmed catering operation or partnership. The inquiry builder creates a local copyable message and does not transmit it. Confirm capacity, pricing, service area, venue requirements, terms and partner approval before converting it to a booking flow.
+The separate `/wedding-catering/` landing page is a proposal for Mi Tierra and Crossroads Wedding and Event Co., not a confirmed catering operation or partnership. The inquiry builder is gated for real delivery; until enabled it creates a local copyable message with an email-client fallback. Confirm capacity, pricing, service area, venue requirements, terms and partner approval before converting it to a booking flow.
 
 ## Wedding catering delivery
 The catering form uses Netlify Forms as durable intake and the provider's verified form-submission event to mirror the inquiry to the private staff tablet. The event validates fields and uses an idempotent unique request ID. The dashboard has a separate catering lane and marks contacted/closed with staff authorization. Pickup approval is independent of the catering gate.
 
 Activation checklist:
-1. Confirm dedicated Mi Tierra database and staff account; apply `supabase/schema.sql` then `supabase/catering.sql`, allowlist the staff user(s).
+1. Confirm dedicated Mi Tierra database and staff account; apply `supabase/schema.sql`, `supabase/catering.sql`, then `supabase/security-hardening.sql`, allowlist the staff user(s).
 2. Configure the existing server-only Supabase credentials in Netlify (production Functions scope). Never commit secret keys.
 3. Enable Netlify form detection; deploy; verify that `wedding-catering` is registered. Add a verified-submission email notification for **jake@heartofcolumbus.shop**. Netlify may require that address to be an active team member; do not widen team access without approval.
 4. Once the email and staff routes are configured, set `MT_CATERING_EMAIL_READY=true` and `MT_CATERING_ENABLED=true` (production only), redeploy, and test a synthetic inquiry to both the private tablet and Jake’s inbox. Verify that unauthorized requests cannot access records.
 5. Netlify Forms stores the verified inquiry even if its mirror event fails; monitor function errors and manually recover from the verified form record using its request_id. Export and remove old lead PII on an agreed schedule.
 
 Until activation, the form offers an explicit email-app fallback to Jake, without transmitting automatically. The tablet contains only synthetic demo inquiries, not real customer data.
+
+Dedicated Supabase project: `mi-tierra` (`jpsxgpnpopuczwqqfwft`), Legal Leaf organization, us-east-2; approved quoted $0/month. The base and catering migrations and security-hardening migration were applied on 2026-12-28. RLS and non-staff denial were verified, and security advisor returned no findings. Intended staff address: `mitierra@heartofcolumbus.shop` (must be invited/set password and allowlisted before live access). No database secret is committed.
