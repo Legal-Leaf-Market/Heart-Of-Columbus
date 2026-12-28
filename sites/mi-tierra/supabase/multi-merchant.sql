@@ -13,7 +13,7 @@ insert into mt_private.hoc_merchants(slug,name,pickup_address) values
  ('cookie-paradise','Cookie Paradise',null),
  ('apna-kitchen','Apna Kitchen',null),
  ('zwanzigz-pizza-and-brewing','ZwanzigZ Pizza & Brewing','ZwanzigZ Pizza, 1038 Lafayette Avenue, Columbus, IN'),
- ('mochi-donuts','Mochi Donuts (prospect)',null);
+ ('winnie-mochi-donut','Winnie Mochi Donut','710 Creekview Dr, Columbus, IN');
 create table mt_private.hoc_merchant_staff (
  merchant_id text not null references mt_private.hoc_merchants(slug),
  user_id uuid not null references auth.users(id) on delete cascade,
