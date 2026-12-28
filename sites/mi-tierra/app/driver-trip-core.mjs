@@ -7,7 +7,7 @@ export function navigationUrl(destination,waypoints=[]){
  return 'https://www.google.com/maps/dir/?'+p;
 }
 export function tripStage(d){if(d.status==='assigned')return d.driver_accepted?'pickup':'offer';if(d.status==='picked_up')return 'dropoff';if(d.status==='failed')return 'return';return 'closed'}
-export function tripNavigation(d){const stage=tripStage(d);return stage==='pickup'||stage==='return'?navigationUrl(PICKUP_ADDRESS):stage==='dropoff'?navigationUrl(deliveryAddress(d)):null}
+export function tripNavigation(d,pickupAddress=PICKUP_ADDRESS){const stage=tripStage(d);return stage==='pickup'||stage==='return'?navigationUrl(pickupAddress):stage==='dropoff'?navigationUrl(deliveryAddress(d)):null}
 const rad=x=>x*Math.PI/180;
 export function distanceMeters(a,b){
  const dlat=rad(b.lat-a.lat),dlon=rad(b.lon-a.lon),x=Math.sin(dlat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dlon/2)**2;
