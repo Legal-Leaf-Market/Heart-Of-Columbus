@@ -58,7 +58,7 @@ final class NativeGps {
         requesting = false;
         if (reply == null) return;
         if (!hasFine()) {
-            error(1, "Precise location is required for mileage. Enable precise location for HOC Driver Training in Android Settings, then retry.", true);
+            error(1, "Precise location is required for mileage. Enable precise location for HOC Driver in Android Settings, then retry.", true);
         } else startProvider();
     }
 
