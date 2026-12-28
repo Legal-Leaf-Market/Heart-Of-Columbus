@@ -30,3 +30,7 @@ Trusted operator release procedure:
 7. To pause the channel, publish enabled false. Never roll back versionCode or change the signing key casually.
 
 This is not a live delivery application; training remains local. No private Drive link is required for ordinary CI builds. The unsigned release is compile/permission evidence only and must not be distributed.
+
+### Native GPS verification
+
+The Android training shell now uses Android LocationManager's GPS provider via a restricted WebView message listener. It does not use WebView browser geolocation. Precise foreground permission is requested only when Start GPS is tapped. When the Activity pauses, the listener is removed and mileage accrual pauses; resuming starts a fresh acquisition. No background location, network location provider, or upload of coordinates is used. Browser/PWA keeps standard geolocation. Test both variants on a physical phone: permission not yet granted, approximate-only denial, precise permission granted, Location disabled, outdoor satellite fix, pause/resume with no bridged mileage, Stop GPS, and airplane mode. Also verify the UI clearly reports no fix and manual odometer remains usable. Older WebViews without the scoped message listener show manual-entry guidance rather than exposing an unrestricted bridge.

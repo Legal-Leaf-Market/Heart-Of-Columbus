@@ -1,8 +1,6 @@
 package shop.heartofcolumbus.driver;
 
-import android.Manifest;
 import android.app.Activity;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.GeolocationPermissions;
@@ -16,6 +14,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -26,8 +26,7 @@ public final class MainActivity extends Activity {
     private static final String ENTRY = ORIGIN + "/assets/driver.html?mode=training&native=1";
     private static final int LOCATION_REQUEST = 41;
     private WebView web;
-    private GeolocationPermissions.Callback pendingLocation;
-    private String pendingOrigin;
+    private NativeGps gps;
 
     private static boolean isLocal(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
@@ -51,10 +50,6 @@ public final class MainActivity extends Activity {
             && (path == null || path.isEmpty() || "/".equals(path))
             && uri.getQuery() == null && uri.getFragment() == null;
     }
-    private boolean locationGranted() {
-        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -69,7 +64,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
-        settings.setGeolocationEnabled(true);
+        settings.setGeolocationEnabled(false);
         settings.setSafeBrowsingEnabled(true);
         android.webkit.CookieManager.getInstance().setAcceptCookie(false);
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -89,6 +84,9 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !isEntry(request.getUrl());
             }
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (gps != null) gps.close();
+            }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
             }
@@ -96,13 +94,19 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                if (!isTrustedLocationOrigin(origin)) { callback.invoke(origin, false, false); return; }
-                if (locationGranted()) { callback.invoke(origin, true, false); return; }
-                if (pendingLocation != null) pendingLocation.invoke(pendingOrigin, false, false);
-                pendingLocation = callback; pendingOrigin = origin;
-                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+                callback.invoke(origin, false, false);
             }
         });
+        gps = new NativeGps(this, LOCATION_REQUEST);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "HOCNativeLocation",
+                java.util.Collections.singleton(ORIGIN), (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && isTrustedLocationOrigin(origin.toString())
+                        && isEntry(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) {
+                        gps.message(message.getData(), reply);
+                    }
+                });
+        }
         // Always recreate a fresh simulation on launch. No checkout, external
         // navigation, credentials or customer records can enter this build.
         web.loadUrl(ENTRY);
@@ -111,15 +115,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == LOCATION_REQUEST && pendingLocation != null) {
-            pendingLocation.invoke(pendingOrigin, locationGranted(), false);
-            pendingLocation = null; pendingOrigin = null;
-        }
+        if (requestCode == LOCATION_REQUEST && gps != null) gps.permissionResult();
     }
-    @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onPause() { if (gps != null) gps.pause(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); if (gps != null) gps.resume(); }
     @Override protected void onDestroy() {
-        if (pendingLocation != null) pendingLocation.invoke(pendingOrigin, false, false);
+        if (gps != null) gps.close();
         if (web != null) { web.stopLoading(); web.destroy(); web = null; }
         super.onDestroy();
     }
