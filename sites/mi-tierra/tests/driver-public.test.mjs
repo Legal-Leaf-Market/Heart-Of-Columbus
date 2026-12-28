@@ -25,3 +25,8 @@ test('the driver page allows only its own scripts and the delivery database',asy
  assert.doesNotMatch(html,/<script(?![^>]*\ssrc=)|\son\w+=|\sstyle=/);assert.match(html,/noindex, nofollow/);
 });
 test('no visible long dashes in driver copy',async()=>{for(const name of ['driver.html','app/driver.mjs','app/driver-ui.mjs','driver-sw.js'])assert.doesNotMatch(await text(name),/[\u2013\u2014]/,name)});
+test('the Android update notice stays off until a signed release is proven',async()=>{assert.deepEqual(JSON.parse(await text('driver-app-release.json')),{schema:1,enabled:false})});
+test('the Android app allows exactly the page and database the site allows',async()=>{
+ const policy=await readFile(root+'android-live/app/src/main/java/shop/heartofcolumbus/driver/LivePolicy.java','utf8'),toml=await readFile(root+'netlify.toml','utf8');
+ assert.ok(toml.includes(policy.match(/DATABASE = "([^"]+)"/)[1]));assert.match(policy,/ORIGIN = "https:\/\/mitierra\.heartofcolumbus\.shop"/);
+});

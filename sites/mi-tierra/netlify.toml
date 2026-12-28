@@ -92,3 +92,9 @@
   for = "/brand/driver.css"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/driver-app-release.json"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "no-store"

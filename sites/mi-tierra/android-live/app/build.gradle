@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+// The private download page, passed in by the person building. Never commit it, a signing key or a password.
+def driveUrl = providers.gradleProperty('hocUpdateDriveUrl').orElse('').get()
+if (driveUrl && !(driveUrl ==~ /https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]{10,100}\/view/)) {
+    throw new GradleException('hocUpdateDriveUrl must be an exact Google Drive file view URL')
+}
+
+android {
+    namespace 'shop.heartofcolumbus.driver'
+    compileSdk 35
+
+    defaultConfig {
+        // The live app. The private training shell keeps its own ID, so the two never replace each other.
+        applicationId 'shop.heartofcolumbus.driver'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '1.1.0'
+        buildConfigField 'boolean', 'UPDATE_ENABLED', 'false'
+        buildConfigField 'String', 'UPDATE_DRIVE_URL', '""'
+    }
+    buildFeatures { buildConfig true }
+    // Release output is unsigned on purpose. It is signed once, on the trusted computer.
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            buildConfigField 'boolean', 'UPDATE_ENABLED', 'true'
+            buildConfigField 'String', 'UPDATE_DRIVE_URL', '"' + driveUrl + '"'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

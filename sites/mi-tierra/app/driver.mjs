@@ -11,6 +11,8 @@ import {$,h,line,toast,ask,closeSheets,downloadCsv} from './driver-ui.mjs';
 const APP_VERSION='2.0.0',POLL_MS=4000,HEARTBEAT_MS=45_000,REMIND_MS=20_000,WAIT='…';
 const native=navigator.userAgent.match(/HOCDriverAndroid\/([\w.-]+)/)?.[1]??null;
 const nativeGps=typeof window.HOCNativeLocation?.postMessage==='function';
+// Newer Android versions keep measuring while another app is on screen or the phone is locked.
+const backgroundGps=nativeGps&&/ BackgroundGPS\b/.test(navigator.userAgent);
 const gpsSource=createGpsSource({native:nativeGps,bridge:window.HOCNativeLocation,geolocation:navigator.geolocation});
 const money=cents=>cents===null||cents===undefined?'N/A':usd(cents||0);
 const less=cents=>cents===null?'N/A':money(-cents);
@@ -26,14 +28,16 @@ let drawn={},navigated=new Set(),openCards=new Set();
 
 /* ---------- Session ---------- */
 function reset(message=''){
- closeSheets();resetGps();navigated.clear();openCards.clear();drawn={};epoch++;
+ // An expired sign-in must not throw away a drive in progress. Signing out does.
+ const keepMiles=!!message&&(gpsWatch!==null||!!gpsReview);
+ closeSheets();if(!keepMiles)resetGps();navigated.clear();openCards.clear();drawn={};epoch++;
  jobs=[];ops=pnl=dayPnl=todayPnl=loaded=lastUpdate=null;connected=unreachable=dropped=false;heartbeatAt=0;pendingMileage=pendingExpense=null;
  for(const id of ['#jobs','#route-list','#mileage-list','#expense-list','#sum','#pnl-cash','#pnl-miles','#pnl-merchants'])$(id).replaceChildren();
  $('#route').hidden=true;$('#route-map').removeAttribute('href');$('#mileage-form').reset();
  setAlerts(false);tab('drive');toast('');
  document.body.classList.remove('signed-in');
  for(const id of ['#workspace','#tabs','#open-settings','#banner'])$(id).hidden=true;
- $('#login-view').hidden=false;$('#login-error').textContent=message;$('#password').value='';
+ $('#login-view').hidden=false;$('#login-error').textContent=message+(keepMiles?' Your GPS miles are safe. Sign in to review them.':'');$('#password').value='';
 }
 async function boot(){
  try{
@@ -252,7 +256,7 @@ async function toggleAlerts(){
 }
 $('#alerts').onclick=toggleAlerts;$('#alerts-nudge').onclick=toggleAlerts;
 async function keepAwake(){
- const want=(alerts||gpsWatch!==null)&&!document.hidden;
+ const want=(alerts||(gpsWatch!==null&&!backgroundGps))&&!document.hidden;
  try{if(want&&(!wake||wake.released))wake=await navigator.wakeLock?.request('screen');else if(!want&&wake&&!wake.released)await wake.release()}catch{}
 }
 
@@ -346,7 +350,7 @@ $('#mileage-form').onsubmit=async event=>{
  }catch(error){toast(error.message,true)}
 };
 
-// GPS runs only while the page is visible. Coordinates stay in memory; only a reviewed total is sent.
+// In a browser GPS runs only while the page is visible. Coordinates stay in memory; only a reviewed total is sent.
 let gpsWatch=null,gps=newGpsState(),gpsRun=null,gpsReview=null,gpsNote='',gpsError=false;
 const gpsMiles=()=>(gps.meters/1609.344).toFixed(1);
 function drawGps(){
@@ -355,7 +359,7 @@ function drawGps(){
  const label={review:'Review your miles',good:'Tracking',weak:'Weak GPS signal',waiting:'Looking for GPS',gap:'Paused, looking for GPS',error:'Tracking stopped',off:'GPS off'}[state];
  if($('#gps-state').textContent!==label)$('#gps-state').textContent=label;
  $('#gps-miles').textContent=gpsMiles();
- $('#gps-detail').textContent=gpsNote||(on?(state==='good'?'Keep this screen open while you drive.':'Miles are not being counted until the signal is good.'):'Start when a business run begins and stop when you are back.');
+ $('#gps-detail').textContent=gpsNote||(on?(state==='good'?backgroundGps?'You can use Maps or lock your phone. Tracking keeps going.':'Keep this screen open while you drive.':'Miles are not being counted until the signal is good.'):'Start when a business run begins and stop when you are back.');
  $('#gps-detail').hidden=!!gpsReview;$('#gps-start').hidden=on||!!gpsReview;$('#gps-stop').hidden=!on;$('#gps-review').hidden=!gpsReview;
  $('#gps-shortcut').hidden=!on&&!gpsReview;$('#gps-line-text').textContent=gpsReview?`Review ${gpsMiles()} miles`:state==='good'?`Tracking, ${gpsMiles()} miles`:label;
 }
@@ -371,8 +375,8 @@ $('#gps-start').onclick=()=>{
  if(!session?.active||gpsWatch!==null||gpsReview)return;
  if(!gpsSource){resetGps(nativeGps||native?'GPS is not available. Update Android System WebView, or enter odometer readings.':'This device has no location service. Enter odometer readings instead.',true);return}
  gps=newGpsState();gpsRun={id:crypto.randomUUID(),day:columbusDate()};gpsNote='';gpsError=false;
- gpsWatch=gpsSource.watchPosition(position=>{
-  if(gpsWatch===null||document.hidden)return;gps=samplePosition(gps,position);gpsNote='';drawGps();
+ gpsWatch=gpsSource.watchPosition((position,more)=>{
+  if(gpsWatch===null||(document.hidden&&!backgroundGps))return;gps=samplePosition(gps,position);gpsNote='';if(!more)drawGps();
  },error=>{
   if(gpsWatch===null)return;gps=pauseGps(gps);
   const note=nativeGps&&error.message?error.message:error.code===1?'Location is blocked. Allow precise location for HOC Driver in your phone settings, then start again. You can also enter odometer readings.':'No GPS signal. Check that Location is on and that you can see the sky.';
@@ -405,6 +409,10 @@ $('#refresh').onclick=async event=>{
  try{await session.renew();await poll();if(connected)toast('Up to date.')}catch{if(session.active)toast('Could not refresh. Check your connection.',true)}finally{event.target.disabled=false}
 };
 $('#version-copy').textContent=native?`HOC Driver for Android ${native}. It checks for updates when it opens.`:`HOC Driver ${APP_VERSION}. You always get the latest version when you open this page.`;
+if(backgroundGps){
+ $('#gps-help').textContent='Tracking keeps going while you use other apps or lock your phone, until you tap Stop and review. Closing HOC Driver from your recent apps ends the run and loses its miles. Your location stays on this phone. Only the total you review is saved.';
+ $('#bubble-row').hidden=false;$('#bubble').onclick=()=>window.HOCNativeLocation.postMessage('bubble');
+}
 $('#exports').hidden=!!native;$('#exports-native').hidden=!native;
 let installPrompt=null;
 if(!native){
@@ -414,7 +422,7 @@ if(!native){
  if('serviceWorker'in navigator)navigator.serviceWorker.register('/driver-sw.js',{scope:'/'}).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(gpsWatch!==null){gps=pauseGps(gps);drawGps()}}else poll();
+ if(document.hidden){if(gpsWatch!==null&&!backgroundGps){gps=pauseGps(gps);drawGps()}}else poll();
  keepAwake();
 });
 window.addEventListener('beforeunload',event=>{if(gpsWatch!==null||gpsReview)event.preventDefault()});

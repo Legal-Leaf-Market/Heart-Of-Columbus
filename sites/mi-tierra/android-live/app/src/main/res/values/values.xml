@@ -1,0 +1,22 @@
+<resources>
+    <color name="green">#17392B</color>
+    <color name="cream">#F7F2E7</color>
+    <color name="ink">#17302A</color>
+    <color name="action">#B4471F</color>
+    <string name="app_name">HOC Driver</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_body">HOC Driver could not load. Check your internet connection, then try again.</string>
+    <string name="retry">Try again</string>
+    <string name="mileage_channel">Mileage tracking</string>
+    <string name="mileage_title">Tracking business miles</string>
+    <string name="mileage_text">Tap to open HOC Driver, then stop and review when you are done.</string>
+    <string name="open_app">Open HOC Driver</string>
+    <string name="no_app">No app on this phone can open that.</string>
+    <style name="DriverTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/green</item>
+        <item name="android:navigationBarColor">#FFFDF7</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/cream</item>
+        <item name="android:colorAccent">@color/action</item>
+    </style>
+</resources>
