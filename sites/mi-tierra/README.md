@@ -114,3 +114,19 @@ Activation checklist:
 Until activation, the form offers an explicit email-app fallback to Jake, without transmitting automatically. The tablet contains only synthetic demo inquiries, not real customer data.
 
 Dedicated Supabase project: `mi-tierra` (`jpsxgpnpopuczwqqfwft`), Legal Leaf organization, us-east-2; approved quoted $0/month. The base and catering migrations and security-hardening migration were applied on 2026-12-28. RLS and non-staff denial were verified, and security advisor returned no findings. Intended staff address: `mitierra@heartofcolumbus.shop` (email allowlist is configured; an Auth account must still be invited/verified and set its password before live access). No database secret is committed.
+
+## Staff tablet session renewal
+The tablet uses an in-memory Supabase access/rotating refresh token pair. Polls
+renew the session one minute before expiry and retry an authentication rejection
+once after a verified renewal. The Refresh button also exercises the same renewal
+path on demand. Renewal calls are serialized so simultaneous reads and button
+presses cannot reuse a rotated refresh token. Staff authorization is checked
+after every rotation; revoked/invalid sessions lock the tablet and clear visible
+data. Network errors hide stale tickets and recover automatically with backoff.
+Sign-out clears in-memory credentials immediately and attempts local-device
+server logout. A page reload or browser restart deliberately requires sign-in
+again; the tablet is intended to remain open during the shift. No password,
+access token, refresh token, or live inquiry is saved in browser storage by it.
+Check the tablet's speakers on site and keep the screen awake. A staff account
+can be revoked independently in Supabase. The all-day renewal unit tests use a
+simulated clock and do not shorten the project's production token lifetime.
