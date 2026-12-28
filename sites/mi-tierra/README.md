@@ -2,7 +2,7 @@
 
 Standalone bilingual (English and Spanish) site for Mi Tierra, the Mexican
 grocery, meat counter and taqueria at 1461 Central Ave, Columbus, Indiana.
-Built 2026-12-27 at Jacob Kennedy's request, for the owners to review. Home:
+Built 2026-12-27 at Jacob Kennedy's request, for the owners to review; redesigned 2026-12-28 with original illustrative food imagery and a responsive visual system. Home:
 mitierra.heartofcolumbus.shop. The main build also serves it at
 `/preview/mi-tierra/` (`DRAFTS` in `build.mjs`). Sources are listed at the top
 of `index.html`.
@@ -25,7 +25,7 @@ Other Mi Tierras in Fort Wayne, Indiana and Columbus, Ohio are unrelated too.
 - Whether to mention check cashing: a directory lists "Check Cashing Mi Tierra
   LLC" as another name. Left out.
 - A fluent speaker should read the Spanish.
-- Photos and logo. None are used; the floor plan is our drawing, not to scale.
+- Photos and logo. The current wordmark and generated concept photos are illustrative draft assets, not official branding or photos of Mi Tierra. Replace them with owner-approved branding and real photography.
 
 ## Going live
 
