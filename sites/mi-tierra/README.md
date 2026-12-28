@@ -118,8 +118,9 @@ Dedicated Supabase project: `mi-tierra` (`jpsxgpnpopuczwqqfwft`), Legal Leaf org
 ## Staff tablet session renewal
 The tablet uses an in-memory Supabase access/rotating refresh token pair. Polls
 renew the session one minute before expiry and retry an authentication rejection
-once after a verified renewal. The Refresh button also exercises the same renewal
-path on demand. Renewal calls are serialized so simultaneous reads and button
+once after a verified renewal. The first automatic check is scheduled for 20 seconds after signing in, then
+normal expiry-based renewal resumes. The Renew session button exercises the
+same path on demand and displays a persistent successful-renewal timestamp. Renewal calls are serialized so simultaneous reads and button
 presses cannot reuse a rotated refresh token. Staff authorization is checked
 after every rotation; revoked/invalid sessions lock the tablet and clear visible
 data. Network errors hide stale tickets and recover automatically with backoff.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStaffSession} from '../app/staff-session.mjs';
 
-function setup(){
+function setup(options={}){
  let clock=0,rotation=0,refreshes=0,staff=true,failRefresh=0,denyRefresh=false,rejectOnce=false,hold=null,requests=[],locks=[];
  const reply=(body,status=200)=>new Response(JSON.stringify(body),{status});
  const tokens=()=>({access_token:'access-'+rotation,refresh_token:'refresh-'+rotation,expires_in:3600});
@@ -24,7 +24,7 @@ function setup(){
   assert.equal(opts.headers.authorization,'Bearer access-'+rotation);
   return reply([{status:'new'}]);
  };
- const session=createStaffSession({supabaseUrl:'https://example.test',anonKey:'public-test',fetchImpl:api,now:()=>clock,onLock:m=>locks.push(m)});
+ const session=createStaffSession({supabaseUrl:'https://example.test',anonKey:'public-test',fetchImpl:api,now:()=>clock,onLock:m=>locks.push(m),...options});
  return {session,requests,locks,advance:ms=>clock+=ms,refreshes:()=>refreshes,failOnce:()=>failRefresh=1,deny:()=>denyRefresh=true,removeStaff:()=>staff=false,rejectOnce:()=>rejectOnce=true,hold:p=>hold=p};
 }
 const queue='/rest/v1/mi_tierra_catering';
@@ -71,4 +71,13 @@ test('sign-out discards session and in-flight refresh cannot restore it',async()
 test('manual refresh invokes the same verified token rotation path',async()=>{
  const t=setup();await signIn(t);await t.session.renew();await t.session.request(queue);
  assert.equal(t.refreshes(),1);assert.equal(t.requests.filter(r=>r.path.includes('mt_is_staff')).length,2);
+});
+
+test('first live automatic check validates rotation within twenty seconds, then resumes normal expiry schedule',async()=>{
+ const t=setup({initialRenewAfterMs:20_000});await signIn(t);assert.equal(t.session.lastRenewedAt,null);
+ t.advance(19_000);await t.session.request(queue);assert.equal(t.refreshes(),0);
+ t.advance(1_000);await t.session.request(queue);assert.equal(t.refreshes(),1);assert.equal(t.session.lastRenewedAt,20_000);
+ t.advance(21_000);await t.session.request(queue);assert.equal(t.refreshes(),1);
+ t.advance(3_519_000);await t.session.request(queue);assert.equal(t.refreshes(),2);
+ t.session.signOut();assert.equal(t.session.lastRenewedAt,null);
 });

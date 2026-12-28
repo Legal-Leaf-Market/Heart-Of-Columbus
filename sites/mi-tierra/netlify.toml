@@ -18,3 +18,19 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Robots-Tag = "noindex, nofollow"
+
+# Keep staff authentication code fresh across deploys. No credentials are cached.
+[[headers]]
+  for = "/dashboard.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/app/dashboard.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/staff-session.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

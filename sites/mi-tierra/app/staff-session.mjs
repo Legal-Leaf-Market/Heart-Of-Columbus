@@ -2,24 +2,27 @@
 export class StaffSessionError extends Error {
  constructor(message,terminal=false){super(message);this.name='StaffSessionError';this.terminal=terminal;}
 }
-export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000}){
- let pair=null,verified=false,flight=null,generation=0,retryAt=0;
+export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000,initialRenewAfterMs=null}){
+ let pair=null,verified=false,flight=null,generation=0,retryAt=0,renewAt=0,lastRenewedAt=null,pendingRenewalAt=null;
  const fail=(message,terminal=false)=>new StaffSessionError(message,terminal);
  const headers=token=>({apikey:anonKey,'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})});
  async function send(path,{token,method='POST',body}={}){
   return fetchImpl(supabaseUrl+path,{method,headers:headers(token),...(body===undefined?{}:{body}),cache:'no-store',signal:AbortSignal.timeout(15_000)});
  }
  function clear(message){
-  generation++;pair=null;verified=false;flight=null;retryAt=0;
+  generation++;pair=null;verified=false;flight=null;retryAt=0;renewAt=0;lastRenewedAt=null;pendingRenewalAt=null;
   if(message)onLock(message);
  }
  function assertCurrent(g){if(g!==generation)throw fail('Staff session changed.',true)}
  function lock(g,message){assertCurrent(g);clear(message);throw fail(message,true)}
- function accept(x,g){
+ function accept(x,g,initial=false){
   assertCurrent(g);
   const seconds=Number(x?.expires_in);
   if(typeof x?.access_token!=='string'||!x.access_token||typeof x.refresh_token!=='string'||!x.refresh_token||!Number.isFinite(seconds)||seconds<=0)lock(g,'Staff session expired. Please sign in again.');
   pair={access:x.access_token,refresh:x.refresh_token,expires:now()+seconds*1000};verified=false;
+  renewAt=pair.expires-renewAheadMs;
+  if(initial&&Number.isFinite(initialRenewAfterMs)&&initialRenewAfterMs>=0)renewAt=Math.min(renewAt,now()+initialRenewAfterMs);
+  if(!initial)pendingRenewalAt=now();
  }
  async function verify(g){
   const r=await send('/rest/v1/rpc/mt_is_staff',{token:pair.access,body:'{}'});assertCurrent(g);
@@ -28,24 +31,25 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   const allowed=await r.json();assertCurrent(g);
   if(allowed!==true)lock(g,'Staff access removed. Please sign in again.');
   verified=true;retryAt=0;
+  if(pendingRenewalAt!==null){lastRenewedAt=pendingRenewalAt;pendingRenewalAt=null;}
  }
  async function signIn(email,password){
   clear();const g=generation;
   try{
    const r=await send('/auth/v1/token?grant_type=password',{body:JSON.stringify({email,password})});assertCurrent(g);
    if(!r.ok)throw fail('Sign-in failed.');
-   accept(await r.json(),g);await verify(g);return true;
+   accept(await r.json(),g,true);await verify(g);return true;
   }catch(e){if(g===generation)clear();throw e}
  }
  async function ensure(force=false){
   if(!pair)throw fail('Please sign in.',true);
   if(flight)return flight;
-  if(!force&&verified&&now()<pair.expires-renewAheadMs)return pair.access;
+  if(!force&&verified&&now()<renewAt)return pair.access;
   if(now()<retryAt)throw fail('Reconnecting to staff session.');
   const g=generation;
   const task=(async()=>{
    try{
-    if(force||now()>=pair.expires-renewAheadMs){
+    if(force||now()>=renewAt){
      const r=await send('/auth/v1/token?grant_type=refresh_token',{body:JSON.stringify({refresh_token:pair.refresh})});assertCurrent(g);
      if([400,401,403,404,422].includes(r.status))lock(g,'Staff session expired. Please sign in again.');
      if(!r.ok)throw fail('Session renewal temporarily unavailable.');
@@ -80,5 +84,5 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   // Local-device logout only; discard memory immediately, even offline.
   if(access)void send('/auth/v1/logout?scope=local',{token:access}).catch(()=>{});
  }
- return {signIn,request,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation}};
+ return {signIn,request,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation},get lastRenewedAt(){return lastRenewedAt}};
 }
