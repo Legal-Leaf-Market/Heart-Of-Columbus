@@ -25,7 +25,9 @@ Pass the private download page with `-PhocUpdateDriveUrl=` when building the fil
 4. Build version code 2, sign it with the same key and prove it installs over version 1.
 5. Only then fill in `../driver-app-release.json` (`version_code`, `version_name`, `app_id`, `signer_sha256`, `apk_sha256`) and set `enabled` to true. The app ignores any notice with a different app ID or signer.
 
-## Phone checks, not yet done
+## Phone checks
+
+Version 1.0.0 was signed, installed and reported working by the driver on 2026-12-28. The update from version 1 to version 2 is still to be proven. Repeat this list for each release:
 
 - Install, open, sign in with the approved driver account, sign out.
 - Airplane mode at launch and in the middle of an order, then reconnect.
