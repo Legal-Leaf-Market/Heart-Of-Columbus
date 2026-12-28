@@ -1,0 +1,15 @@
+{
+ "id": "/driver.html",
+ "name": "Heart of Columbus Driver",
+ "short_name": "HOC Driver",
+ "start_url": "/driver.html",
+ "scope": "/",
+ "display": "standalone",
+ "orientation": "portrait-primary",
+ "background_color": "#f5f1e7",
+ "theme_color": "#193729",
+ "icons": [
+  {"src":"/brand/driver-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+  {"src":"/brand/driver-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+ ]
+}

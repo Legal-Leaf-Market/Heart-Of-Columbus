@@ -21,7 +21,7 @@ let renderSignature='';
 function deliveryControls(card,row){
  const d=row.mi_tierra_deliveries;if(!d)return false;
  const data=Array.isArray(d)?d[0]:d;if(!data)return false;
- const labels={new:'New delivery',accepted:'Accepted',ready:'Ready for dispatch',assigned:'Dispatched to Jake',picked_up:'In Jake’s custody',handed_off:'Delivered',failed:'Failed handoff — return required',returned:'Returned to counter',cancelled:'Cancelled'};
+ const labels={new:'New delivery',accepted:'Accepted',ready:'Ready for dispatch',assigned:data.driver_accepted_attempt===data.attempt?'Accepted by Jake · awaiting collection':'Offer sent to Jake',picked_up:'In Jake’s custody',handed_off:'Delivered',failed:'Failed handoff — return required',returned:'Returned to counter',cancelled:'Cancelled'};
  addText(card,'p','Delivery · '+labels[data.status]+' · Attempt '+data.attempt,'small');
  addText(card,'p',data.address+', '+data.city+', IN '+data.zip);
  if(data.notes)addText(card,'p',data.notes);

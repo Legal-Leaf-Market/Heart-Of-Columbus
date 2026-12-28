@@ -44,3 +44,14 @@
   for = "/app/driver.mjs"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/driver.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/driver-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
