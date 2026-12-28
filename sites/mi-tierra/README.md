@@ -201,3 +201,22 @@ ZwanzigZ Pizza & Brewing is the first pizza prospect. Reuse the existing sourced
 
 ## Android training and network proof
 Open `/driver.html?mode=training` for a five-merchant, in-memory simulation using the real driver interface. No real identity, orders or fees are used; no driver API calls are made. The native Android training project at `android/` bundles this exact UI and has no INTERNET permission. Android Studio/Gradle builds a debug APK; the HOC delivery proof workflow publishes it as a temporary GitHub Actions artifact and separately runs the actual SQL migrations against isolated PostgreSQL 16 with Supabase-shaped roles. This is a draft verification environment, not an activated backend. See android/README.md for device and emulator instructions. A later signed/live APK is gated on verified merchant access, routing/payment settlement and staging acceptance. Pickup origin is now captured on the delivery row rather than read from mutable merchant settings at collection time.
+
+### Homegrown CI (no GitHub Actions minutes)
+
+Use the shared runner upgrade in [Crossroads PR #390](https://github.com/Legal-Leaf-Market/CrossroadsWeddingCo/pull/390)
+after independent review. On the dedicated Linux host with operator-provisioned Android SDK 35,
+Temurin 17, Gradle 8.10.2, PostgreSQL 16 and Chromium dependencies:
+
+```sh
+sudo python3 /trusted/CrossroadsWeddingCo/scripts/ci/homegrown-ci.py pr 242 \
+  --repo Legal-Leaf-Market/Heart-Of-Columbus \
+  --checkout /trusted/Heart-Of-Columbus \
+  --only "HOC delivery network proof" --no-report
+```
+
+This executes the same proposed workflow as the hosted Actions job, without consuming hosted minutes.
+The offline debug APK and screenshot are locally retained with SHA-256 manifests beneath
+`/var/cache/homegrown-ci/artifacts/Heart-Of-Columbus/<SHA>/`. The APK is not a production-signed
+release and should be reviewed before installation. Until the workflow lands on main it is an
+informational proof, not a trusted merge gate.
