@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {pickupSlots,normalizePhone,validatePickup,CATALOG} from '../app/pickup-core.mjs';
+import {handlePickup} from '../netlify/functions/pickup.mjs';
+const now=Date.parse('2026-12-28T14:00:00Z');
+const catalog=Object.fromEntries(Object.values(CATALOG).map(x=>[x.id,{...x,priceCents:300}]));
+const payload={requestId:'6e70a030-fad6-4be7-a9f0-8c11592f1fb6',customerName:'Test guest',phone:'8125550123',pickupTime:new Date(pickupSlots(now)[0]).toISOString(),items:[{id:'asada',qty:2}],onion:true};
+const env=k=>({MT_ORDERING_ENABLED:'true',MT_SUPABASE_URL:'https://example.supabase.co',MT_SUPABASE_ANON_KEY:'public-test',MT_SUPABASE_SERVICE_KEY:'secret-test'}[k]);
+const request=(body=payload,origin='https://mitierra.heartofcolumbus.shop')=>new Request('https://mitierra.heartofcolumbus.shop/api/pickup',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
+test('slots are after lead time and aligned to quarter hours, including DST',()=>{for(const t of [now,Date.parse('2027-03-14T04:50:00Z'),Date.parse('2027-11-07T04:50:00Z')]){let slots=pickupSlots(t);assert.ok(slots.length>0);assert.ok(slots.every(x=>x>=t+1200000&&new Date(x).getUTCMinutes()%15===0));}});
+test('phone normalizes',()=>assert.equal(normalizePhone('+1 (812) 555-0123'),'+18125550123'));
+test('unapproved menu refuses all real orders',()=>assert.equal(validatePickup(payload,{now}).ok,false));
+test('approved server catalog reprices and validates',()=>{const x=validatePickup({...payload,items:[{id:'asada',qty:2,priceCents:1}]},{now,approved:true,catalog});assert.equal(x.ok,true);assert.equal(x.order.subtotal_cents,600);assert.equal(x.order.status,'pending')});
+test('invalid items, quantity, duplicated lines, time rejected',()=>{for(const p of [{items:[{id:'__proto__',qty:1}]},{items:[{id:'asada',qty:13}]},{items:[{id:'asada',qty:1},{id:'asada',qty:1}]},{pickupTime:'2020-01-01'}])assert.equal(validatePickup({...payload,...p},{now,approved:true,catalog}).ok,false)});
+test('disabled API never talks to database',async()=>{let calls=0;const r=await handlePickup(request(),{env,fetchImpl:()=>{calls++}});assert.equal(r.status,503);assert.equal(calls,0)});
+test('disabled GET exposes no keys',async()=>{const r=await handlePickup(new Request('https://mitierra.heartofcolumbus.shop/api/pickup'),{env});assert.deepEqual(await r.json(),{enabled:false})});
+test('origin, honeypot, missing credentials fail closed',async()=>{assert.equal((await handlePickup(request(payload,'https://other.test'),{env,approved:true,catalog,now})).status,403);assert.equal((await handlePickup(request({...payload,company:'bot'}),{env,approved:true,catalog,now})).status,400);assert.equal((await handlePickup(request(),{env:()=>null,approved:true,catalog,now})).status,503)});
+test('enabled API calls atomic order RPC with validated items',async()=>{let sent;const r=await handlePickup(request(),{env,approved:true,catalog,now,fetchImpl:async(url,opts)=>{assert.match(url,/mt_place_order$/);sent=JSON.parse(opts.body).p_order;return Response.json({order_number:42,pickup_time:payload.pickupTime})}});assert.equal(r.status,200);assert.equal((await r.json()).orderNumber,42);assert.equal(sent.subtotal_cents,600)});
