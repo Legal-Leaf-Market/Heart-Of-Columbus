@@ -33,6 +33,19 @@ alter table mt_private.hoc_external_keys enable row level security;
 revoke all on mt_private.hoc_external_keys from public,anon,authenticated;
 create unique index hoc_external_ref on public.mi_tierra_orders(merchant_id,external_ref) where external_ref is not null;
 create index hoc_merchant_orders on public.mi_tierra_orders(merchant_id,status,pickup_time);
+-- Freeze the verified pickup address per delivery so later merchant profile edits cannot reroute active custody.
+alter table public.mi_tierra_deliveries add column pickup_address text;
+update public.mi_tierra_deliveries d set pickup_address=m.pickup_address
+ from public.mi_tierra_orders o join mt_private.hoc_merchants m on m.slug=o.merchant_id where o.id=d.order_id;
+alter table public.mi_tierra_deliveries alter column pickup_address set not null;
+create function mt_private.hoc_delivery_origin() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ select m.pickup_address into new.pickup_address from public.mi_tierra_orders o join mt_private.hoc_merchants m on m.slug=o.merchant_id where o.id=new.order_id;
+ if new.pickup_address is null then raise exception 'Merchant pickup origin missing';end if;
+ return new;
+end;$$;
+create trigger hoc_delivery_origin before insert on public.mi_tierra_deliveries for each row execute function mt_private.hoc_delivery_origin();
+revoke all on function mt_private.hoc_delivery_origin() from public,anon,authenticated;
 alter table mt_private.driver_earnings add column merchant_id text not null default 'mi-tierra' references mt_private.hoc_merchants(slug);
 create index hoc_earnings_merchant_day on mt_private.driver_earnings(merchant_id,day);
 -- No direct table grants to merchants except already-RLS-protected order reads.
@@ -130,7 +143,7 @@ end;$$;
 create or replace function mt_private.mt_driver_jobs() returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not mt_private.mt_is_driver() then raise exception 'Driver only' using errcode='42501';end if;
- return coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'merchant_id',m.slug,'merchant_name',m.name,'pickup_address',m.pickup_address,'order_number',o.order_number,'customer_name',o.customer_name,'customer_phone',o.customer_phone,'pickup_time',o.pickup_time,'order_items',o.order_items,'subtotal_cents',o.subtotal_cents,'delivery',jsonb_build_object('address',d.address,'city',d.city,'state',d.state,'zip',d.zip,'notes',d.notes,'distance_meters',d.distance_meters,'driver_fee_cents',d.driver_fee_cents,'hoc_fee_cents',d.hoc_fee_cents,'status',d.status,'attempt',d.attempt,'driver_accepted',coalesce(d.driver_accepted_attempt=d.attempt,false))) order by o.pickup_time) from public.mi_tierra_deliveries d join public.mi_tierra_orders o on o.id=d.order_id join mt_private.hoc_merchants m on m.slug=o.merchant_id where d.status in ('assigned','picked_up','failed') and d.attempt>0),'[]'::jsonb);
+ return coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'merchant_id',m.slug,'merchant_name',m.name,'pickup_address',d.pickup_address,'order_number',o.order_number,'customer_name',o.customer_name,'customer_phone',o.customer_phone,'pickup_time',o.pickup_time,'order_items',o.order_items,'subtotal_cents',o.subtotal_cents,'delivery',jsonb_build_object('address',d.address,'city',d.city,'state',d.state,'zip',d.zip,'notes',d.notes,'distance_meters',d.distance_meters,'driver_fee_cents',d.driver_fee_cents,'hoc_fee_cents',d.hoc_fee_cents,'status',d.status,'attempt',d.attempt,'driver_accepted',coalesce(d.driver_accepted_attempt=d.attempt,false))) order by o.pickup_time) from public.mi_tierra_deliveries d join public.mi_tierra_orders o on o.id=d.order_id join mt_private.hoc_merchants m on m.slug=o.merchant_id where d.status in ('assigned','picked_up','failed') and d.attempt>0),'[]'::jsonb);
 end;$$;
 create or replace function mt_private.mt_driver_pnl(p_start date,p_end date) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare today date:=(now() at time zone 'America/Indiana/Indianapolis')::date;
@@ -161,12 +174,14 @@ create function mt_private.hoc_external_delivery_impl(p_merchant text,p_actor uu
 declare o public.mi_tierra_orders; ref text:=trim(p_order->>'external_ref'); rid uuid:=(p_order->>'request_id')::uuid; d public.mi_tierra_deliveries;
 begin
  if p_merchant='mi-tierra' or not exists(select 1 from mt_private.hoc_merchants m join mt_private.hoc_merchant_staff s on s.merchant_id=m.slug join auth.users u on u.id=s.user_id where m.slug=p_merchant and m.intake_enabled and u.id=p_actor and u.email_confirmed_at is not null) then raise exception 'Merchant intake disabled or unauthorized' using errcode='42501';end if;
+ perform 1 from mt_private.hoc_merchants where slug=p_merchant and intake_enabled and pickup_address=p_delivery->>'pickup_address' for share;
+ if not found then raise exception 'Pickup origin changed';end if;
  if ref is null or char_length(ref) not between 1 and 80 or rid is null or p_order->>'paid' is distinct from 'true' then raise exception 'Confirmed paid external reference required';end if;
  perform pg_advisory_xact_lock(hashtext(p_merchant||':'||ref));
  select * into o from public.mi_tierra_orders where merchant_id=p_merchant and external_ref=ref;
  if found then
    select * into strict d from public.mi_tierra_deliveries where order_id=o.id;
-   if o.request_id<>rid or o.customer_name is distinct from p_order->>'customer_name' or o.customer_phone is distinct from p_order->>'customer_phone' or o.pickup_time is distinct from (p_order->>'pickup_time')::timestamptz or o.subtotal_cents is distinct from (p_order->>'subtotal_cents')::integer or d.address is distinct from p_delivery->>'address' or d.city is distinct from p_delivery->>'city' or d.zip is distinct from p_delivery->>'zip' or d.notes is distinct from p_delivery->>'notes' or d.driver_fee_cents is distinct from (p_delivery->>'driver_fee_cents')::integer then raise exception 'External reference conflict';end if;
+   if o.request_id<>rid or o.customer_name is distinct from p_order->>'customer_name' or o.customer_phone is distinct from p_order->>'customer_phone' or o.pickup_time is distinct from (p_order->>'pickup_time')::timestamptz or o.subtotal_cents is distinct from (p_order->>'subtotal_cents')::integer or d.address is distinct from p_delivery->>'address' or d.city is distinct from p_delivery->>'city' or d.zip is distinct from p_delivery->>'zip' or d.notes is distinct from p_delivery->>'notes' or d.distance_meters is distinct from (p_delivery->>'distance_meters')::integer or d.pickup_address is distinct from p_delivery->>'pickup_address' or d.driver_fee_cents is distinct from (p_delivery->>'driver_fee_cents')::integer then raise exception 'External reference conflict';end if;
    return jsonb_build_object('order_number',o.order_number,'id',o.id);
  end if;
  if exists(select 1 from mt_private.hoc_external_keys where merchant_id=p_merchant and reference_hash=encode(sha256(convert_to(ref,'UTF8')),'hex')) then raise exception 'External reference already archived';end if;
@@ -176,7 +191,7 @@ begin
  values(o.id,p_delivery->>'address',p_delivery->>'city','IN',p_delivery->>'zip',p_delivery->>'notes',(p_delivery->>'distance_meters')::integer,(p_delivery->>'driver_fee_cents')::integer,(p_delivery->>'hoc_fee_cents')::integer,jsonb_build_array(jsonb_build_object('event','new','at',now(),'attempt',0,'actor',p_actor)));
  insert into mt_private.hoc_external_keys values(p_merchant,encode(sha256(convert_to(ref,'UTF8')),'hex'),o.id);
  return jsonb_build_object('order_number',o.order_number,'id',o.id);
-end;$;
+end;$$;
 create function public.hoc_external_delivery(p_merchant text,p_actor uuid,p_order jsonb,p_delivery jsonb) returns jsonb language sql security invoker set search_path='' as $$
  select mt_private.hoc_external_delivery_impl(p_merchant,p_actor,p_order,p_delivery);
 $$;
