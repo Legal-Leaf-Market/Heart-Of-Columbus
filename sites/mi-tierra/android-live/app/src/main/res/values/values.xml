@@ -7,6 +7,10 @@
     <string name="offline_title">No connection</string>
     <string name="offline_body">HOC Driver could not load. Check your internet connection, then try again.</string>
     <string name="retry">Try again</string>
+    <string name="mileage_channel">Mileage tracking</string>
+    <string name="mileage_title">Tracking business miles</string>
+    <string name="mileage_text">Tap to open HOC Driver, then stop and review when you are done.</string>
+    <string name="open_app">Open HOC Driver</string>
     <string name="no_app">No app on this phone can open that.</string>
     <style name="DriverTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@color/green</item>

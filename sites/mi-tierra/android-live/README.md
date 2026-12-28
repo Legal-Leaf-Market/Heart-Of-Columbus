@@ -6,9 +6,10 @@ App ID `shop.heartofcolumbus.driver`. It shows one page, `https://mitierra.heart
 
 - Sign-in happens on the page. The app holds no password, key or order data, keeps cookies and web storage off, and is excluded from backup.
 - Only the exact page address can load as a page. Requests are limited to the site and the delivery database, over HTTPS.
-- GPS uses a message channel limited to that origin, main frame and exact address. No JavaScript interface object is exposed. Tracking stops when the app leaves the screen. Only the mileage total the driver reviews is saved.
+- GPS uses a message channel limited to that origin, main frame and exact address. No JavaScript interface object is exposed. A run the driver starts keeps going behind other apps and with the phone locked, with a notification showing, until they stop it, sign out or close the app. Positions stay in memory. Only the mileage total the driver reviews is saved.
+- Optional floating button over other apps while a run is tracking. It is off until the driver allows it, and only leads back to the app.
 - Google Maps directions open in Maps. Phone links open the dialer. Nothing else can leave the app.
-- Permissions: Internet, precise location, approximate location. No background location, service, storage or install permission.
+- Permissions: Internet, precise and approximate location, a location service for a run in progress, notifications, and display over other apps for the floating button. No all the time location, storage or install permission.
 
 ## Build and check
 
@@ -34,5 +35,8 @@ Version 1.0.0 was signed, installed and reported working by the driver on 2026-1
 - Go online, turn on the order sound, and hear it with the screen on.
 - Accept, navigate in Maps, come back still signed in, collect and deliver a real order.
 - Allow, deny and approximate-only location; Location switched off; a short drive with review and save against the odometer.
+- The same drive with Maps on screen, and again with the phone locked. The notification shows the whole time and goes away after Stop and review.
+- Online with a run tracking and Maps on screen for ten minutes: still online, and a new order makes its sound.
+- Floating button: allow it, drag it, tap it to return, turn it off again.
 - Back button, screen rotation, large text, and the keyboard on the hours and expense sheets.
 - Update from version 1 to version 2 without uninstalling.

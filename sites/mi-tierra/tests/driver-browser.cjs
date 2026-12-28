@@ -21,8 +21,8 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
- async function open({width=390,height=844,driver=true,query='',init,geo=true}={}){
-  const context=await browser.newContext({viewport:{width,height},hasTouch:width<800,isMobile:width<800,deviceScaleFactor:shots?2:1,serviceWorkers:'block',timezoneId:'America/Indiana/Indianapolis',permissions:geo?['geolocation']:[],acceptDownloads:true});
+ async function open({width=390,height=844,driver=true,query='',init,geo=true,userAgent}={}){
+  const context=await browser.newContext({...(userAgent?{userAgent}:{}),viewport:{width,height},hasTouch:width<800,isMobile:width<800,deviceScaleFactor:shots?2:1,serviceWorkers:'block',timezoneId:'America/Indiana/Indianapolis',permissions:geo?['geolocation']:[],acceptDownloads:true});
   context.setDefaultTimeout(8000);
   const page=await context.newPage(),sim=createSim(),state={down:false,deny:false,calls:[],errors:[],stray:[]};
   page.on('pageerror',error=>state.errors.push(error.message));
@@ -151,6 +151,24 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    clean(t);await t.context.close();
    const w=await open({geo:false});await w.start();await w.tab('Mileage');await w.button('Start tracking').click();await w.page.getByText('Location is blocked.').waitFor();await w.context.close();ok('blocked location is explained on Android and on the web');
   }
+  for(const background of [true,false]){ // Android behind another app: new versions keep measuring, 1.0.0 still pauses.
+   const t=await open({userAgent:'Mozilla/5.0 HOCDriverAndroid/'+(background?'1.1.0 BackgroundGPS':'1.0.0'),init:()=>{window.sent=[];window.HOCNativeLocation={postMessage:message=>window.sent.push(message)};let hidden=false;Object.defineProperty(document,'hidden',{get:()=>hidden});window.setHidden=value=>{hidden=value;document.dispatchEvent(new Event('visibilitychange'))};window.base=Date.now();window.fix=i=>[39.2+i*.0018,-85.92,5,window.base+i*10000];window.live=i=>{const [latitude,longitude,accuracy,timestamp]=window.fix(i);window.HOCNativeLocation.onmessage({data:JSON.stringify({id:1,type:'position',coords:{latitude,longitude,accuracy},timestamp})})}}}),{page,button}=t;
+   await t.start();await button('Settings and help').click();assert.equal(await page.locator('#bubble-row').isVisible(),background);
+   if(background){await button('Set up').click();assert.deepEqual(await page.evaluate(()=>window.sent),['bubble']);await t.shot('settings-android')}
+   await button('Close').click();await t.tab('Mileage');await button('Start tracking').click();
+   await page.evaluate(()=>{window.live(0);window.live(1);window.setHidden(true);window.HOCNativeLocation.onmessage({data:JSON.stringify({id:1,type:'batch',fixes:[2,3,4,5,6,7,8,9,10].map(window.fix)})});window.setHidden(false)});
+   assert.equal(await page.locator('#gps-miles').innerText(),background?'1.2':'0.1');await t.shot('gps-background-'+background);
+   if(background){
+    assert.match(await page.locator('#gps-help').innerText(),/keeps going while you use other apps/);
+    // An expired sign-in keeps the miles; signing out discards them.
+    t.state.deny=true;await t.poll();await page.getByText('Your GPS miles are safe.').waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
+    t.state.deny=false;await t.signIn();await page.locator('#gps-shortcut').click();assert.equal(await page.locator('#gps-miles').innerText(),'1.2');
+    await button('Settings and help').click();await button('Sign out').click();await t.sheet('Sign out');await page.locator('#login-view').waitFor();
+    assert.equal(await page.evaluate(()=>window.sent.at(-1)),'stop:1');assert.equal(await page.locator('#gps-miles').textContent(),'0.0');
+   }else assert.match(await page.locator('#gps-help').innerText(),/only while this screen is open/);
+   clean(t);await t.context.close();
+  }
+  ok('background miles count on the new app, never on the old one, and survive an expired sign-in');
   for(const width of [320,360,390,430,1280]){ // Layout.
    const t=await open({width,height:width>800?900:740}),{page,sim,button}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
    sim.addOffer('zwanzigz-pizza-and-brewing');await t.poll();await button('Accept order').click();await page.getByRole('heading',{name:'Pick up at ZwanzigZ'}).waitFor();sim.addOffer('cookie-paradise');await t.poll();await page.locator('.offer').waitFor();

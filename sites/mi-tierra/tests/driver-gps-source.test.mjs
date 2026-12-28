@@ -32,3 +32,11 @@ test('starting a new native watch stops old one',()=>{
  source.watchPosition(()=>{},()=>{});source.watchPosition(()=>{},()=>{});
  assert.deepEqual(messages,['start:1','stop:1','start:2']);
 });
+test('fixes held in the background are replayed in order, checked, and stop with the watch',()=>{
+ const bridge={postMessage(){}},got=[],source=createGpsSource({native:true,bridge});
+ const id=source.watchPosition((p,more)=>{got.push([p.timestamp,more]);if(p.timestamp===4)source.clearWatch(id)},()=>{});
+ const batch=(watch,fixes)=>bridge.onmessage({data:JSON.stringify({id:watch,type:'batch',fixes})});
+ batch(99,[[39,-85,5,1]]);batch(id,'x');assert.equal(got.length,0);
+ batch(id,[[39,-85,5,1],[999,-85,5,2],null,[39,-85,5,3]]);assert.deepEqual(got,[[1,true],[3,false]]);
+ batch(id,[[39,-85,5,4],[39,-85,5,5]]);assert.deepEqual(got.at(-1),[4,true]);
+});

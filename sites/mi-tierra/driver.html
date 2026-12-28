@@ -158,7 +158,7 @@
           <button type="button" id="gps-discard" class="text-button danger">Discard this run</button>
         </form>
       </section>
-      <p class="fine">Tracking works only while this screen is open and unlocked, so miles driven while Maps covers the app are missed. Your location stays on this phone. Only the total you review is saved.</p>
+      <p class="fine" id="gps-help">Tracking works only while this screen is open and unlocked, so miles driven while Maps covers the app are missed. Your location stays on this phone. Only the total you review is saved.</p>
 
       <section class="block" aria-labelledby="log-title">
         <div class="block-head"><h3 id="log-title">Logged miles</h3><label class="day-field small"><span class="sr">Mileage date</span><input type="date" id="mileage-day"></label></div>
@@ -201,6 +201,7 @@
   <div class="block-head"><h2 id="settings-title">Settings and help</h2><button type="button" id="close-settings" class="text-button">Close</button></div>
   <div class="setting"><div><strong>New order sound</strong><p id="alerts-copy">Off. Turn it on at the start of each shift.</p></div><button type="button" id="alerts" aria-pressed="false">Turn on</button></div>
   <div class="setting"><div><strong>Connection</strong><p id="connection-copy">Connecting</p></div><button type="button" id="refresh">Refresh</button></div>
+  <div class="setting" id="bubble-row" hidden><div><strong>Floating button</strong><p>Shows a small heart over Maps while GPS is tracking. Tap it to come back here. Turn on "Display over other apps" for HOC Driver.</p></div><button type="button" id="bubble">Set up</button></div>
   <div class="setting" id="install-row" hidden><div><strong>Add to home screen</strong><p>Open HOC Driver like an app.</p></div><button type="button" id="install-app">Install</button></div>
   <div class="setting"><div><strong>Version</strong><p id="version-copy"></p></div></div>
   <details class="fold"><summary>How a delivery works</summary>

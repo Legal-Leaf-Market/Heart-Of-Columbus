@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
@@ -30,7 +31,7 @@ import java.util.Collections;
 
 /**
  * HOC Driver. Shows one page, the signed-in driver page on our own site, and lends it the phone's
- * GPS while it is on screen. The page holds the session in memory; nothing is saved by this app.
+ * GPS for a mileage run the driver starts. The page holds the session in memory; nothing is saved by this app.
  */
 public final class MainActivity extends Activity {
     private static final int LOCATION_REQUEST = 41;
@@ -79,7 +80,8 @@ public final class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         settings.setGeolocationEnabled(false);
         settings.setSafeBrowsingEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " HOCDriverAndroid/" + BuildConfig.VERSION_NAME);
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); // Keep the shift alive behind Maps.
+        settings.setUserAgentString(settings.getUserAgentString() + " HOCDriverAndroid/" + BuildConfig.VERSION_NAME + " BackgroundGPS");
         CookieManager.getInstance().setAcceptCookie(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
@@ -129,9 +131,18 @@ public final class MainActivity extends Activity {
         // A message channel for one origin, checked again per message. No JavaScript interface object is exposed.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "HOCNativeLocation", Collections.singleton(LivePolicy.ORIGIN), (view, message, origin, mainFrame, reply) -> {
-                if (mainFrame && LivePolicy.isOrigin(origin.toString()) && LivePolicy.isEntry(view.getUrl())) gps.message(message.getData(), reply);
+                if (mainFrame && LivePolicy.isOrigin(origin.toString()) && LivePolicy.isEntry(view.getUrl())) {
+                    if ("bubble".equals(message.getData())) openBubbleSettings();
+                    else gps.message(message.getData(), reply);
+                }
             });
         }
+    }
+
+    /** Android's own switch for the floating button. The driver turns it on or off there. */
+    private void openBubbleSettings() {
+        try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+        catch (ActivityNotFoundException missing) { Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show(); }
     }
 
     private void openOutside(String url) {
@@ -150,7 +161,11 @@ public final class MainActivity extends Activity {
     /** Back keeps the shift open in the background instead of signing the driver out. */
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { moveTaskToBack(true); }
-    @Override protected void onPause() { gps.pause(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        gps.pause();
+        if (!GpsService.isRunning()) web.onPause(); // During a run the page stays awake, so the driver stays online.
+        super.onPause();
+    }
     @Override protected void onResume() { super.onResume(); web.onResume(); gps.resume(); }
     @Override protected void onDestroy() {
         gps.close();
