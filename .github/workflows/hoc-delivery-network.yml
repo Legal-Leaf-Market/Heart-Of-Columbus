@@ -1,0 +1,101 @@
+name: HOC delivery network proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sites/mi-tierra/**'
+      - '.github/workflows/hoc-delivery-network.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hoc-network-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  database-and-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and mocked API tests
+        working-directory: sites/mi-tierra
+        run: node --test tests/*.test.mjs
+      - name: Real PostgreSQL migrations, isolation, and ledger proof
+        working-directory: sites/mi-tierra
+        env:
+          PGPASSWORD: disposable
+        run: bash tests/db/run.sh psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
+      - name: Install test browser
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/hoc-browser" playwright@1.51.1
+          if [[ ${HOMEGROWN_CI:-} == 1 ]]; then
+            "$RUNNER_TEMP/hoc-browser/node_modules/.bin/playwright" install chromium
+          else
+            "$RUNNER_TEMP/hoc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Mobile browser simulation
+        working-directory: sites/mi-tierra
+        run: |
+          node build.mjs
+          python3 -m http.server 8765 --directory dist &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do if curl -fsS http://127.0.0.1:8765/driver.html >/dev/null; then break; fi; sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/hoc-browser/node_modules" node tests/driver-training-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: hoc-driver-training-mobile-proof
+          path: sites/mi-tierra/training-mobile.png
+          retention-days: 14
+  android-training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Android SDK 35
+        run: |
+          if [[ ${HOMEGROWN_CI:-} == 1 ]]; then
+            test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+            test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          else
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Build offline training APK
+        working-directory: sites/mi-tierra/android
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Check APK has no Internet permission
+        working-directory: sites/mi-tierra/android
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" | tee apk-permissions.txt
+          if grep -q 'android.permission.INTERNET' apk-permissions.txt; then echo 'Training APK must be offline'; exit 1; fi
+          sha256sum "$apk" > apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hoc-driver-training-apk
+          path: |
+            sites/mi-tierra/android/app/build/outputs/apk/debug/app-debug.apk
+            sites/mi-tierra/android/apk-permissions.txt
+            sites/mi-tierra/android/apk-sha256.txt
+          retention-days: 14

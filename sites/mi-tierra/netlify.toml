@@ -55,3 +55,13 @@
   for = "/driver-sw.js"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/merchant-tablet.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/app/merchant-tablet.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

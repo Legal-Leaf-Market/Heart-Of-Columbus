@@ -179,3 +179,44 @@ with owner-approved on-site photography as it becomes available.
   The pricing records separate amounts but do not move money or settle funds.
   Verify the $1 payment goes to Heart of Columbus and driver compensation is
   correctly settled before allowing a single real order.
+
+
+## Multi-merchant delivery network (staged, not activated)
+One driver PWA and shared earnings, mileage, hours and expense ledger. Legacy Mi Tierra paths and tables are retained for compatibility; the additive `supabase/multi-merchant.sql` migration adds the tenant registry, scoped staff membership, merchant-tagged jobs and durable merchant earnings. Mi Tierra records already in the database are attributed to Mi Tierra. Cookie Paradise and Apna Kitchen are registered but intake is disabled and pickup addresses are intentionally unset.
+ 
+Cookie Paradise keeps its own checkout. The first adapter is authorized staff entry of an already-paid external order at `/merchant-tablet.html?merchant=cookie-paradise`. The server verifies the staff identity and merchant scope, calculates the route fee from that merchant's verified pickup address, and checks the confirmed quote. The counter accepts and prepares the ticket, then dispatches to the same driver queue. No checkout replacement or payment movement is implemented. Apna Kitchen can use the same flow with its slug after the owner agrees.
+ 
+Activation (do not skip):
+1. Apply earlier migrations in documented order, then multi-merchant.sql on an isolated database first. Run DB integration tests for separate verified merchant identities, driver, unauthenticated role, and revoked staff; confirm row-level reads and guessed-ID mutations cannot cross tenants. Check Mi Tierra's ordering/catering, existing driver acceptance and returns, concurrent/replayed external references, 30-day retention and single merchant-tagged earnings on confirmed handoff. Verify batches with different pickup origins.
+2. Confirm the merchant's actual pickup address, private staff email, authorization to share order/contact details, and delivery fee settlement/payment arrangement. Invite verified staff via Supabase Auth; assign only that user ID to the matching row in mt_private.hoc_merchant_staff. Do not reuse Mi Tierra or driver credentials.
+3. Set that merchant's verified pickup address and enable its intake in mt_private.hoc_merchants. Set HOC_EXTERNAL_INTAKE_ENABLED=true only after the existing route and payment gates are configured and approval exists. Roll back the new intake instantly by disabling the merchant flag/global gate; finish active jobs through the existing driver workflow. No changes to Cookie Paradise's actual checkout are made here.
+4. Test the private tablet with synthetic data and confirm fees are properly settled in the real provider before live use. No automated webhook exists yet; once checkout provider is confirmed, implement its signed, idempotent server-side event adapter through this same intake path.
+ 
+Reports: driver and HOC accrued revenue are separate and broken down by merchant, with the existing driver expenses and mileage shared across the network. Shared overhead is intentionally not allocated to individual merchants yet; accrued fees are not confirmed cash receipts. Merchant food revenue remains in each merchant's checkout. Network operating costs beyond the driver's recorded expenses (e.g. HOC platform costs and settlement reconciliation) are not yet a separate full accrual ledger.
+ 
+Android plan: retain this PWA and stable API contract; wrap the driver app for Android after staged backend verification (Capacitor/native shell or a trusted web activity). Test in the Android Studio emulator and on Jake's real Android phone, then build a signed release. Debug APKs should use staging and never embed service keys. Native push/background GPS require explicit permissions, foreground-service behavior and device verification; current GPS remains reviewed foreground-only mileage, no raw tracks persisted. No APK has been generated in this change.
+
+## Additional merchant prospects
+ZwanzigZ Pizza & Brewing is the first pizza prospect. Reuse the existing sourced, size-aware pizza menu and half-pizza builder (`src/data/pickup-menus.mjs`, `/pickup/demo/zwanzigz-pizza-and-brewing/`) rather than duplicating its catalog in the delivery database. Its listed Lafayette Avenue pickup origin must be owner-confirmed before enabling. Winnie Mochi Donut (existing directory entry at 710 Creekview Dr, WooCommerce site) is the likely match for Jake's Mochi Donuts prospect. Confirm this is the intended merchant, current pickup address, menu and owner authorization; no enrollment is implied. Both remain disabled. The merchant tablet accepts the relevant slug after staff grants and payment terms are verified.
+
+## Android training and network proof
+Open `/driver.html?mode=training` for a five-merchant, in-memory simulation using the real driver interface. No real identity, orders or fees are used; no driver API calls are made. The native Android training project at `android/` bundles this exact UI and has no INTERNET permission. Android Studio/Gradle builds a debug APK; the HOC delivery proof workflow publishes it as a temporary GitHub Actions artifact and separately runs the actual SQL migrations against isolated PostgreSQL 16 with Supabase-shaped roles. This is a draft verification environment, not an activated backend. See android/README.md for device and emulator instructions. A later signed/live APK is gated on verified merchant access, routing/payment settlement and staging acceptance. Pickup origin is now captured on the delivery row rather than read from mutable merchant settings at collection time.
+
+### Homegrown CI (no GitHub Actions minutes)
+
+Use the shared runner upgrade in [Crossroads PR #390](https://github.com/Legal-Leaf-Market/CrossroadsWeddingCo/pull/390)
+after independent review. On the dedicated Linux host with operator-provisioned Android SDK 35,
+Temurin 17, Gradle 8.10.2, PostgreSQL 16 and Chromium dependencies:
+
+```sh
+sudo python3 /trusted/CrossroadsWeddingCo/scripts/ci/homegrown-ci.py pr 242 \
+  --repo Legal-Leaf-Market/Heart-Of-Columbus \
+  --checkout /trusted/Heart-Of-Columbus \
+  --only "HOC delivery network proof" --no-report
+```
+
+This executes the same proposed workflow as the hosted Actions job, without consuming hosted minutes.
+The offline debug APK and screenshot are locally retained with SHA-256 manifests beneath
+`/var/cache/homegrown-ci/artifacts/Heart-Of-Columbus/<SHA>/`. The APK is not a production-signed
+release and should be reviewed before installation. Until the workflow lands on main it is an
+informational proof, not a trusted merge gate.

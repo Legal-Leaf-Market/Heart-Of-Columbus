@@ -2,7 +2,7 @@
 export class StaffSessionError extends Error {
  constructor(message,terminal=false){super(message);this.name='StaffSessionError';this.terminal=terminal;}
 }
-export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000,initialRenewAfterMs=null,role="staff"}){
+export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date.now,onLock=()=>{},renewAheadMs=60_000,retryMs=12_000,initialRenewAfterMs=null,role="staff",merchant=null}){
  let pair=null,verified=false,flight=null,generation=0,retryAt=0,renewAt=0,lastRenewedAt=null,pendingRenewalAt=null;
  const fail=(message,terminal=false)=>new StaffSessionError(message,terminal);
  const headers=token=>({apikey:anonKey,'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})});
@@ -25,7 +25,7 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   if(!initial)pendingRenewalAt=now();
  }
  async function verify(g){
-  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':'mt_is_staff'),{token:pair.access,body:'{}'});assertCurrent(g);
+  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':role==='merchant'?'hoc_staff_for':'mt_is_staff'),{token:pair.access,body:role==='merchant'?JSON.stringify({p_merchant:merchant}):'{}'});assertCurrent(g);
   if(r.status===401||r.status===403)lock(g,'Staff session expired or access removed. Please sign in again.');
   if(!r.ok)throw fail('Staff verification temporarily unavailable.');
   const allowed=await r.json();assertCurrent(g);
@@ -79,10 +79,16 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   if(!r.ok)throw fail('Staff request temporarily unavailable.');
   const value=await r.json();assertCurrent(g);return value;
  }
+ async function merchantIntake(payload){
+  if(role!=='merchant')throw fail('Merchant sign-in required.');
+  const g=generation,token=await ensure();assertCurrent(g);
+  const r=await fetchImpl('/api/merchant-delivery',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({...payload,merchant}),cache:'no-store',signal:AbortSignal.timeout(20000)});
+  assertCurrent(g);if(r.status===401||r.status===403)lock(g,'Merchant session expired or access removed.');const value=await r.json();assertCurrent(g);if(!r.ok)throw fail(value.error||'Delivery request failed.');return value;
+ }
  function signOut(){
   const access=pair?.access;clear();
   // Local-device logout only; discard memory immediately, even offline.
   if(access)void send('/auth/v1/logout?scope=local',{token:access}).catch(()=>{});
  }
- return {signIn,request,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation},get lastRenewedAt(){return lastRenewedAt}};
+ return {signIn,request,merchantIntake,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation},get lastRenewedAt(){return lastRenewedAt}};
 }
