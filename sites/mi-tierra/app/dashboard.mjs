@@ -15,7 +15,9 @@ function chime(){if(!audioCtx||audioCtx.state!=='running')return;for(const [i,hz
 $('#sound').onclick=async()=>{try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();alerting=true;$('#sound').textContent='Alerts enabled';$('#sound').disabled=true;chime();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch{$('#status').textContent='Sound unavailable. Keep the dashboard visible.'}};
 function addText(parent,tag,t,cls){const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;parent.append(e);return e}
 function action(parent,label,fn,cls=''){const b=addText(parent,'button',label,cls);b.type='button';b.onclick=fn;return b}
+let renderSignature='';
 function render(){
+ const signature=JSON.stringify([rows,inquiries]);if(signature===renderSignature){notifyPending();return}renderSignature=signature;
  for(const [id,list] of [['pending',rows.filter(x=>x.status==='pending')],['accepted',rows.filter(x=>x.status==='accepted')],['done',rows.filter(x=>['completed','cancelled'].includes(x.status))]]) {
  const root=$('#'+id);root.replaceChildren();$('#'+id+'-count').textContent='('+list.length+')';if(!list.length)addText(root,'p','No tickets','empty');
  for(const row of list){const e=document.createElement('article');e.className='ticket '+id;root.append(e);
@@ -39,6 +41,9 @@ function render(){
  addText(card,'p',q.status==='new'?'New inquiry':q.status==='contacted'?'Contacted':'Closed','small');const buttons=document.createElement('div');buttons.className='actions';card.append(buttons);
  if(q.status==='new')action(buttons,'Mark contacted / Contactado',()=>changeCatering(q,'contacted'));
  if(q.status==='contacted')action(buttons,'Close inquiry / Cerrar',()=>changeCatering(q,'closed'));}
+ notifyPending();
+}
+function notifyPending(){
  const pending=[...rows.filter(x=>x.status==='pending'),...inquiries.filter(x=>x.status==='new')];const unseen=pending.some(x=>!seen.has(x.id));seen=new Set(pending.map(x=>x.id));if(alerting&&pending.length&&(unseen||Date.now()-lastAlert>=30000)){chime();lastAlert=Date.now()}
 }
 async function rpc(path,options={}){const r=await fetch(config.supabaseUrl+path,{...options,headers:{apikey:config.anonKey,authorization:'Bearer '+token,'content-type':'application/json',...(options.headers||{})},cache:'no-store'});if(!r.ok)throw Error('Staff session unavailable.');return r.json()}
