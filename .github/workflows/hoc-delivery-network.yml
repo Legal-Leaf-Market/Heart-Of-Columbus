@@ -19,6 +19,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: disposable
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -34,11 +35,17 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Real PostgreSQL migrations, isolation, and ledger proof
         working-directory: sites/mi-tierra
-        run: bash tests/db/run.sh docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d postgres
+        env:
+          PGPASSWORD: disposable
+        run: bash tests/db/run.sh psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
       - name: Install test browser
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/hoc-browser" playwright@1.51.1
-          "$RUNNER_TEMP/hoc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          if [[ ${HOMEGROWN_CI:-} == 1 ]]; then
+            "$RUNNER_TEMP/hoc-browser/node_modules/.bin/playwright" install chromium
+          else
+            "$RUNNER_TEMP/hoc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
       - name: Mobile browser simulation
         working-directory: sites/mi-tierra
         run: |
@@ -67,7 +74,13 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Android SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          if [[ ${HOMEGROWN_CI:-} == 1 ]]; then
+            test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+            test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          else
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
       - name: Build offline training APK
         working-directory: sites/mi-tierra/android
         run: gradle :app:assembleDebug --no-daemon --stacktrace
