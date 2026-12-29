@@ -6,7 +6,7 @@ const home=read('index.html'),culture=read('culture.html'),build=read('build.mjs
 test('culture guide is published and visible from the storefront header and guide',()=>{
  assert.match(build,/'culture\.html'/);
  assert.match(home,/<a class="culture-link" href="culture\.html"/);
- assert.match(home,/<a href="culture\.html" data-es=/);
+ assert.match(home,/href="culture.html"/);
  assert.match(culture,/<meta name="robots" content="noindex, nofollow">/);
  assert.match(culture,/href="index\.html"/);
 });
@@ -18,7 +18,8 @@ test('all 32 federal entities appear once and have cuisine and music examples',(
 });
 test('home keeps owner-review labels, demo checkout and the existing cart hooks',()=>{
  assert.match(home,/Draft website for the owners/);assert.match(home,/noindex, nofollow/);
- for(const id of ['board','menu-tabs','menu-search','order-ticket','pickup-dialog','pickup-open','cart-count','cart-total','guide-panel','guide-launch','practice-body','mobile-order'])assert.match(home,new RegExp('id="'+id+'"'));
- assert.match(home,/mt-cart-v2/);assert.match(home,/mt:cart/);assert.match(home,/pickup\.mjs\?v=delivery1/);assert.match(home,/aria-expanded="false" aria-controls="guide-panel"/);
+ for(const id of ['board','menu-tabs','menu-search','order-ticket','pickup-dialog','pickup-open','cart-count','cart-total','chapulin-root','hero-guide','practice-body','mobile-order'])assert.match(home,new RegExp('id="'+id+'"'));
+ assert.match(home,/mt-cart-v2/);assert.match(home,/mt:cart/);assert.match(home,/pickup\.mjs\?v=delivery1/);assert.match(home,/aria-expanded="false" aria-controls="chapulin-panel"/);
  assert.doesNotMatch(home,/id="brushup"/);
 });
+

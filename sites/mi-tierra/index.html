@@ -60,8 +60,9 @@
  .culture-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border-radius:999px;background:#f3e1a5;border:1px solid #c8b473;color:var(--ink);font-size:.86rem;font-weight:800;text-decoration:none;white-space:nowrap}.culture-link:hover{background:var(--gold)}@media(min-width:901px) and (max-width:1140px){.top nav{gap:10px;font-size:.8rem}.top .wrap{gap:10px}.mark{font-size:1.8rem}.logo-mascot{width:48px;height:48px}}@media(max-width:900px){.top .culture-link{margin-left:auto}.top .lang{margin-left:0}}@media(max-width:400px){.top .wrap{gap:5px}.culture-link{padding:5px 8px;font-size:.78rem}.lang button{padding:6px 7px;font-size:.73rem}.mark{font-size:1.5rem}.mark small{font-size:.42rem}.logo-mascot{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){.quick a{transition:none}}
 </style>
+<link rel="stylesheet" href="brand/chapulin.css">
 </head>
-<body>
+<body class="mitierra-home">
 <div class="draft"><span data-es="Borrador del sitio web para que los dueños de Mi Tierra lo revisen. Todavía no es oficial.">Draft website for the owners of Mi Tierra to review. Not official yet.</span> <a href="#owners" data-es="Qué falta">What's missing</a></div>
 
 <header class="top"><div class="wrap">
@@ -86,16 +87,16 @@
 <div class="hero"><div class="wrap">
   <div class="say">
     <p class="eyebrow" data-es="Columbus, Indiana · Desde Central Avenue">Columbus, Indiana · Central Avenue</p>
-    <h1><span data-es="¿Se te antojan tacos?">Craving tacos?</span> <span data-es="Ven a Mi Tierra.">Come to Mi Tierra.</span></h1>
-    <p data-es="Tacos, tortas y los sabores de México. Descubre el mercado, la carnicería y la taquería aquí mismo en Central Avenue.">Tacos, tortas and the flavors of Mexico. Discover the market, meat counter and taquería right here on Central Avenue.</p>
+    <h1><span data-es="Los tacos están">The tacos are</span> <span data-es="al fondo.">in the back.</span></h1>
+    <p data-es="Entra por el mercado, pasa por la carnicería y descubre la taquería. Prueba los sabores de México aquí mismo en Central Avenue.">Walk through the market, past the meat counter, and discover the taquería. A taste of Mexico right here on Central Avenue.</p>
     <p class="status" id="status" hidden></p>
     <div class="acts">
       <a class="btn" href="#tacos" data-es="Ver menú y armar pedido">View menu &amp; build order</a>
       <a class="btn line" href="https://www.google.com/maps/dir/?api=1&amp;destination=Mi+Tierra%2C+1461+Central+Ave%2C+Columbus%2C+IN+47201" target="_blank" rel="noopener" data-es="Cómo llegar">Get directions</a>
     </div>
-    <button type="button" class="hero-guide" id="hero-guide" aria-expanded="false" aria-controls="guide-panel"><img src="brand/chapulin.webp" alt="" width="40" height="40"><span data-es="¿Primera visita? Pregúntale a Chapulín.">First visit? Ask Chapulín.</span></button>
+    <button type="button" class="hero-guide" id="hero-guide" data-chapulin-open aria-expanded="false" aria-controls="chapulin-panel"><img src="brand/chapulin.webp" alt="" width="40" height="40"><span data-es="¿Primera visita? Pregúntale a Chapulín.">First visit? Ask Chapulín.</span></button>
   </div>
-  <figure class="hero-photo"><img class="hero-food" src="brand/tacos.webp" alt="Illustrative still life of street tacos, lime and salsa" width="1000" height="925" fetchpriority="high"><span class="hero-tag" lang="es">¡Buen provecho!</span><img class="hero-mascot" src="brand/chapulin.webp" alt="" width="220" height="220"><figcaption class="image-note" data-es="Imágenes ilustrativas para este borrador.">Illustrative artwork for this draft.</figcaption></figure>
+  <figure class="hero-photo"><img class="hero-food" src="brand/tacos.webp" alt="Illustrative carne asada tacos with diced white onion, cilantro, lime and salsa" width="1200" height="800" fetchpriority="high"><span class="hero-tag" lang="es">¡Buen provecho!</span><img class="hero-mascot" src="brand/chapulin.webp" alt="" width="220" height="220"><figcaption class="image-note" data-es="Imágenes ilustrativas para este borrador.">Illustrative artwork for this draft.</figcaption></figure>
 </div></div>
 <nav class="quick" aria-label="Explore Mi Tierra"><div class="wrap">
   <a href="#tacos"><img src="brand/trompo-al-pastor.webp" alt="" width="1000" height="650" loading="lazy"><span class="quick-card-copy"><strong data-es="Al pastor y más">Al pastor &amp; more</strong><small data-es="Explora el menú">Explore the menu</small><span class="arrow" aria-hidden="true">↗</span></span></a>
@@ -145,7 +146,7 @@
     <h2 data-es="Intente hablar un poco de español y nos encontramos a medio camino.">Just try a bit of Spanish, and we’ll meet you in the middle.</h2>
     <p class="lead" data-es="Un hola, un por favor y un gracias abren la conversación. En español, en inglés o un poco de los dos, todos son bienvenidos. Practique cuatro frases y pruebe a pedir en español cuando venga. Podemos aprender unos de otros.">A hello, a please, and a thank you can open a conversation. Spanish, English, or a little of both, everyone is welcome. Practice four phrases, then try ordering in Spanish when you come in. We can learn from each other.</p>
     <div class="coach"><img src="brand/chapulin.webp" alt="Original draft illustration of a friendly grasshopper eating a taco" width="220" height="220" loading="lazy"><div class="coach-bubble"><strong>¡Tú puedes!</strong><span data-es="¡Con confianza!">You've got this!</span></div></div>
-    <p class="image-note" data-es="Chapulín inspirado en el letrero de Mi Tierra; diseño para revisión de los dueños.">Grasshopper inspired by Mi Tierra’s sign; draft artwork for owner review.</p>
+    <p class="image-note" data-es="Chapulín inspirado en el letrero de Mi Tierra; diseño para revisión de los dueños.">Grasshopper inspired by the physical sign; draft artwork for owner review.</p>
   </div>
   <div class="lesson" aria-label="Spanish practice">
     <div class="lesson-head"><strong data-es="Practique antes de venir">Practice before you visit</strong><span id="practice-count"></span></div>
@@ -227,21 +228,7 @@
 
 <div class="bar"><a class="btn line" href="#visit" data-es="Visítanos">Visit us</a><a class="btn" id="mobile-order" href="#tacos" data-es="Ver menú">View menu</a></div>
 
-<aside class="chapulin-guide" aria-label="Chapulín guide">
-  <div class="guide-panel" id="guide-panel" hidden>
-    <div class="guide-head"><img src="brand/chapulin.webp" alt="" width="70" height="70"><div><strong data-es="¡Hola! Soy Chapulín.">¡Hola! I'm Chapulín.</strong><p data-es="¿Qué te gustaría hacer hoy?">What can I help you find today?</p></div><button id="guide-close" type="button" aria-label="Close guide">×</button></div>
-    <nav class="guide-options" aria-label="Guide options">
-      <a href="#tacos" data-es="Tengo hambre. Ver menú.">I'm hungry. Show me the menu.</a>
-      <a href="#practice" data-es="Quiero practicar español.">Help me order in Spanish.</a>
-      <a href="#market" data-es="Busco ingredientes.">Find Mexican groceries.</a>
-      <a href="#meat" data-es="Quiero un corte de carne.">Explore the meat counter.</a>
-      <a href="#visit" data-es="¿Dónde están y cuándo abren?">Where are you and when are you open?</a>
-      <a href="culture.html" data-es="Descubre la cultura mexicana.">Explore Mexico's food and music.</a>
-    </nav>
-    <p class="guide-sub" data-es="Guía del sitio de demostración, no un chat en vivo.">Site guide for this draft, not live chat.</p>
-  </div>
-  <button class="guide-launch" id="guide-launch" type="button" aria-expanded="false" aria-controls="guide-panel"><img src="brand/chapulin.webp" alt="" width="45" height="45"><span data-es="Pregúntale a Chapulín">Ask Chapulín</span></button>
-</aside>
+<aside id="chapulin-root" aria-label="Chapulín assistant"></aside>
 <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-title">
   <div class="pickup-head"><div><p class="eyebrow" data-es="Para llevar">Pickup</p><h2 id="pickup-title" data-es="Su pedido">Your order</h2></div><button type="button" id="pickup-close" class="hear" data-es="Cerrar">Close</button></div>
   <p id="pickup-mode" class="pickup-notice"></p>
@@ -378,14 +365,13 @@ import {photoStyle} from "./app/menu-photos.mjs";
   let first = /^es/i.test(navigator.language) ? 'es' : 'en';
   try { first = localStorage.getItem('mt-lang') || first; } catch {}
   setLang(first === 'es' ? 'es' : 'en'); setInterval(clock, 60000);
-  const dismissBrush=()=>{ $('#brushup').hidden=true;try{sessionStorage.setItem('mt-brushup-dismissed','1')}catch{} };
-  $('#brushup-close').onclick=dismissBrush;$('#brushup-start').onclick=dismissBrush;
-  let dismissed=false;try{dismissed=sessionStorage.getItem('mt-brushup-dismissed')==='1'}catch{}
-  if(!dismissed&&stage<PRACTICE.length&&!location.hash) setTimeout(()=>{if(!$('#pickup-dialog').open&&!$('#big').open&&stage<PRACTICE.length)$('#brushup').hidden=false},1300);
+
 })();
 </script>
 <script type="module" src="app/pickup.mjs?v=delivery1"></script>
+<script type="module" src="app/chapulin.mjs?v=2"></script>
 </body>
 </html>
+
 
 
