@@ -33,9 +33,23 @@ If a merchant funded overflow and its own driver finished anyway, the record sho
 - A retry moves only what is still missing. Partial amounts that do not match stop for a person.
 - After delivery, full refunds stop for a person on every route. So do tip refunds for in-house and hybrid orders.
 
+- A tip refunded before handoff is not paid to any driver, and overflow funding is netted once. A half finished refund stops the settlement for review.
+
+## Checks on saved records
+
+Every saved assignment, funding, refund and settlement record must match this order, merchant and quote, or the rule refuses it. Unknown driver types, gaps, repeated attempts and backward times are refused too. This catches mix ups, not forgery, so the server must read each record from the database itself.
+
+## Needed in the database before any wiring
+
+- One settlement row per order, enforced by a unique key and written in the same transaction as the handoff.
+- One assignment row per order and attempt, append only.
+- Each funding evidence number used once, enforced by a unique key across all orders.
+- Assignment, refund and settlement all lock the same order row first, and use the database clock.
+- Race tests with two real sessions: two settlements at once, a refund against a handoff, and one piece of evidence used for two orders.
+
 ## Owner decisions needed
 
-1. Does the $1 fee apply when the merchant's own driver delivers? PR 259 assumes yes, and so does this.
-2. How does a merchant send overflow funding, and what proves it arrived?
-3. After delivery, who pays for a refund, and does the driver keep the fee and tip?
-4. What proof does the merchant agreement require that its driver received the tip?
+1. **The $1 fee:** does HOC still get $1 when the merchant's own driver delivers? The draft assumes yes.
+2. **Overflow money:** how does a merchant send HOC the delivery fee and tip, and what proves it arrived?
+3. **Refunds after delivery:** who pays, and does the driver keep the fee and tip?
+4. **Merchant driver tips:** what must a merchant show to prove its driver got the tip?
