@@ -21,12 +21,14 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
- async function open({width=390,height=844,driver=true,query='',init,geo=true,userAgent}={}){
+ async function open({width=390,height=844,driver=true,query='',init,geo=true,userAgent,before}={}){
+  const access={driver};
   const context=await browser.newContext({...(userAgent?{userAgent}:{}),viewport:{width,height},hasTouch:width<800,isMobile:width<800,deviceScaleFactor:shots?2:1,serviceWorkers:'block',timezoneId:'America/Indiana/Indianapolis',permissions:geo?['geolocation']:[],acceptDownloads:true});
   context.setDefaultTimeout(8000);
   const page=await context.newPage(),sim=createSim(),state={down:false,deny:false,calls:[],errors:[],stray:[]};
   page.on('pageerror',error=>state.errors.push(error.message));
   page.on('console',message=>{if(message.type()==='error'&&/Content Security Policy|Uncaught/i.test(message.text()))state.errors.push(message.text())});
+  if(before)await before(context);
   if(init)await page.addInitScript(init);
   await context.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
@@ -36,9 +38,9 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    if(request.method()==='OPTIONS')return json(route,{});
    state.calls.push({path:url.pathname,body:request.postData()??''});
    if(state.down)return route.abort('internetdisconnected');
-   if(url.pathname==='/auth/v1/token')return JSON.parse(request.postData()).password==='wrong'?json(route,{},400):json(route,{access_token:'access-'+state.calls.length,refresh_token:'refresh',expires_in:3600});
+   if(url.pathname==='/auth/v1/token')return JSON.parse(request.postData()).password==='wrong'?json(route,{},400):json(route,{access_token:'access-'+state.calls.length,refresh_token:'refresh-'+state.calls.length,expires_in:3600});
    if(url.pathname==='/auth/v1/logout')return json(route,{});
-   if(url.pathname.endsWith('/mt_is_driver'))return json(route,driver);
+   if(url.pathname.endsWith('/mt_is_driver'))return json(route,access.driver);
    if(state.deny)return json(route,{},403);
    try{return json(route,await sim.request(url.pathname,{body:request.postData()}))}catch(error){return json(route,{message:error.message},400)}
   });
@@ -51,7 +53,7 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
   const signIn=async(password='right')=>{await page.fill('#email','driver@example.test');await page.fill('#password',password);await button('Sign in').click()};
   const start=async()=>{await signIn();await page.getByRole('heading',{name:'Ready to drive?'}).waitFor()};
   const shot=async name=>{if(shots){await page.waitForTimeout(350);await page.screenshot({path:path.join(shots,name+'.png'),fullPage:false})}};
-  return {context,page,sim,state,rpcs,button,sheet,tab,signIn,start,shot,poll:()=>page.evaluate(()=>window.dispatchEvent(new Event('online')))};
+  return {access,context,page,sim,state,rpcs,button,sheet,tab,signIn,start,shot,poll:()=>page.evaluate(()=>window.dispatchEvent(new Event('online')))};
  }
  const clean=t=>{assert.deepEqual(t.state.errors,[]);assert.deepEqual(t.state.stray,[])};
  try{
@@ -129,6 +131,7 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    ok('GPS sends only the reviewed total; GPS and odometer never mix');
    await button('Settings and help').click();await t.shot('settings');await button('Sign out').click();await sheet('Sign out');await page.locator('#login-view').waitFor();
    assert.equal(JSON.parse(t.rpcs('mt_driver_set_available').at(-1).body).p_available,false);
+   assert.equal(await page.locator('#remember-row').isVisible(),false);assert.equal(await page.locator('#unlock').isVisible(),false);
    assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length,document.cookie]),[0,0,'']);
    clean(t);await t.context.close();ok('sign out goes offline and stores nothing');
   }
@@ -169,6 +172,37 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    clean(t);await t.context.close();
   }
   ok('background miles count on the new app, never on the old one, and survive an expired sign-in');
+  { // Remember me on Android. The fake store lives outside the page, like the real one.
+   const store={token:'',allow:true,log:[]},ua='Mozilla/5.0 HOCDriverAndroid/1.2.0 BackgroundGPS';
+   const phone=()=>{const bridge={postMessage:async message=>{const answer=await window.phoneVault(message);if(answer)bridge.onmessage({data:JSON.stringify(answer)})}};window.HOCNativeVault=bridge;window.HOCNativeLocation={postMessage(){}}};
+   const t=await open({userAgent:ua,init:phone,before:context=>context.exposeFunction('phoneVault',message=>{
+    store.log.push(message.split(':')[0]);
+    if(message==='status')return {type:'status',state:store.token?'saved':'empty'};
+    if(message==='open')return {type:'open',token:store.allow?store.token:''};
+    if(message==='clear')store.token='';else if(message.startsWith('save:'))store.token=message.slice(5);
+   })}),{page,button}=t,reopen=async()=>{await page.reload()};
+   assert.equal(await page.locator('#remember').isChecked(),true);assert.equal(await button('Unlock').isVisible(),false);await t.shot('login-remember');
+   await t.start();await page.waitForTimeout(100);const first=store.token;assert.match(first,/^refresh/);assert.ok(!store.log.includes('open'));
+   await reopen();await page.getByRole('heading',{name:'Ready to drive?'}).waitFor();
+   const renewals=t.state.calls.filter(c=>c.path==='/auth/v1/token');assert.equal(JSON.parse(renewals.at(-1).body).refresh_token,first);assert.notEqual(store.token,first);
+   assert.ok(t.rpcs('mt_is_driver').length>=2);
+   // Cancelled: nothing opens, and the password still works.
+   store.allow=false;const calls=t.state.calls.length;await reopen();await button('Unlock').waitFor();await page.waitForTimeout(150);
+   assert.equal(t.state.calls.length,calls);assert.equal(await page.locator('#workspace').isVisible(),false);await t.shot('login-unlock');
+   // No connection keeps the saved sign-in for another try.
+   store.allow=true;t.state.down=true;await button('Unlock').click();await page.getByText('No connection. Check your internet').waitFor();assert.ok(store.token);
+   t.state.down=false;await button('Unlock').click();await page.getByRole('heading',{name:'Ready to drive?'}).waitFor();
+   // Off and on again from Settings.
+   await button('Settings and help').click();await page.locator('#unlock-toggle',{hasText:'Turn off'}).click();await page.locator('#unlock-toggle',{hasText:'Turn on'}).waitFor();assert.equal(store.token,'');
+   await page.locator('#unlock-toggle').click();await page.locator('#unlock-toggle',{hasText:'Turn off'}).waitFor();assert.ok(store.token);await t.shot('settings-unlock');
+   // Signing out forgets it.
+   await button('Sign out').click();await page.getByText('You will need your password next time.').waitFor();await t.sheet('Sign out');await page.locator('#login-view').waitFor();await page.waitForTimeout(100);assert.equal(store.token,'');
+   // Unticked means nothing is kept.
+   await page.locator('#remember').uncheck();await t.start();await page.waitForTimeout(100);assert.equal(store.token,'');
+   // Removed access deletes a saved sign-in.
+   store.token='refresh-old';t.access.driver=false;await reopen();await page.getByText('Your session ended.').waitFor();await page.waitForTimeout(100);assert.equal(store.token,'');assert.equal(await button('Unlock').isVisible(),false);
+   clean(t);await t.context.close();ok('remember me: unlock, cancel, offline, off, sign out and removed access');
+  }
   for(const width of [320,360,390,430,1280]){ // Layout.
    const t=await open({width,height:width>800?900:740}),{page,sim,button}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
    sim.addOffer('zwanzigz-pizza-and-brewing');await t.poll();await button('Accept order').click();await page.getByRole('heading',{name:'Pick up at ZwanzigZ'}).waitFor();sim.addOffer('cookie-paradise');await t.poll();await page.locator('.offer').waitFor();

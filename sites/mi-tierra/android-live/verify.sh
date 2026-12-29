@@ -11,7 +11,7 @@ badging=$("$tools/aapt" dump badging "$apk")
 grep -q "^package: name='shop.heartofcolumbus.driver' " <<<"$badging" || fail 'app ID'
 ! grep -q 'application-debuggable' <<<"$badging" || fail 'debuggable'
 permissions=$("$tools/aapt" dump permissions "$apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort | tr '\n' ' ')
-expected='android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION android.permission.FOREGROUND_SERVICE android.permission.FOREGROUND_SERVICE_LOCATION android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.SYSTEM_ALERT_WINDOW '
+expected='android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION android.permission.FOREGROUND_SERVICE android.permission.FOREGROUND_SERVICE_LOCATION android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.SYSTEM_ALERT_WINDOW android.permission.USE_BIOMETRIC '
 [[ ${permissions/shop.heartofcolumbus.driver.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION /} == "$expected" ]] || fail "permissions: $permissions"
 manifest=$("$tools/aapt" dump xmltree "$apk" AndroidManifest.xml)
 for flag in allowBackup usesCleartextTraffic; do grep -E "android:$flag\(" <<<"$manifest" | grep -q '0x0$' || fail "$flag"; done

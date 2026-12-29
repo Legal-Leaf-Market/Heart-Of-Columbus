@@ -98,3 +98,8 @@
   [headers.values]
     Content-Type = "application/json"
     Cache-Control = "no-store"
+
+[[headers]]
+  for = "/app/driver-vault.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

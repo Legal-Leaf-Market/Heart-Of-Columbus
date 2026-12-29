@@ -4,12 +4,13 @@ App ID `shop.heartofcolumbus.driver`. It shows one page, `https://mitierra.heart
 
 ## What it can and cannot do
 
-- Sign-in happens on the page. The app holds no password, key or order data, keeps cookies and web storage off, and is excluded from backup.
+- Sign-in happens on the page. The app never stores the password or order data, keeps cookies and web storage off, and is excluded from backup.
+- Remember me (Android 11 and later, with a screen lock): the app keeps the current sign-in token encrypted with a phone keystore key that cannot be exported. It gives the token to the page only after Android confirms a face, fingerprint or the screen lock. The check is made by the app, not tied to the key itself, so that face unlock works on phones where Android rates it below fingerprint. Signing out, or a rejected sign-in, deletes the token and the key.
 - Only the exact page address can load as a page. Requests are limited to the site and the delivery database, over HTTPS.
 - GPS uses a message channel limited to that origin, main frame and exact address. No JavaScript interface object is exposed. A run the driver starts keeps going behind other apps and with the phone locked, with a notification showing, until they stop it, sign out or close the app. Positions stay in memory. Only the mileage total the driver reviews is saved.
 - Optional floating button over other apps while a run is tracking. It is off until the driver allows it, and only leads back to the app.
 - Google Maps directions open in Maps. Phone links open the dialer. Nothing else can leave the app.
-- Permissions: Internet, precise and approximate location, a location service for a run in progress, notifications, and display over other apps for the floating button. No all the time location, storage or install permission.
+- Permissions: Internet, precise and approximate location, a location service for a run in progress, notifications, face and fingerprint unlock, and display over other apps for the floating button. No all the time location, storage or install permission.
 
 ## Build and check
 
@@ -28,7 +29,7 @@ Pass the private download page with `-PhocUpdateDriveUrl=` when building the fil
 
 ## Phone checks
 
-Version 1.0.0 was signed, installed and reported working by the driver on 2026-12-28. The update from version 1 to version 2 is still to be proven. Repeat this list for each release:
+Version 1.0.0 was signed, installed and reported working by the driver on 2026-12-28. Version 1.1.0 was installed over it as an update and reported working the same day. Repeat this list for each release:
 
 - Install, open, sign in with the approved driver account, sign out.
 - Airplane mode at launch and in the middle of an order, then reconnect.
@@ -39,4 +40,5 @@ Version 1.0.0 was signed, installed and reported working by the driver on 2026-1
 - Online with a run tracking and Maps on screen for ten minutes: still online, and a new order makes its sound.
 - Floating button: allow it, drag it, tap it to return, turn it off again.
 - Back button, screen rotation, large text, and the keyboard on the hours and expense sheets.
-- Update from version 1 to version 2 without uninstalling.
+- Remember me: sign in, close the app from recent apps, reopen and unlock with face, fingerprint and PIN. Cancel once and use the password. Restart the phone and unlock. Sign out and confirm it asks for the password.
+- Update from the previous version without uninstalling.

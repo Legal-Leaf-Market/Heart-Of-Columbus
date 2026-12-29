@@ -14,6 +14,8 @@ public final class LivePolicy {
     public static boolean mayLoad(String url) {
         return url != null && (url.startsWith(ORIGIN + "/") || url.startsWith(DATABASE + "/"));
     }
+    /** The page may store one sign-in token of ordinary characters and size, nothing else. */
+    public static boolean isSaveSignIn(String message) { return message != null && message.matches("save:[A-Za-z0-9._~+/=\\-]{8,4096}"); }
     /** Google Maps directions open in Maps. */
     public static boolean isDirections(String url) {
         return url != null && url.length() <= 4000
