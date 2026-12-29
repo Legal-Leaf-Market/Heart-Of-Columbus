@@ -355,6 +355,9 @@ begin
  select * into d from public.mi_tierra_deliveries where order_id=p_order for update;
  select * into q from mt_private.hoc_pay_quotes where order_id=p_order and user_id=p_user;
  if d.order_id is null or q.order_id is null then raise exception 'Order is not payable' using errcode='42501';end if;
+ -- Refuse before any charge. A scheduled order also needs the verified plan that the dispatch
+ -- lane owns, and a card must never be charged for an order that lane would then turn away.
+ if d.distance_meters>12070 then raise exception 'Scheduled delivery is closed';end if;
  select subtotal_cents into strict food from public.mi_tierra_orders where id=p_order;
  perform 1 from mt_private.hoc_pay_consents where id=p_consent for share;
  if not mt_private.hoc_pay_consent_usable(p_user,p_consent) then raise exception 'Saved card is not usable' using errcode='42501';end if;

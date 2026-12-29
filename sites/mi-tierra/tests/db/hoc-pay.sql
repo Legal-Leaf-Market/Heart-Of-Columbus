@@ -270,6 +270,13 @@ select test.assert_true((select array_agg(coalesce(mt_private.hoc_scheduled_prob
  (5,5000,'2027-01-05 11:30-05','2027-01-05 08:00-05'),(6,5000,'2027-01-05 12:59:59-05','2027-01-05 08:00-05'),(7,5000,'2027-01-05 13:00-05','2027-01-05 08:00-05'),(8,5000,'2027-07-05 16:00+00','2027-07-05 08:00+00'),(9,null,'2027-01-05 13:00-05','2027-01-05 08:00-05')) x(k,s,p,n)),'scheduled rules: minimum, notice, lunch peak in local time');
 select test.assert_true(mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05','2027-01-05 14:00-05') and not mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05','2027-01-05 14:00:01-05') and not mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05',null),'merchant must confirm an hour ahead');
 
+do $$declare i uuid;begin
+ insert into public.mi_tierra_orders(request_id,merchant_id,customer_name,customer_phone,pickup_time,order_items,subtotal_cents,created_at) values(gen_random_uuid(),'mi-tierra','Sample guest','+18125550166',now()+interval '6 hours','[{"id":"test","name":"Sample food","qty":1}]',5000,now()) returning id into i;
+ insert into public.mi_tierra_deliveries(order_id,address,city,state,zip,distance_meters,driver_fee_cents,hoc_fee_cents,price_version,events) values(i,'12 Fictional Street','Columbus','IN','47201',13000,2000,100,'v2','[]');
+ insert into mt_private.hoc_pay_quotes(order_id,user_id,merchant_id,food_cents,tax_cents,driver_fee_cents,hoc_fee_cents,tip_cents) values(i,test.who(8),'mi-tierra',5000,0,2000,100,0);
+ perform mt_private.hoc_pay_claim(test.who(8),i,'50000000-0000-4000-8000-000000000001');raise exception 'FAIL scheduled order was charged';
+exception when others then if sqlerrm not like 'Scheduled delivery%' then raise;end if;raise notice 'PASS denied: scheduled order cannot be charged (%)',sqlerrm;end$$;
+
 -- Signed in views
 select set_config('test.hp.n',(select count(*) from mt_private.hoc_pay_quotes where user_id=test.who(8))::text,true);
 set local role authenticated;

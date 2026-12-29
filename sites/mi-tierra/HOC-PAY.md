@@ -57,7 +57,7 @@ Owner approved December 29, 2026. The distance is driving meters from the mercha
 - **HOC fee.** $1.00 per order, earned when the order is delivered.
 - **Snapshot.** Each price is stored with its rule version, distance, address, items and amounts. It cannot be changed, lasts 15 minutes and can become one order.
 - **Old rule.** Existing deliveries and the existing intake pages keep rule v1, $5 to $10. A row's rule version is checked by the database.
-- **Scheduled tier.** At least $50.00 of merchandise before tax, fees and tip, at least 120 minutes of notice, merchant confirmation at least 60 minutes before pickup, and no pickup from 11:30 up to 13:00 Columbus time. These rules exist and are tested, but nothing uses them. The database refuses to open the tier until the dispatch and approval guard is built. There is no batching exemption.
+- **Scheduled tier.** At least $50.00 of merchandise before tax, fees and tip, at least 120 minutes of notice, merchant confirmation at least 60 minutes before pickup, and no pickup from 11:30 up to 13:00 Columbus time. These rules exist and are tested, but nothing uses them. The database refuses to open the tier until the dispatch and approval guard is built. There is no batching exemption. A charge for an order over 12070 meters is refused before the card is touched, because the dispatch lane rejects payment without a verified plan.
 
 ### Tips
 
