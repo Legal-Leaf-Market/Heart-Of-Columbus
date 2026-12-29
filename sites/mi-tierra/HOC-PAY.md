@@ -74,6 +74,7 @@ A tip is optional, starts blank and has no suggested amount. It is limited to $2
 - **Sandbox gate.** Every function refuses to run until the database owner turns on `mt_private.hoc_pay_gate`. The server key cannot turn it on. A sandbox receipt is not money, so never turn it on in a database that dispatches real drivers.
 - **One payment per order.** The database holds one open attempt per order and commits it before the provider is asked. Provider retry keys are only kept for about a day, so they are a convenience and not the protection.
 - **Unknown results stop.** An attempt with no recorded payment after 23 hours is parked. It cannot be retried or replaced until the merchant account's payments have been listed and the attempt adopted or closed.
+- **Reconnecting.** A merchant that disconnected can connect the same account again. That makes a new connection and keeps the old one as history. Payments opened before the disconnect stay closed, and earlier payments can still be found and refunded. An account that ever belonged to one merchant never moves to another.
 - **Consent.** A card works only after its owner accepted the current terms version and the provider confirmed that exact setup. Consent covers charges made with the customer at checkout, nothing else. Removing a card revokes it in the database first, then cancels open payments, then detaches it at the provider.
 - **What the customer approves.** The page shows one named merchant, each amount and the exact total. The button sends that total back, and a different total stops the payment before the provider is asked.
 - **Bank verification.** The customer confirms in the provider's own window, in the merchant's account. The page ignores what the browser reports and asks the server, which reads the payment from the provider. A declined card closes that attempt. An unfinished bank step continues the same payment or cancels it.
@@ -101,7 +102,7 @@ An order takes exactly one of the two delivered rows, so an automatically collec
 
 ### Open decisions and gaps
 
-- The server side runs against the real Stripe sandbox. The page was tested only with a stand-in for the provider's card fields. Real fields, a completed 3D Secure window and the security header still need a browser run with a sandbox publishable key.
+- **Real browser proof: blocked, not passed.** `tests/sandbox/hoc-pay-browser-real.mjs` drives the page with the provider's real script. The cloud test network swaps the browser's publishable key for the server key, so the script stops with exit 3. It needs a network that adds no key to browser requests. A look at the real form there did find a bank account offer on the card form, folded card fields, and a fee record that lands just after the charge. All three are handled now.
 - Real webhook delivery is not tested. The proof signs its own notices.
 - The route service was simulated. Its answers for real Columbus addresses need a check before anyone relies on a price.
 - Checkout sells invented test items only. Each merchant needs a verified source for items, subtotal, tax, opening hours and preparation time.
