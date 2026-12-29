@@ -11,13 +11,16 @@ const same=(t,x)=>!!x&&x.orderId===t.orderId&&x.merchantId===t.merchantId&&x.quo
 const bind=t=>({orderId:t.orderId,merchantId:t.merchantId,quoteVersion:t.quoteVersion});
 // Never edited after this. The customer's price is the same whoever ends up delivering.
 export function freezeTerms(x){
- const {orderId,merchantId,quoteVersion,policy,productClass,foodCents,taxCents,deliveryCents,tipCents,platformFeeCents,priorityMs=240000}=x??{};
- need([orderId,merchantId,quoteVersion].every(id)&&POLICIES.includes(policy)&&productClass==='ordinary'&&[foodCents,taxCents,deliveryCents,tipCents].every(cents)&&foodCents>0&&platformFeeCents===100&&Number.isInteger(priorityMs)&&priorityMs>=180000&&priorityMs<=300000,'Invalid order terms');
- return Object.freeze({orderId,merchantId,quoteVersion,policy,productClass,foodCents,taxCents,deliveryCents,tipCents,platformFeeCents,priorityMs,totalCents:foodCents+taxCents+deliveryCents+tipCents+platformFeeCents});
+ const {orderId,merchantId,quoteVersion,policy,productClass,itemCents,taxCents,deliveryCents,tipCents,platformFeeCents,priorityMs=240000}=x??{};
+ need([orderId,merchantId,quoteVersion].every(id)&&POLICIES.includes(policy)&&productClass==='ordinary'&&[itemCents,taxCents,deliveryCents,tipCents].every(cents)&&itemCents>0&&platformFeeCents===100&&Number.isInteger(priorityMs)&&priorityMs>=180000&&priorityMs<=300000,'Invalid order terms');
+ return Object.freeze({orderId,merchantId,quoteVersion,policy,productClass,itemCents,taxCents,deliveryCents,tipCents,platformFeeCents,priorityMs,totalCents:itemCents+taxCents+deliveryCents+tipCents+platformFeeCents});
 }
 const checkTerms=t=>need(freezeTerms(t).totalCents===t.totalCents,'Invalid order terms');
+// Owner decision, December 29, 2026: the customer pays a flat $1 HOC fee as its own line, once per
+// order, whoever drives. HOC takes nothing from item sales. The lines always add up to the total.
+export function customerLines(t){checkTerms(t);return [['Items',t.itemCents],['Tax',t.taxCents],['Delivery fee',t.deliveryCents],['Heart of Columbus fee',t.platformFeeCents],['Tip',t.tipCents]].map(([label,cents])=>({label,cents}))}
 // At checkout. The merchant's own account makes the whole charge. HOC gets applicationFeeCents.
-export function collect(t){checkTerms(t);const pool=t.policy==='HOC_POOL',rest=t.deliveryCents+t.tipCents;return {applicationFeeCents:t.platformFeeCents+(pool?rest:0),merchantHoldsDeliveryCents:pool?0:t.deliveryCents,merchantHoldsTipCents:pool?0:t.tipCents}}
+export function collect(t){checkTerms(t);const pool=t.policy==='HOC_POOL',rest=t.deliveryCents+t.tipCents;return {applicationFeeCents:t.platformFeeCents+(pool?rest:0),merchantItemCents:t.itemCents,merchantTaxCents:t.taxCents,merchantHoldsDeliveryCents:pool?0:t.deliveryCents,merchantHoldsTipCents:pool?0:t.tipCents}}
 // Refund facts for this order, read from the providers. Anything but no refund, or one finished tip
 // refund, stops for a person.
 function tipOwed(t,r){
@@ -49,7 +52,7 @@ export function recordFulfillment(t,history,{attempt,mode,now,paidVerified,refun
  }
  return Object.freeze([...history,Object.freeze({...bind(t),attempt,mode,recordedAt:now,remittanceId})]);
 }
-const checkSettlement=(t,s)=>{const hoc=s?.mode==='HOC_DRIVER';need(same(t,s)&&MODES[t.policy].includes(s.mode)&&id(s.driverId)&&id(s.completionId)&&Number.isInteger(s.attempt)&&s.hocPlatformCents===t.platformFeeCents&&s.hocDriverFeeCents===(hoc?t.deliveryCents:0)&&s.merchantDeliveryCents===(hoc?0:t.deliveryCents)&&[0,t.tipCents].includes(hoc?s.hocDriverTipCents:s.merchantDriverTipCents)&&(hoc?s.merchantDriverTipCents:s.hocDriverTipCents)===0&&cents(s.remittanceToReturnCents)&&s.remittanceToReturnCents<=t.deliveryCents+t.tipCents&&(!hoc||s.remittanceToReturnCents===0),'Saved settlement does not match this order')};
+const checkSettlement=(t,s)=>{const hoc=s?.mode==='HOC_DRIVER';need(same(t,s)&&MODES[t.policy].includes(s.mode)&&id(s.driverId)&&id(s.completionId)&&Number.isInteger(s.attempt)&&s.hocPlatformCents===t.platformFeeCents&&s.merchantItemCents===t.itemCents&&s.merchantTaxCents===t.taxCents&&s.hocDriverFeeCents===(hoc?t.deliveryCents:0)&&s.merchantDeliveryCents===(hoc?0:t.deliveryCents)&&[0,t.tipCents].includes(hoc?s.hocDriverTipCents:s.merchantDriverTipCents)&&(hoc?s.merchantDriverTipCents:s.hocDriverTipCents)===0&&cents(s.remittanceToReturnCents)&&s.remittanceToReturnCents<=t.deliveryCents+t.tipCents&&(!hoc||s.remittanceToReturnCents===0),'Saved settlement does not match this order')};
 // Pays the driver who finished the final attempt, once. A tip refunded first is not paid again.
 // existing is the order's saved settlement or null, and must be looked up, never left out.
 export function settle(t,history,done,{existing,refunds,remittance=null}={}){
@@ -61,7 +64,7 @@ export function settle(t,history,done,{existing,refunds,remittance=null}={}){
  // Funding that was recorded must be shown, and funding that is shown must be accounted for.
  if(funding||remittance){checkFunding(t,remittance,owed);need(!funding||funding===remittance.evidenceId,'Funding evidence changed');held=remittance.deliveryCents+remittance.tipCents-refunds.remittanceReturnedCents;need(held===t.deliveryCents+owed,'Overflow funding needs review')}
  else need(refunds.remittanceReturnedCents===0,'Overflow funding needs review');
- return Object.freeze({...bind(t),attempt:done.attempt,driverId:done.driverId,completionId:done.evidenceId,mode:last.mode,hocPlatformCents:t.platformFeeCents,hocDriverFeeCents:hoc?t.deliveryCents:0,hocDriverTipCents:hoc?owed:0,merchantDeliveryCents:hoc?0:t.deliveryCents,merchantDriverTipCents:hoc?0:owed,remittanceToReturnCents:hoc?0:held});
+ return Object.freeze({...bind(t),attempt:done.attempt,driverId:done.driverId,completionId:done.evidenceId,mode:last.mode,hocPlatformCents:t.platformFeeCents,merchantItemCents:t.itemCents,merchantTaxCents:t.taxCents,hocDriverFeeCents:hoc?t.deliveryCents:0,hocDriverTipCents:hoc?owed:0,merchantDeliveryCents:hoc?0:t.deliveryCents,merchantDriverTipCents:hoc?0:owed,remittanceToReturnCents:hoc?0:held});
 }
 // What still has to move, given what the providers show already moved. Safe to ask again.
 export function refundPlan(t,kind,{settlement,remittance=null,customerRefunded=0,feeRefunded=0,remittanceReturned=0}={}){

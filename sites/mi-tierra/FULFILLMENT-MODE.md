@@ -8,6 +8,17 @@ This adds order records around the hybrid rule in PR 259. It does not replace th
 2. **Before each assignment:** the actual driver type, HOC or merchant, is recorded for that attempt. The row is never edited. A reassignment adds a new one.
 3. **At handoff:** only the driver who finished the final attempt is paid, once.
 
+## The $1 fee: decided
+
+The owner decided this on December 29, 2026:
+
+- The **customer** pays a flat $1 HOC software fee. It is its own line at checkout, on top of items, tax, delivery and any tip.
+- It is charged **once per order**, whoever drives. Never per item, driver, assignment or retry.
+- HOC takes **no commission** from item sales, and no item money pays the $1.
+- Do not advertise that a merchant keeps 100% after costs. Card processing fees, tax, refunds and other real costs still apply, and who pays the processing fee is still open.
+
+The money stays in separate buckets: items, tax, delivery, tip and the HOC fee. Existing rules for when the $1 counts as earned, and for refunds, are unchanged.
+
 ## Routes
 
 | Merchant setting | Who may deliver | HOC receives at checkout |
@@ -49,7 +60,7 @@ Every saved assignment, funding, refund and settlement record must match this or
 
 ## Owner decisions needed
 
-1. **The $1 fee:** does HOC still get $1 when the merchant's own driver delivers? The draft assumes yes.
-2. **Overflow money:** how does a merchant send HOC the delivery fee and tip, and what proves it arrived?
-3. **Refunds after delivery:** who pays, and does the driver keep the fee and tip?
-4. **Merchant driver tips:** what must a merchant show to prove its driver got the tip?
+1. **Overflow money:** how does a merchant send HOC the delivery fee and tip, and what proves it arrived?
+2. **Refunds after delivery:** who pays, and does the driver keep the fee and tip?
+3. **Merchant driver tips:** what must a merchant show to prove its driver got the tip?
+4. **Card processing fees:** who pays them, including the part on the delivery fee, tip and $1?
