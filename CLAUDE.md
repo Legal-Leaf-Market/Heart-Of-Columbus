@@ -33,6 +33,13 @@ site Jake runs. Deploy Previews and branch deploys cost nothing, so (Jake,
 - A merged pull request is not live until the next publish. Say so when you
   report one as done.
 
+## HOC Driver (delivery driver app)
+
+The driver page and Android app live in `sites/mi-tierra`. Before changing either,
+read `sites/mi-tierra/android-live/DEVELOPING.md`. Merges to `main` that touch
+`sites/mi-tierra` publish mitierra.heartofcolumbus.shop at once. This repository
+is public: no signing key, password, private Drive link or APK ever goes in it.
+
 ## Standing rules
 
 - **No visible dashes anywhere a person reads** (repo owner's directive): no em

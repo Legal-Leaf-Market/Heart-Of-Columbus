@@ -1,6 +1,8 @@
 # HOC Driver for Android (live app)
 
-App ID `shop.heartofcolumbus.driver`. It shows one page, `https://mitierra.heartofcolumbus.shop/driver.html`, and lends it the phone's GPS while the app is on screen. It is separate from the private training shell in `../android/` (`shop.heartofcolumbus.driver.training`); the two install side by side and never replace each other.
+Making a new version? Read `DEVELOPING.md` first.
+
+App ID `shop.heartofcolumbus.driver`. It shows one page, `https://mitierra.heartofcolumbus.shop/driver.html`, and lends it the phone's GPS and an encrypted place to remember the sign-in. It is separate from the private training shell in `../android/` (`shop.heartofcolumbus.driver.training`); the two install side by side and never replace each other.
 
 ## What it can and cannot do
 
@@ -24,8 +26,8 @@ Pass the private download page with `-PhocUpdateDriveUrl=` when building the fil
 1. Sign once on the trusted computer with the single durable release key. Never create a second key for this app ID.
 2. Run `./verify.sh <file> signed <signer SHA-256>`, or compare the signer digest and file hash by hand.
 3. Install on the phone and complete the checks below.
-4. Build version code 2, sign it with the same key and prove it installs over version 1.
-5. Only then fill in `../driver-app-release.json` (`version_code`, `version_name`, `app_id`, `signer_sha256`, `apk_sha256`) and set `enabled` to true. The app ignores any notice with a different app ID or signer.
+4. Install it over the previous version, signed with the same key.
+5. Only then fill in `../driver-app-release.json` and set `enabled` to true, as `DEVELOPING.md` describes. The app ignores any notice with a different app ID or signer.
 
 ## Phone checks
 
