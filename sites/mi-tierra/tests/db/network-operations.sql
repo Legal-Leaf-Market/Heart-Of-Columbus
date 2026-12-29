@@ -1,0 +1,45 @@
+-- Run only on the disposable database after network.sql (which rolls back its fixtures).
+begin;
+insert into auth.users values ('00000000-0000-4000-8000-000000000007','operator@example.test',now());
+insert into mt_private.hoc_network_operators values ('00000000-0000-4000-8000-000000000007'),('00000000-0000-4000-8000-000000000006');
+select set_config('test.today',(now() at time zone 'America/Indiana/Indianapolis')::date::text,true);
+insert into mt_private.driver_earnings(order_id,driver_id,day,delivered_at,driver_cents,hoc_cents,merchant_id) values
+ ('10000000-0000-4000-8000-000000000098','00000000-0000-4000-8000-000000000004',current_setting('test.today')::date,now(),750,100,'cookie-paradise'),
+ ('10000000-0000-4000-8000-000000000097','00000000-0000-4000-8000-000000000004',current_setting('test.today')::date-1,now(),1000,100,'apna-kitchen');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+select test.assert_true(not public.hoc_is_network_operator(),'driver cannot access platform finance by default');
+select test.expect_error($q$select public.hoc_network_report(current_setting('test.today')::date,current_setting('test.today')::date)$q$,'driver report denied');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+select test.assert_true(not public.hoc_is_network_operator(),'merchant cannot access network finance');
+select test.expect_error($q$select public.hoc_network_add_cost('30000000-0000-4000-8000-000000000001',null,current_setting('test.today')::date,'hosting',100)$q$,'merchant cost write denied');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000006',true);
+select test.assert_true(not public.hoc_is_network_operator(),'unconfirmed operator denied');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000007',true);
+select test.assert_true(public.hoc_is_network_operator(),'verified explicit operator');
+select test.assert_true((select count(*)=0 from public.mi_tierra_orders),'operator does not get customer data');
+select test.assert_true(public.hoc_network_add_cost('30000000-0000-4000-8000-000000000001',null,current_setting('test.today')::date,'hosting',125),'shared cost');
+select test.assert_true(public.hoc_network_add_cost('30000000-0000-4000-8000-000000000002','cookie-paradise',current_setting('test.today')::date,'processing',25),'direct cost');
+select test.assert_true(public.hoc_network_add_cost('30000000-0000-4000-8000-000000000002','cookie-paradise',current_setting('test.today')::date,'processing',25),'same cost retry');
+select test.expect_error($q$select public.hoc_network_add_cost('30000000-0000-4000-8000-000000000002','cookie-paradise',current_setting('test.today')::date,'processing',26)$q$,'modified cost replay denied');
+select test.expect_error($q$select public.hoc_network_add_cost('30000000-0000-4000-8000-000000000003','cookie-paradise',current_setting('test.today')::date+1,'processing',25)$q$,'future costs rejected');
+select test.expect_error($q$select public.hoc_network_report(current_setting('test.today')::date-367,current_setting('test.today')::date)$q$,'wide report denied');
+select set_config('test.report',public.hoc_network_report(current_setting('test.today')::date,current_setting('test.today')::date)::text,true);
+select test.assert_true(jsonb_array_length(current_setting('test.report')::jsonb->'merchants')=5,'all registered tenants including disabled and zero activity');
+select test.assert_true(jsonb_array_length(current_setting('test.report')::jsonb->'costs')=2,'costs deduplicated');
+select test.assert_true((select (m->>'hoc_cents')::int=100 and (m->>'driver_cents')::int=750 and (m->>'cost_cents')::int=25 from jsonb_array_elements(current_setting('test.report')::jsonb->'merchants') m where m->>'merchant_id'='cookie-paradise'),'merchant report reconciles');
+select test.assert_true((select (m->>'orders')::int=0 from jsonb_array_elements(current_setting('test.report')::jsonb->'merchants') m where m->>'merchant_id'='apna-kitchen'),'date filter excludes prior-day delivery');
+select test.assert_true(public.hoc_network_void_cost('30000000-0000-4000-8000-000000000002'),'void cost');
+select test.assert_true(not public.hoc_network_void_cost('30000000-0000-4000-8000-000000000002'),'repeat void no-op');
+select test.assert_true(jsonb_array_length(public.hoc_network_report(current_setting('test.today')::date,current_setting('test.today')::date)->'costs')=1,'void excluded');
+select test.expect_error($q$select * from mt_private.hoc_network_costs$q$,'operator cannot read cost table directly');
+reset role;
+select test.assert_true((select voided_at is not null and voided_by='00000000-0000-4000-8000-000000000007' from mt_private.hoc_network_costs where id='30000000-0000-4000-8000-000000000002'),'void audit retained');
+delete from mt_private.hoc_network_operators where user_id='00000000-0000-4000-8000-000000000007';
+set local role authenticated;
+select test.expect_error($q$select public.hoc_network_report(current_setting('test.today')::date,current_setting('test.today')::date)$q$,'revoked operator denied');
+reset role;
+set local role anon;
+select test.expect_error($q$select public.hoc_network_report(current_setting('test.today')::date,current_setting('test.today')::date)$q$,'anonymous denied');
+reset role;
+rollback;

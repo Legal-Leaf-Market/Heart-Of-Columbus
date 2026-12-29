@@ -26,7 +26,7 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   if(!initial){pendingRenewalAt=now();onRefreshToken(pair.refresh);}
  }
  async function verify(g){
-  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':role==='merchant'?'hoc_staff_for':'mt_is_staff'),{token:pair.access,body:role==='merchant'?JSON.stringify({p_merchant:merchant}):'{}'});assertCurrent(g);
+  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':role==='merchant'?'hoc_staff_for':role==='network-operator'?'hoc_is_network_operator':'mt_is_staff'),{token:pair.access,body:role==='merchant'?JSON.stringify({p_merchant:merchant}):'{}'});assertCurrent(g);
   if(r.status===401||r.status===403)lock(g,'Staff session expired or access removed. Please sign in again.');
   if(!r.ok)throw fail('Staff verification temporarily unavailable.');
   const allowed=await r.json();assertCurrent(g);

@@ -3,7 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';import {readdir,readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 execFileSync(process.execPath,['build.mjs'],{cwd:root});
-const files=await readdir(root+'dist',{recursive:true});
+const files=(await readdir(root+'dist',{recursive:true})).map(name=>name.replaceAll('\\','/'));
 const text=async name=>readFile(root+'dist/'+name,'utf8');
 test('published files include no training page, fixture, Android project or tests',()=>{
  assert.ok(files.includes('driver.html')&&files.includes('app/driver.mjs')&&files.includes('app/driver-ui.mjs')&&files.includes('app/driver-gps-source.mjs'));
