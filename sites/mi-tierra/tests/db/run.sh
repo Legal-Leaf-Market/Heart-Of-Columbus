@@ -15,3 +15,7 @@ done
 
 "$@" -v ON_ERROR_STOP=1 < supabase/network-operations.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/network-operations.sql
+
+"$@" -v ON_ERROR_STOP=1 < tests/db/payment-preflight.sql
+"$@" -v ON_ERROR_STOP=1 < supabase/universal-payments.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/universal-payments.sql

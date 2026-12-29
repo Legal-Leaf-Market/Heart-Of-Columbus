@@ -8,7 +8,7 @@ a dedicated verified account grant, merchant readiness, period contribution and 
 ## Deployment and safeguards
 
 - Deploy previews and disposable SQL only first. No real customer data in fixtures.
-- Apply existing migrations in the order in `tests/db/run.sh`, including the network migration.
+- Apply existing migrations in the order in `tests/db/run.sh`, including the push baseline and network migration. The push SQL is schema-only; never reapply it where the migration is already installed.
   Then apply `supabase/network-operations.sql`. It creates empty operator and cost tables;
   it does not grant any person access, enable merchant intake or alter existing orders.
 - Before production migration, confirm which migrations are already applied, verify a backup
@@ -32,8 +32,8 @@ For each new restaurant: verify its owner-approved pickup address and staff acco
 confirm delivery fee settlement and permission to share necessary customer details,
 then grant that user only its tenant in `hoc_merchant_staff`. Set its own address and
 intake flag only after authorization and verify the shared route/payment environment
-gates. Use `merchant-tablet.html?merchant=SLUG` to quote and submit an already-paid
-checkout order. Existing merchant checkout remains the source of food sales and payments.
+gates. Use `merchant-tablet.html?merchant=SLUG` to quote and submit a pending
+checkout order. Confirm the merchant receipt before readiness or dispatch. Existing merchant checkout remains the source of food sales and payments. See PAYMENTS.md.
 Disable its intake flag to stop new orders without interrupting existing custody.
 
 ## Reporting model
@@ -67,3 +67,4 @@ deletion retention still need a separate design. Do not use this as a final fina
 Before applying either SQL migration, check which migrations and tenant columns already exist. Review current functions and triggers for compatibility with any migrations beyond the repository baseline, then prove the combined schema on a disposable clone. A merged source file does not establish that the schema is installed.
 
 Run the mocked operator UI check with `node tests/network-operations-browser.cjs` (Playwright and Chromium required; optionally set `CHROMIUM_PATH`). It never calls a real database.
+

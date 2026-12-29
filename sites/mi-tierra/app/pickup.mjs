@@ -19,7 +19,7 @@ async function config(){if(demoOnly)return;try{const r=await fetch(api,{cache:'n
 function fillSlots(){const keep=select.value;select.replaceChildren();for(const ms of pickupSlots().filter(ms=>availableOn(ms,window.mtCart?.items||[],catalog))){const o=new Option(slotLabel(ms,document.documentElement.lang),new Date(ms).toISOString());select.add(o)}if([...select.options].some(o=>o.value===keep))select.value=keep;}
 function updateMode(){
   configureFulfillment();
-  mode.textContent=live&&deliverySelected()?tr('Delivery by Jake, within 7.5 driving miles. Check the address for a quote.','Entrega con Jake, hasta 7.5 millas por carretera. Cotice la dirección.'):live?tr('Pickup request. Pay at the counter. Wait for the restaurant to confirm.','Solicitud para recoger. Pague en el mostrador. Espere la confirmación de la tienda.'):tr('Demo only. No order is sent to Mi Tierra, no payment is taken, and no contact information is collected.','Solo demostración. No se envía el pedido, no se cobra y no se recopilan datos de contacto.');
+  mode.textContent=live&&deliverySelected()?tr('Delivery within 7.5 driving miles. Check the address for a quote. Mi Tierra will send payment instructions; no order is dispatched until paid.','Entrega hasta 7.5 millas por carretera. Cotice la dirección. Mi Tierra enviará instrucciones de pago; no hay despacho hasta confirmar el pago.'):live?tr('Pickup request. Pay at the counter. Wait for the restaurant to confirm.','Solicitud para recoger. Pague en el mostrador. Espere la confirmación de la tienda.'):tr('Demo only. No order is sent to Mi Tierra, no payment is taken, and no contact information is collected.','Solo demostración. No se envía el pedido, no se cobra y no se recopilan datos de contacto.');
   contact.hidden=!live;for(const i of contact.querySelectorAll('input,textarea')){i.disabled=!live;if(i.name==='customerName'||i.name==='phone')i.required=live}
   demoLink.hidden=live;submit.textContent=live?tr(deliverySelected()?'Request delivery':'Request pickup','Solicitar pedido'):tr(deliverySelected()?'Try a demo delivery order':'Try a demo pickup order','Simular pedido');
   const open=$('#pickup-open');open.textContent=live?tr(delivery.enabled?'Pickup or delivery':'Request pickup','Solicitar pedido'):tr('Pickup or delivery (demo)','Recoger o entrega (demo)');open.dataset.en=live?(delivery.enabled?'Pickup or delivery':'Request pickup'):'Pickup or delivery (demo)';open.dataset.es=live?'Solicitar pedido':'Recoger o entrega (demo)';
@@ -44,7 +44,7 @@ form.addEventListener('submit',async e=>{
       const data=Object.fromEntries(new FormData(form));
       const response=await fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...data,requestId,confirmedDeliveryFeeCents:quote?.totalFeeCents,items:cart.items.map(({id,qty})=>({id,qty})),onion:cart.onion,pickupTime:when})});
       const x=await response.json();if(!response.ok||!x.ok)throw Error(x.error||tr('Please call Mi Tierra.','Llame a Mi Tierra.'));
-      result.textContent=tr('Request received. Order #','Solicitud recibida. Pedido #')+x.orderNumber+(deliverySelected()?tr('. Wait for confirmation. Jake will deliver. Payment terms will be confirmed.','. Espere la confirmación. Jake entregará el pedido.'):tr('. Wait for confirmation. Pay at pickup.','. Espere la confirmación. Pague al recoger.'));
+      result.textContent=tr('Request received. Order #','Solicitud recibida. Pedido #')+x.orderNumber+(deliverySelected()?tr('. Await payment instructions from Mi Tierra. Delivery is not confirmed until the restaurant verifies payment.','. Espere las instrucciones de pago de Mi Tierra. La entrega no se confirma hasta verificar el pago.'):tr('. Wait for confirmation. Pay at pickup.','. Espere la confirmación. Pague al recoger.'));
     }else if(deliverySelected()){
       const sample=newDeliveryDemo({items:cart.items,dropoff:$('#delivery-dropoff').value,when});writeDeliveryDemo([sample,...readDeliveryDemo()]);
       result.textContent=tr('Sample delivery '+sample.order_number+' created. Open the dispatch and driver demo. No real order was sent.','Entrega de prueba '+sample.order_number+' creada. Abra la demo de despacho. No se envió ningún pedido real.');
@@ -58,3 +58,4 @@ form.addEventListener('submit',async e=>{
   finally{active=false;if(!form.hidden)review()}
 });
 await config();updateMode();
+

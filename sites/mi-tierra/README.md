@@ -184,7 +184,7 @@ with owner-approved on-site photography as it becomes available.
 ## Multi-merchant delivery network (staged, not activated)
 One driver PWA and shared earnings, mileage, hours and expense ledger. Legacy Mi Tierra paths and tables are retained for compatibility; the additive `supabase/multi-merchant.sql` migration adds the tenant registry, scoped staff membership, merchant-tagged jobs and durable merchant earnings. Mi Tierra records already in the database are attributed to Mi Tierra. Cookie Paradise and Apna Kitchen are registered but intake is disabled and pickup addresses are intentionally unset.
  
-Cookie Paradise keeps its own checkout. The first adapter is authorized staff entry of an already-paid external order at `/merchant-tablet.html?merchant=cookie-paradise`. The server verifies the staff identity and merchant scope, calculates the route fee from that merchant's verified pickup address, and checks the confirmed quote. The counter accepts and prepares the ticket, then dispatches to the same driver queue. No checkout replacement or payment movement is implemented. Apna Kitchen can use the same flow with its slug after the owner agrees.
+Cookie Paradise keeps its own checkout. The first adapter is authorized staff entry of a pending external order at `/merchant-tablet.html?merchant=cookie-paradise`. The server verifies the staff identity and merchant scope, calculates the route fee from that merchant's verified pickup address, and checks the confirmed quote. The counter records merchant payment confirmation before readiness or dispatch to the same driver queue. See [PAYMENTS.md](PAYMENTS.md). No checkout replacement or payment movement is implemented. Apna Kitchen can use the same flow with its slug after the owner agrees.
  
 Activation (do not skip):
 1. Apply earlier migrations in documented order, then multi-merchant.sql on an isolated database first. Run DB integration tests for separate verified merchant identities, driver, unauthenticated role, and revoked staff; confirm row-level reads and guessed-ID mutations cannot cross tenants. Check Mi Tierra's ordering/catering, existing driver acceptance and returns, concurrent/replayed external references, 30-day retention and single merchant-tagged earnings on confirmed handoff. Verify batches with different pickup origins.
@@ -224,3 +224,7 @@ The offline debug APK and screenshot are locally retained with SHA-256 manifests
 `/var/cache/homegrown-ci/artifacts/Heart-Of-Columbus/<SHA>/`. The APK is not a production-signed
 release and should be reviewed before installation. Until the workflow lands on main it is an
 informational proof, not a trusted merge gate.
+
+## Network operator console (phase two)
+See [NETWORK-OPERATIONS.md](NETWORK-OPERATIONS.md) for the dedicated verified operator role, shared and direct HOC cost log, contribution report, and staged merchant activation checklist. This is not a cash or full GL reconciliation. No grants or activation by the migration itself.
+

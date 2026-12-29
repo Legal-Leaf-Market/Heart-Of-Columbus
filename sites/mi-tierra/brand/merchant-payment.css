@@ -1,0 +1,8 @@
+/* Shared merchant payment confirmation: no payment credentials collected. */
+.payment-panel{padding:14px;background:#fff;border:1px solid #c8d3be;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}
+.payment-panel h4{margin:0 0 6px;font-size:1.05rem}.payment-state{font-weight:700;color:#214b3b}
+.payment-panel details{margin-top:12px}.payment-panel summary{padding:12px 0;cursor:pointer;font-weight:650}
+.payment-form{max-width:none;padding:0;border:0}.payment-form label{display:flex;flex-direction:column;gap:5px}.payment-form input:not([type=checkbox]),.payment-form select{width:100%;min-height:44px}.payment-form input[type=checkbox]{width:24px;height:24px;align-self:start}
+.payment-panel button{margin:4px 0;white-space:normal}
+
+.payment-panel form{max-width:none;padding:0;border:0}.payment-panel select{font:inherit;border:1px solid #9dab9d;border-radius:6px;padding:8px}.payment-panel input{min-width:0}.payment-panel label{margin:8px 0}
