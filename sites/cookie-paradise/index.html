@@ -601,13 +601,13 @@
       return;
     }
     foot.innerHTML = '<div class="total"><span>Subtotal</span><span>' + money(sub) + '</span></div>' +
-      '<a class="btn" data-checkout href="' + checkoutUrl(ls) + '" target="_blank" rel="noopener">Check out on cookieparadise.co</a>' +
+      '<a class="btn" data-checkout href="' + checkoutUrl(ls) + '" target="_blank" rel="noopener">Continue to Cookie Paradise cart</a>' +
       '<p class="fine" style="margin:0;text-align:center">Choose an available fulfillment method at checkout. You pay Cookie Paradise directly. HOC delivery is not active.</p>' +
       '<p class="or">or</p>' +
       '<button type="button" class="btn ghost" data-mode="demo">Reserve for pickup, pay at the window <span class="demo-tag">Demo</span></button>';
   }
   function checkoutUrl(ls) {
-    return SHOP + '/cart/' + ls.map(function (l) { return encodeURIComponent(l.id) + ':' + l.qty; }).join(',');
+    return SHOP + '/cart/' + ls.map(function (l) { return encodeURIComponent(l.id) + ':' + l.qty; }).join(',') + '?storefront=true&ref=heartofcolumbus';
   }
   function open() { mode = 'cart'; render(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
   function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); if (mode === 'done') mode = 'cart'; }
