@@ -20,6 +20,7 @@ done
 "$@" -v ON_ERROR_STOP=1 < supabase/universal-payments.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/universal-payments.sql
 
+"$@" -v ON_ERROR_STOP=1 < supabase/hoc-pricing.sql
 "$@" -v ON_ERROR_STOP=1 < supabase/hoc-pay.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/hoc-pay.sql
 # Real parallel sessions, which a single transaction proof cannot show.

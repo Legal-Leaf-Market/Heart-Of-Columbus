@@ -18,9 +18,13 @@ export function stripeSimulator({accounts=['acct_flowtest1']}={}){
   if(root==='payment_methods')return get(oid,account);
   if(root==='payment_intents'&&act==='cancel'){const p=get(oid,account);if(p.status==='succeeded')return err(400,'invalid_request_error','payment_intent_unexpected_state');p.status='canceled';return p}
   if(root==='payment_intents'&&method==='POST')return put({id:id('pi'),object:'payment_intent',livemode:false,created:Math.floor(now/1000),status:'requires_confirmation',currency:b.currency,amount:Number(b.amount),amount_received:0,application_fee_amount:Number(b.application_fee_amount),capture_method:'automatic_async',payment_method:b.payment_method,
-   metadata:{hoc_attempt_id:b['metadata[hoc_attempt_id]'],hoc_order_id:b['metadata[hoc_order_id]'],hoc_merchant:b['metadata[hoc_merchant]']},transfer_data:null,on_behalf_of:null,latest_charge:null,client_secret:'pi_secret_value'},account);
+   metadata:{hoc_attempt_id:b['metadata[hoc_attempt_id]'],hoc_order_id:b['metadata[hoc_order_id]'],hoc_merchant:b['metadata[hoc_merchant]'],...(b['metadata[hoc_tip_cents]']?{hoc_tip_cents:b['metadata[hoc_tip_cents]']}:{})},transfer_data:null,on_behalf_of:null,latest_charge:null,client_secret:'pi_secret_value'},account);
   if(root==='payment_intents'&&!oid)return {object:'list',has_more:false,data:[...db.values()].filter(x=>x.account===account&&x.o.object==='payment_intent').map(x=>x.o)};
   if(root==='payment_intents')return get(oid,account);
+  // Refund objects carry no livemode, like the real ones.
+  const label={metadata:{hoc_component:b['metadata[hoc_component]'],hoc_attempt_id:b['metadata[hoc_attempt_id]']}},of=t=>[...db.values()].filter(x=>x.account===account&&x.o.object===t).map(x=>x.o);
+  if(root==='application_fees'&&act==='refunds'){if(method==='GET')return {object:'list',has_more:false,data:of('fee_refund').filter(x=>x.fee===oid)};get(oid,PLATFORM).amount_refunded+=Number(b.amount);return put({id:id('fr'),object:'fee_refund',fee:oid,amount:Number(b.amount),...label},account)}
+  if(root==='refunds'){if(method==='GET')return {object:'list',has_more:false,data:of('refund').filter(x=>x.payment_intent===q.get('payment_intent'))};const c=get(b.payment_intent,account).latest_charge;c.amount_refunded+=Number(b.amount);c.refunded=c.amount_refunded===c.amount;return put({id:id('re'),object:'refund',status:'succeeded',payment_intent:b.payment_intent,amount:Number(b.amount),...label},account)}
   if(root==='application_fees')return get(oid,PLATFORM);
   if(root==='disputes')return {object:'list',has_more:false,data:[...db.values()].filter(x=>x.account===account&&x.o.object==='dispute'&&x.o.payment_intent===q.get('payment_intent')).map(x=>x.o)};
   throw new Error('Unexpected provider call '+method+' '+path);

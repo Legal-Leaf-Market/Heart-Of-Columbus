@@ -1,7 +1,7 @@
 // Pure display rules for the HOC Pay page. The server and database decide what is allowed.
 export const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
 export function lines(o){
- const rows=[['Items from '+o.merchant,o.food_cents],['Sales tax',o.tax_cents],['Driver fee',o.driver_fee_cents],['Heart of Columbus fee',o.hoc_fee_cents]];
+ const rows=[['Items from '+o.merchant,o.food_cents],['Sales tax',o.tax_cents],['Driver fee',o.driver_fee_cents],['Heart of Columbus fee',o.hoc_fee_cents],...(o.tip_cents?[['Tip, all to your driver',o.tip_cents]]:[])];
  if(!rows.every(([,c])=>Number.isSafeInteger(c)&&c>=0)||rows.reduce((n,[,c])=>n+c,0)!==o.total_cents)throw Error('Order amounts do not add up');
  return rows;
 }

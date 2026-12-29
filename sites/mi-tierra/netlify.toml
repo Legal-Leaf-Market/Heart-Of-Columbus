@@ -135,6 +135,11 @@
     Cache-Control = "no-cache, must-revalidate"
 
 [[headers]]
+  for = "/app/delivery-pricing.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
   for = "/app/hoc-pay-core.mjs"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"

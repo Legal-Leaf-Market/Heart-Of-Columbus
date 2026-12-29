@@ -82,8 +82,10 @@ export function makePayFlow({store,stripe}){
   },
   async sync(a){
    const r=await stripe.readReversals({attempt:a,intentId:a.intent});
-   return store('hoc_pay_sync',{p_attempt:a.attempt_id,p_account:a.account,p_intent:a.intent,p_observed_at:r.observedAt,p_refunded_cents:r.refundedCents,p_fee_refunded_cents:r.feeRefundedCents,p_dispute:r.dispute});
+   return store('hoc_pay_sync',{p_attempt:a.attempt_id,p_account:a.account,p_intent:a.intent,p_observed_at:r.observedAt,p_refunded_cents:r.refundedCents,p_fee_refunded_cents:r.feeRefundedCents,p_dispute:r.dispute,p_tip_refunded_cents:r.tipRefundedCents});
   },
+  // Server side only, for an approved tip refund. The order is held for merchant review after it.
+  async refundTip(a){await stripe.refundTip({attempt:a});return flow.sync(a)},
   // For a parked attempt: adopt the one payment that exists, or close when none does.
   async reconcile(a){
    const found=await stripe.findIntent({attempt:a});

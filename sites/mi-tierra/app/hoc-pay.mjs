@@ -2,12 +2,13 @@
 // database, card details stay in provider fields, and results are read back by the server.
 import {createStaffSession} from './staff-session.mjs';
 import {RESULTS,cardUsable,lines,money,orderView,phone} from './hoc-pay-core.mjs';
+import {tipCents} from './delivery-pricing.mjs';
 const $=id=>document.getElementById(id),STRIPE_JS='https://js.stripe.com/endive/stripe.js';
-let settings,session,library,busy=false,setup=null,data={orders:[],cards:[],profile:null};
+let settings,session,library,busy=false,setup=null,quote=null,data={orders:[],cards:[],profile:null,shops:[]};
 const el=(parent,tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n};
 const button=(parent,text,cls,run)=>{const b=el(parent,'button',text,cls);b.type='button';b.onclick=()=>act(run);return b};
 function say(text,bad=false,focus=false){const n=$('notice');n.textContent=text;n.classList.toggle('bad',bad);if(focus&&text)n.focus()}
-function locked(message){settings&&($('account').hidden=true,$('signout').hidden=true,$('login').hidden=false);dropSetup();data={orders:[],cards:[],profile:null};for(const id of ['order-list','card-list','address-list'])$(id).replaceChildren();$('person').reset();$('place').reset();if(message)say('Please sign in again.',true)}
+function locked(message){settings&&($('account').hidden=true,$('signout').hidden=true,$('login').hidden=false);dropSetup();dropQuote();data={orders:[],cards:[],profile:null,shops:[]};for(const id of ['order-list','card-list','address-list'])$(id).replaceChildren();$('person').reset();$('place').reset();if(message)say('Please sign in again.',true)}
 // One step at a time, so a double tap can never start a second payment.
 async function act(run){
  if(busy)return;busy=true;for(const b of document.querySelectorAll('main button'))b.disabled=true;
@@ -21,12 +22,12 @@ function provider(account){
  return library.then(S=>S(settings.publishableKey,account?{stripeAccount:account}:undefined));
 }
 async function load(){
- const [orders,cards,profile]=await Promise.all([rpc('hoc_pay_my_orders'),rpc('hoc_pay_my_cards'),rpc('hoc_pay_my_profile')]);
- data={orders,cards,profile};drawOrders();drawCards();drawProfile();
+ const [orders,cards,profile,shops]=await Promise.all([rpc('hoc_pay_my_orders'),rpc('hoc_pay_my_cards'),rpc('hoc_pay_my_profile'),rpc('hoc_pay_shops')]);
+ data={orders,cards,profile,shops};drawOrders();drawStart();drawCards();drawProfile();
 }
 function drawOrders(){
  const box=$('order-list');box.replaceChildren();
- if(!data.orders.length)el(box,'p','No orders are waiting. Ordering is not open in this test.','panel');
+ if(!data.orders.length)el(box,'p','No orders yet.','panel');
  for(const o of data.orders){
   const card=el(box,'article',undefined,'panel');el(card,'h2',o.merchant+' · Order '+o.order_number);
   let rows;try{rows=lines(o)}catch{el(card,'p','This order needs a review before it can be paid.');continue}
@@ -37,13 +38,38 @@ function drawOrders(){
    if(!usable.length){button(card,'Add a card to pay','primary',()=>show('cards'));continue}
    const set=el(card,'fieldset');el(set,'legend','Pay with');
    usable.forEach((c,i)=>{const l=el(set,'label',undefined,'choice'),r=el(l,'input');r.type='radio';r.name='card-'+o.order_id;r.value=c.id;r.checked=i===0;el(l,'span',name(c))});
-   el(card,'p',`${o.merchant} charges your card once for ${money(o.total_cents)}. The driver fee and the Heart of Columbus fee are included.`,'fine');
+   el(card,'p',`${o.merchant} charges your card once for ${money(o.total_cents)}. The driver fee and the Heart of Columbus fee are included${o.tip_cents?', and so is your tip':''}.`,'fine');
    button(card,`Pay ${money(o.total_cents)} in test mode`,'primary',()=>pay(o,set.querySelector('input:checked')?.value));
   }else if(v.step==='unfinished'){
    const row=el(card,'div',undefined,'actions');button(row,'Check payment','',()=>check(o));button(row,'Cancel payment','',()=>stop(o));
   }else if(v.step==='wait')button(card,'Check again','',()=>check(o));
  }
 }
+function drawStart(){
+ const f=$('start').elements,keep=[f.merchant.value,f.address.value],fill=(n,rows)=>{n.replaceChildren();for(const [v,t] of rows){const o=el(n,'option',t);o.value=v}};
+ fill(f.merchant,data.shops.map(s=>[s.merchant,s.name]));fill(f.address,data.profile.addresses.map(a=>[a.id,a.label+': '+a.address]));
+ [f.merchant,f.address].forEach((n,i)=>{if([...n.options].some(o=>o.value===keep[i]))n.value=keep[i]});
+ const ready=data.shops.length&&data.profile.addresses.length;$('start-help').hidden=!!data.profile.addresses.length;$('start').querySelector('button').dataset.off=ready?'':'1';$('start').hidden=!data.shops.length;
+}
+function dropQuote(){quote=null;$('review').hidden=true;$('review').reset();if(data.shops.length)$('start').hidden=false}
+// What the button will charge. Null while the tip is not a plain amount.
+const quotedTotal=()=>{const tip=tipCents($('review').elements.tip.value);return tip===null?null:{tip,total:quote.total_cents+tip}};
+function drawTotal(){const t=quote&&quotedTotal();$('review-total').textContent=t?money(t.total):'Check the tip'}
+$('review').elements.tip.oninput=drawTotal;
+$('start').onsubmit=e=>{e.preventDefault();act(async()=>{
+ const f=$('start').elements;say('Checking the driving distance…');
+ const r=await session.payRequest({action:'quote',quoteId:crypto.randomUUID(),merchant:f.merchant.value,addressId:f.address.value,cart:'sample-small'});
+ const box=$('review-lines');box.replaceChildren();for(const [n,c] of lines(r.quote)){const d=el(box,'div');el(d,'dt',n);el(d,'dd',money(c))}
+ quote=r.quote;$('review-title').textContent=quote.merchant;$('review-distance').textContent=(quote.distance_meters/1609.344).toFixed(1)+' driving miles. This price is good for 15 minutes.';
+ $('start').hidden=true;$('review').hidden=false;drawTotal();say('');
+})};
+$('review').onsubmit=e=>{e.preventDefault();act(async()=>{
+ const t=quotedTotal();if(!t)return say('Enter the tip in dollars and cents, up to $200, or leave it blank.',true,true);
+ try{await session.payRequest({action:'checkout',quoteId:quote.quote_id,tipCents:t.tip,totalCents:t.total})}
+ catch(e){if(['expired','ordered'].includes(e.kind)){dropQuote();await load()}throw e}
+ dropQuote();await load();say('Test order placed. Choose a card to pay.',false,true);
+})};
+$('review-stop').onclick=()=>act(async()=>{dropQuote();say('')});
 const name=c=>c.brand.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase())+' ending in '+c.last4;
 async function confirmPayment(o,start){
  // Opens the bank's own verification step when the bank asks for one. Its answer is only a

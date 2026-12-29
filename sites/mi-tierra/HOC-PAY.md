@@ -22,7 +22,11 @@ HOC Pay is for independent, non-chain merchants of any kind in Columbus, Indiana
 | `netlify/functions/hoc-pay.mjs` | Customer endpoint: save card, pay, check, cancel, remove card. Closed by default. |
 | `netlify/functions/hoc-pay-webhook.mjs` | Signed notices from connected merchant accounts. Closed by default. |
 | `hoc-pay.html`, `app/hoc-pay.mjs`, `app/hoc-pay-core.mjs`, `brand/hoc-pay.css` | Customer page: orders to pay, saved cards, profile and addresses. Labeled as a test. |
-| `supabase/hoc-pay.sql` | Private tables and least privilege functions. Apply after `universal-payments.sql`, and only to a sandbox database. |
+| `app/delivery-pricing.mjs`, `supabase/hoc-pricing.sql` | Delivery price rule v2, in both languages. Apply the SQL after `multi-driver.sql` and before `hoc-pay.sql`. |
+| `netlify/lib/hoc-route.mjs` | Driving distance from the route service. Fails closed. |
+| `netlify/lib/hoc-carts.mjs` | **Invented** test carts. Real merchants need their own adapter here. |
+| `supabase/hoc-pay.sql` | Private tables and least privilege functions. Only for a sandbox database. |
+| `tests/sandbox/hoc-pay-real.mjs` | Proof against real Stripe test mode. Run by hand, never in CI. |
 | `tests/db/hoc-pay.sql`, `hoc-pay-race.sh`, `hoc-pay-flow.mjs` | Disposable database proofs, including parallel sessions. |
 
 There is no live key support and no link to the page from any other page. If this branch were deployed, the page would only say that HOC Pay is not open, until every setting below exists **and** the database gate is on.
@@ -33,9 +37,36 @@ There is no live key support and no link to the page from any other page. If thi
 | `HOC_PAY_STRIPE_TEST_KEY` | HOC sandbox restricted key, `rk_test_` |
 | `HOC_PAY_STRIPE_TEST_PUBLISHABLE_KEY` | HOC sandbox `pk_test_` key |
 | `HOC_PAY_STRIPE_PLATFORM` | HOC sandbox platform account id |
+| `MT_GOOGLE_ROUTES_KEY` | Existing route service key. Without it no price is given. |
 | `HOC_PAY_STRIPE_TEST_WEBHOOK_SECRET` | Signing secret for connected account events. Two, separated by a comma, while rotating. |
 
 The existing `MT_SUPABASE_*` settings must point to a sandbox project. The page's security header names the current project, so change it there too. Never put these keys in the repo.
+
+### Delivery price rule v2
+
+Owner approved December 29, 2026. The distance is driving meters from the merchant's pickup address to the drop-off, one way, measured by the server. It is never a radius and never a number from the browser.
+
+| Driving distance | Whole meters | Driver fee |
+| --- | --- | --- |
+| Up to 2 miles | 0 to 3218 | $6.00 |
+| Over 2 and up to 7.5 miles | 3219 to 12070 | $6.00 rising evenly to $15.00 |
+| Over 7.5 and up to 10 miles, scheduled only | 12071 to 16093 | $20.00, **closed** |
+| Over 10 miles | 16094 and up | No price. The page mentions Private Line Courier. |
+
+- **Rounding.** One mile is exactly 1609.344 meters, so the limits are 3218.688, 12070.08 and 16093.44 meters, each rounded down. On the slope the fee in cents is `600 + 900 x (meters - 3218.688) / 8851.392`, rounded half up to a whole cent. Both languages multiply by 1000 and use whole numbers only. The proof compares all 16,095 values.
+- **HOC fee.** $1.00 per order, earned when the order is delivered.
+- **Snapshot.** Each price is stored with its rule version, distance, address, items and amounts. It cannot be changed, lasts 15 minutes and can become one order.
+- **Old rule.** Existing deliveries and the existing intake pages keep rule v1, $5 to $10. A row's rule version is checked by the database.
+- **Scheduled tier.** At least $50.00 of merchandise before tax, fees and tip, at least 120 minutes of notice, merchant confirmation at least 60 minutes before pickup, and no pickup from 11:30 up to 13:00 Columbus time. These rules exist and are tested, but nothing uses them. The database refuses to open the tier until the dispatch and approval guard is built. There is no batching exemption.
+
+### Tips
+
+A tip is optional, starts blank and has no suggested amount. It is limited to $200.00. The merchant's account charges it with the order, HOC receives it with the delivery fees, and the ledger keeps it apart as money owed to the driver. HOC keeps none of it.
+
+- A tip refund labeled as a tip comes out of the tip. An unlabeled fee refund comes out of the delivery fees first.
+- A tip refunded before delivery is not owed to the driver. After delivery the driver is still owed it, and the ledger books the refund as an HOC cost until the owner decides otherwise.
+- Any refund, including a tip refund, holds the order for merchant review.
+- For the driver accounting lane: `driver_tip_payable` on the `delivered_automatic` journal is the tip owed for one order. It is not in `driver_earnings`.
 
 ### Rules the code enforces
 
@@ -56,23 +87,30 @@ Only HOC money is recorded. Merchant sales and tax money never enters it.
 
 | Event | Debit | Credit |
 | --- | --- | --- |
-| Card payment received | processor balance | deferred delivery |
-| Delivered, fee already collected | deferred delivery | driver payable, $1 HOC fee |
+| Card payment received | processor balance | deferred delivery, deferred tip |
+| Delivered, fee already collected | deferred delivery, deferred tip | driver payable, driver tip payable, $1 HOC fee |
 | Delivered, paid at the register | merchant receivable | driver payable, $1 HOC fee |
 | Weekly settlement received | settlement cash | merchant receivable |
 | Fee refunded before delivery | deferred delivery | processor balance |
 | Fee refunded after delivery | fee refund cost | processor balance |
+| Tip refunded before delivery | deferred tip | processor balance |
+| Tip refunded after delivery | tip refund cost | processor balance |
 
 An order takes exactly one of the two delivered rows, so an automatically collected fee is never billed again weekly. This ledger is separate from the existing driver profit screens. Do not add the two together.
 
 ### Open decisions and gaps
 
-- No run against the real Stripe sandbox has happened. Tests use a simulator, which cannot prove that Stripe accepts these requests.
-- The page was tested with a stand-in for the provider's card fields. Real fields, real 3D Secure windows and the security header need the sandbox run.
-- Ordering is not built. Order creation must write the quote for the signed in customer in the same step, and use a saved address. Customer sign up, password reset and merchant onboarding are not built either.
+- The server side runs against the real Stripe sandbox. The page was tested only with a stand-in for the provider's card fields. Real fields, a completed 3D Secure window and the security header still need a browser run with a sandbox publishable key.
+- Real webhook delivery is not tested. The proof signs its own notices.
+- The route service was simulated. Its answers for real Columbus addresses need a check before anyone relies on a price.
+- Checkout sells invented test items only. Each merchant needs a verified source for items, subtotal, tax, opening hours and preparation time.
+- Stripe's processing fee is charged to the merchant on the whole payment, including the driver fee, HOC fee and tip. Merchants must agree to that.
+- Price snapshots keep the delivery address and have no cleanup rule yet.
+- The existing driver pages say the tip is included in the driver fee. That wording is wrong for these orders and belongs to the dispatch lane.
+- Customer sign up, password reset and merchant onboarding are not built either.
 - The card terms text and a refund policy need owner approval. The page does not show a refund policy yet.
 - Tax must come from the merchant's own calculation. The quote stores a server value and does not calculate tax.
-- Refund policy is undecided: who bears the driver fee when a delivered order is refunded. The ledger currently books it as an HOC cost.
+- Refund policy is undecided: who bears the driver fee and tip when a delivered order is refunded. The ledger currently books both as an HOC cost.
 - Stripe recommends Accounts v2 for new platforms. The readiness check reads the v1 account view, which also works for v2 accounts. Decide before onboarding is built.
 - With the multi-driver branch (#253): its migration applies after this one and both proofs pass together. `tests/db/run.sh` is changed on both branches: keep both blocks, multi-driver first, because `hoc-pay-race.sh` and `hoc-pay-flow.mjs` leave committed test orders behind.
 - The database proofs run on PostgreSQL 16 with a small copy of the Supabase roles, not on a Supabase project.

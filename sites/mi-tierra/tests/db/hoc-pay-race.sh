@@ -28,4 +28,8 @@ want "$(race "select public.hoc_pay_begin('00000000-0000-4000-8000-0000000000a1'
 want "$(race "select public.hoc_pay_receive_event('acct_racetest1','evt_race0001','payment_intent.succeeded','pi_race0001',repeat('a',64))" | grep -c '^new$')" 1 'one of eight parallel deliveries of an event is new'
 want "$(race "select public.hoc_pay_receipt('$AT','acct_racetest1','pi_race0001','ch_race0001',3850,850)->>'confirmed'" | sort | uniq -c | tr -s ' ')" ' 8 true' 'parallel receipts agree'
 want "$("${Q[@]}" <<< "select (select count(*) from mt_private.hoc_payment_receipts where order_id='$ORDER')||'/'||(select count(*) from mt_private.hoc_pay_journals where order_id='$ORDER')||'/'||(select count(*) from public.mi_tierra_deliveries d,lateral jsonb_array_elements(d.events) e where d.order_id='$ORDER' and e->>'event'='payment_confirmed')")" 1/1/1 'one receipt, one fee, one confirmation'
+U=00000000-0000-4000-8000-0000000000a1; P=60000000-0000-4000-8000-000000000009
+"${Q[@]}" >/dev/null <<< "insert into mt_private.hoc_pay_profiles(user_id,name,phone) values('$U','Sample Guest','+18125550191');insert into mt_private.hoc_pay_addresses(id,user_id,label,address,city,zip) values('$P','$U','Home','12 Fictional Street','Columbus','47201');
+set role service_role;select public.hoc_pay_price('$U','$P','mi-tierra','$P',public.hoc_pay_route('$U','mi-tierra','$P')->>'pickup_address','sample-small','[{\"id\":\"sample\",\"name\":\"Sample item\",\"qty\":1}]',3000,210,7644);"
+want "$(race "select public.hoc_pay_checkout('$U','$P',500,4860)->>'order_id'" | sort | uniq -c | awk '{print $1}')" 8 'eight parallel order buttons place one order'
 "${Q[@]}" <<< "update mt_private.hoc_pay_gate set sandbox_enabled=false"

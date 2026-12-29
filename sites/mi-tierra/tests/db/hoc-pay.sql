@@ -18,8 +18,8 @@ select test.expect_error($q$update mt_private.hoc_pay_gate set sandbox_enabled=t
 select test.expect_error($q$select * from mt_private.hoc_pay_attempts$q$,'server key has no direct table access');
 reset role;
 update mt_private.hoc_pay_gate set sandbox_enabled=true;
-select test.assert_true((select count(*)=12 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mt_private' and relkind='r' and relname like 'hoc\_pay\_%'),'row security on every payment table');
-select test.assert_true(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname like 'hoc\_pay\_%' and (has_function_privilege('anon',p.oid,'execute') or (has_function_privilege('authenticated',p.oid,'execute') and p.proname not in ('hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards','hoc_pay_is_customer','hoc_pay_my_profile','hoc_pay_my_orders','hoc_pay_save_profile','hoc_pay_save_address','hoc_pay_remove_address')))),'browsers can reach only the signed in functions');
+select test.assert_true((select count(*)=13 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mt_private' and relkind='r' and relname like 'hoc\_pay\_%'),'row security on every payment table');
+select test.assert_true(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname like 'hoc\_pay\_%' and (has_function_privilege('anon',p.oid,'execute') or (has_function_privilege('authenticated',p.oid,'execute') and p.proname not in ('hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards','hoc_pay_shops','hoc_pay_is_customer','hoc_pay_my_profile','hoc_pay_my_orders','hoc_pay_save_profile','hoc_pay_save_address','hoc_pay_remove_address')))),'browsers can reach only the signed in functions');
 select test.assert_true(not exists(select 1 from information_schema.columns where table_schema='mt_private' and table_name like 'hoc\_pay\_%' and column_name ~ '(secret|cvc|pan|card_number|token)'),'no column for card numbers or secrets');
 
 set local role service_role;
@@ -258,6 +258,18 @@ select set_config('test.hp.gt',public.hoc_pay_claim(test.who(8),test.v('g')::uui
 select public.hoc_pay_unbind_account('acct_mitierra1');
 select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'disconnected merchant cannot be charged');
 reset role;
+-- Price rule v2 beside v1
+select test.assert_true((select array_agg(mt_private.hoc_driver_fee_v2(m) order by m)=array[600,600,600,1050,1500,2000,2000] from unnest(array[0,3218,3219,7644,12070,12071,16093]) m),'price at every boundary');
+select test.assert_true(mt_private.hoc_driver_fee_v2(16094) is null and mt_private.hoc_driver_fee_v2(-1) is null and mt_private.hoc_driver_fee_v2(null) is null,'no price outside the area');
+select test.assert_true((select bool_and(price_version='v1') from public.mi_tierra_deliveries),'existing deliveries keep the old price rule');
+select test.expect_error($q$update public.mi_tierra_deliveries set price_version='v2' where order_id=test.v('a')::uuid$q$,'old price cannot be relabeled');
+select test.expect_error($q$update public.mi_tierra_deliveries set price_version='v3' where order_id=test.v('a')::uuid$q$,'unknown price rule denied');
+select test.expect_error($q$update mt_private.hoc_pay_gate set scheduled_enabled=true$q$,'scheduled tier cannot be opened yet');
+select test.assert_true((select array_agg(coalesce(mt_private.hoc_scheduled_problem(s,p::timestamptz,n::timestamptz),'ok') order by k)=array['minimum','notice','ok','ok','peak','peak','ok','peak','invalid'] from (values
+ (1,4999,'2027-01-05 15:00-05','2027-01-05 10:00-05'),(2,5000,'2027-01-05 11:59:59-05','2027-01-05 10:00-05'),(3,5000,'2027-01-05 10:00-05','2027-01-05 08:00-05'),(4,5000,'2027-01-05 11:29:59-05','2027-01-05 08:00-05'),
+ (5,5000,'2027-01-05 11:30-05','2027-01-05 08:00-05'),(6,5000,'2027-01-05 12:59:59-05','2027-01-05 08:00-05'),(7,5000,'2027-01-05 13:00-05','2027-01-05 08:00-05'),(8,5000,'2027-07-05 16:00+00','2027-07-05 08:00+00'),(9,null,'2027-01-05 13:00-05','2027-01-05 08:00-05')) x(k,s,p,n)),'scheduled rules: minimum, notice, lunch peak in local time');
+select test.assert_true(mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05','2027-01-05 14:00-05') and not mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05','2027-01-05 14:00:01-05') and not mt_private.hoc_scheduled_confirmed('2027-01-05 15:00-05',null),'merchant must confirm an hour ahead');
+
 -- Signed in views
 select set_config('test.hp.n',(select count(*) from mt_private.hoc_pay_quotes where user_id=test.who(8))::text,true);
 set local role authenticated;
