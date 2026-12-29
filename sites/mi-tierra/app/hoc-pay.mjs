@@ -15,6 +15,8 @@ async function act(run){
  try{await run()}catch(e){if(!$('account').hidden)say(e.kind?e.message:'That did not go through. Check your connection and try again.',true,true)}
  finally{busy=false;for(const b of document.querySelectorAll('main button'))b.disabled=b.dataset.off==='1'}
 }
+// Cards only, shown open. Link is off because it adds a bank account offer to this form.
+const CARD_FORM={layout:{type:'accordion',defaultCollapsed:false},wallets:{link:'never'}};
 const rpc=(name,args={})=>session.request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)});
 // Always from the provider's own address, and only once it is needed.
 function provider(account){
@@ -87,7 +89,9 @@ async function pay(o,consentId){
 }
 async function finish(status){await load();say(RESULTS[status]||RESULTS.unfinished,!['paid','processing','canceled'].includes(status),true)}
 async function check(o){
- const {status}=await session.payRequest({action:'check',orderId:o.order_id});await finish(status);
+ // The fee record can land a second or two after the charge, so look again before saying so.
+ let status;for(let i=0;i<4;i++){if(i)await new Promise(r=>setTimeout(r,1500));({status}=await session.payRequest({action:'check',orderId:o.order_id}));if(status!=='processing')break}
+ await finish(status);
  // Offer to pick up an unfinished bank step with the same payment, never a second one.
  if(status==='unfinished')resume(o);
 }
@@ -107,7 +111,7 @@ function dropSetup(){setup?.fields.destroy?.();setup=null;$('setup').hidden=true
 $('consent').onsubmit=e=>{e.preventDefault();act(async()=>{
  const terms=data.profile?.terms;if(!terms||!$('consent').elements.agreed.checked)return say('Agree to the card terms first.',true,true);
  const consentId=crypto.randomUUID(),stripe=await provider(),{clientSecret}=await session.payRequest({action:'card_start',consentId,agreed:true,termsVersion:terms.version});
- const elements=stripe.elements({clientSecret}),fields=elements.create('payment');setup={consentId,stripe,elements,fields};
+ const elements=stripe.elements({clientSecret}),fields=elements.create('payment',CARD_FORM);setup={consentId,stripe,elements,fields};
  $('consent').hidden=true;$('setup').hidden=false;fields.mount('#card-fields');say('Enter a test card.');
 })};
 $('setup').onsubmit=e=>{e.preventDefault();act(async()=>{

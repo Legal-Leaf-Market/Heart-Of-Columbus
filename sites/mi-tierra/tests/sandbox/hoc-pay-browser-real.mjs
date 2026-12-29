@@ -1,0 +1,74 @@
+// REAL Stripe.js, card fields and bank test windows in a real browser. Never part of CI, never
+// live. The page, its security header, the endpoint and the database functions are the real ones.
+// Sign in and driving distance are simulated. Test cards only, and no key is ever printed.
+// Exit 3 means blocked, which is not a pass. Usage: like hoc-pay-real.mjs, plus HOC_PAY_PK_FILE=/private/file holding the pk_test_ key.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {randomUUID as uuid} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {existsSync,mkdirSync,readFileSync} from 'node:fs';
+import {STRIPE_VERSION} from '../../netlify/lib/hoc-pay.mjs';
+import {handlePay} from '../../netlify/functions/hoc-pay.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const {HOC_PAY_STRIPE_PLATFORM:PLATFORM,HOC_PAY_TEST_MERCHANT:MERCHANT,HOC_PAY_STRIPE_TEST_KEY:KEY,HOC_PAY_PK_FILE,HOC_PAY_SHOTS:SHOTS}=process.env,PK=readFileSync(HOC_PAY_PK_FILE,'utf8').trim();
+assert.match(KEY||'',/^rk_test_/);assert.ok(/^pk_test_[A-Za-z0-9]+$/.test(PK),'A test publishable key is required');assert.ok(PK.includes(PLATFORM.slice(5)),'That key belongs to another account');
+const hide=s=>String(s).replaceAll(PK,'[key]').replace(/((?:pi|seti)_[A-Za-z0-9]+)_secret_[A-Za-z0-9]+/g,'$1_[hidden]');
+const stripe=async(p,account)=>{const d=await(await fetch('https://api.stripe.com/v1'+p,{headers:{authorization:'Bearer '+KEY,'stripe-version':STRIPE_VERSION,...(account?{'stripe-account':account}:{})}})).json();if(d.livemode===true)throw Error('live response');return d};
+assert.equal((await stripe('/account')).id,PLATFORM,'This key does not open the HOC sandbox');
+// The browser must act with the publishable key alone. Some networks swap in the server key, and
+// then nothing here would prove anything, so stop. This asks about a payment that does not exist.
+const probe=await(await fetch('https://api.stripe.com/v1/setup_intents/seti_doesnotexist/cancel',{method:'POST',body:new URLSearchParams({key:PK})})).json();
+if(probe.error?.code!=='secret_key_required'){console.log('BLOCKED browser: this network replaces the publishable key, so the browser proof cannot run here');process.exit(3)}
+const [cmd,...base]=process.argv.slice(2);
+const sql=text=>{const r=spawnSync(cmd,[...base,'-v','ON_ERROR_STOP=1','-qAt'],{input:text,encoding:'utf8'});if(r.status)throw new Error(r.stderr.trim());return r.stdout.trim()};
+const lit=v=>v===null||v===undefined?'null':typeof v==='number'||typeof v==='boolean'?String(v):`'${(typeof v==='object'?JSON.stringify(v):String(v)).replaceAll("'","''")}'`;
+const user=uuid(),call=(role,name,args={})=>{assert.match(name,/^hoc_pay_[a-z_]+$/);const out=sql(`set request.jwt.claim.sub='${role==='authenticated'?user:''}';set role ${role};select to_jsonb(public.${name}(${Object.entries(args).map(([k,v])=>`${k}=>${lit(v)}`).join(',')}));`);return out?JSON.parse(out):null};
+sql(`update mt_private.hoc_pay_gate set sandbox_enabled=true;update mt_private.hoc_merchants set intake_enabled=(slug='mi-tierra');insert into auth.users values('${user}','${user}@example.test',now());update mt_private.hoc_pay_accounts set revoked_at=now() where revoked_at is null and account_ref<>'${MERCHANT}';set role service_role;select public.hoc_pay_bind_merchant('00000000-0000-4000-8000-000000000001','mi-tierra','${PLATFORM}','${MERCHANT}');`);
+const root=path.join(import.meta.dirname,'../..'),DB='https://jpsxgpnpopuczwqqfwft.supabase.co',types={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.woff2':'font/woff2'};
+const csp=readFileSync(path.join(root,'netlify.toml'),'utf8').split('for = "/hoc-pay.html"')[1].match(/Content-Security-Policy = "([^"]+)"/)[1];
+const ENV={HOC_PAY_SANDBOX_ENABLED:'true',MT_SUPABASE_URL:DB,MT_SUPABASE_ANON_KEY:'anon',MT_SUPABASE_SERVICE_KEY:'service',HOC_PAY_STRIPE_TEST_KEY:KEY,HOC_PAY_STRIPE_TEST_PUBLISHABLE_KEY:PK,HOC_PAY_STRIPE_PLATFORM:PLATFORM,MT_GOOGLE_ROUTES_KEY:'simulated'};
+let dbError='';
+// The project address in the header is only a name here. Nothing is ever sent to it.
+const net=async(url,o)=>{const u=new URL(url);if(u.host==='routes.googleapis.com')return Response.json({routes:[{distanceMeters:7644}]});if(u.origin==='https://api.stripe.com')return fetch(url,o);assert.equal(u.origin,DB);
+ if(u.pathname==='/auth/v1/user')return Response.json({id:user,email_confirmed_at:'2026-01-01'});try{const v=call('service_role',u.pathname.split('/').pop(),JSON.parse(o.body));return v===null?new Response(null,{status:204}):Response.json(v)}catch(e){dbError=e.message;return Response.json({},{status:400})}};
+const server=http.createServer(async(q,res)=>{const u=new URL(q.url,'http://'+q.headers.host);
+ if(u.pathname==='/api/hoc-pay'){let body='';for await(const c of q)body+=c;const r=await handlePay(new Request(u,{method:q.method,headers:q.headers,...(q.method==='POST'?{body}:{})}),{env:k=>ENV[k],fetchImpl:net});return res.writeHead(r.status,Object.fromEntries(r.headers)).end(await r.text())}
+ const f=path.join(root,'dist',u.pathname);if(!f.startsWith(path.join(root,'dist')+path.sep)||!existsSync(f))return res.writeHead(404).end();res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream','content-security-policy':csp}).end(readFileSync(f))});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY,bypass:'127.0.0.1'}}:{});
+const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),violations=new Set(),blocked=new Set();
+page.on('console',m=>{if(/Content Security Policy/i.test(m.text()))violations.add(hide(m.text()).slice(0,260))});page.on('requestfailed',r=>{const u=new URL(r.url());if(u.protocol==='https:')blocked.add(u.host+' '+r.failure()?.errorText)});page.on('response',async r=>{const u=new URL(r.url());if(u.host==='api.stripe.com'&&r.status()>=400){const e=(await r.json().catch(()=>({}))).error||{};console.log('  provider answered',r.status(),hide(u.pathname),hide(`${e.type||''} ${e.code||''} ${e.message||''}`).slice(0,400))}});page.on('pageerror',e=>violations.add('page error: '+hide(e.message).slice(0,200)));
+await context.route(u=>u.origin===DB,async route=>{const q=route.request(),p=new URL(q.url()).pathname,json=(v,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(v)});
+ if(q.method()==='OPTIONS')return json({});if(p==='/auth/v1/token')return json({access_token:'t',refresh_token:'t',expires_in:3600});if(p==='/auth/v1/logout')return json({});
+ try{return json(call('authenticated',p.split('/').pop(),q.postDataJSON()??{}))}catch(e){dbError=e.message;return json({},400)}});
+page.setDefaultTimeout(15000);
+let failed=0,shots=0;const shot=async n=>{if(SHOTS){mkdirSync(SHOTS,{recursive:true});await page.screenshot({path:`${SHOTS}/real-${++shots}-${n}.png`})}};
+const proof=async(name,fn)=>{if(failed)return console.log('NOT RUN browser: '+name);try{await fn();console.log('PASS browser: '+name)}catch(e){failed++;console.log('FAIL browser: '+name+' | '+hide(e.message).slice(0,600)+' | notice: '+hide(await page.locator('#notice').textContent().catch(()=>''))+' | '+dbError.slice(0,200));await shot('failed')}};
+const says=(t,ms=30000)=>page.locator('#notice').filter({hasText:t}).waitFor({timeout:ms}),click=n=>page.getByRole('button',{name:n,exact:true}).first().click({timeout:15000}),tab=n=>page.locator(`[data-tab=${n}]`).click();
+// Finds a control in whichever provider frame holds it. The page itself never can.
+const inFrames=async(selector,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<end){for(const f of page.frames())if(f!==page.mainFrame()){const l=f.locator(selector).first();if(await l.isVisible().catch(()=>false))return l}await page.waitForTimeout(250)}throw Error('No provider frame showed '+selector+'. Frames: '+[...new Set(page.frames().map(f=>{try{return new URL(f.url()).host}catch{return ''}}))].join())};
+const bank=async ok=>{const l=await inFrames(ok?'#test-source-authorize-3ds':'#test-source-fail-3ds');await shot(ok?'bank-approve':'bank-refuse');await l.click()};
+const addCard=async(number,step)=>{await tab('cards');await page.locator('#consent input[name=agreed]').check();await page.locator('#consent button').click();await (await inFrames('input[name=number]')).fill(number);await (await inFrames('input[name=expiry]')).fill('12/34');await (await inFrames('input[name=cvc]')).fill('123');
+ const zip=page.frames().map(f=>f.locator('input[name=postalCode]').first());for(const z of zip)if(await z.isVisible().catch(()=>false))await z.fill('47201');await shot('card-fields');await page.locator('#setup button.primary').click();if(step)await step();await says('Card saved')};
+const last=()=>JSON.parse(sql(`select to_jsonb(a) from mt_private.hoc_pay_attempts a where user_id='${user}' order by created_at desc limit 1`));
+const buy=async(tip,last4)=>{await tab('orders');await click('Get delivery price');await page.locator('#review').waitFor();await page.getByLabel('Tip for your driver, optional').fill(tip);await click('Place test order');await says('Test order placed');const o=sql(`select order_id from mt_private.hoc_pay_quotes where user_id='${user}' order by created_at desc limit 1`),card=page.locator('#order-list article').filter({has:page.getByRole('button',{name:/^Pay /})}).first();await card.getByLabel(new RegExp('ending in '+last4)).check();await card.getByRole('button',{name:/^Pay /}).click();return o};
+const state=o=>sql(`select payment_status from public.mi_tierra_deliveries where order_id='${o}'`);
+const verify=async(o,total,fee)=>{assert.equal(state(o),'confirmed');const pi=await stripe(`/payment_intents/${last().intent_ref}?expand[]=latest_charge`,MERCHANT);assert.deepEqual([pi.livemode,pi.status,pi.amount_received,pi.application_fee_amount],[false,'succeeded',total,fee]);return pi.latest_charge};
+await proof('page opens with the real security header and signs in',async()=>{const r=await page.goto(origin+'/hoc-pay.html');assert.equal(r.status(),200);await page.locator('#login input[name=email]').fill('sample@example.test');await page.locator('#login input[name=password]').fill('simulated');await page.locator('#login button').click();await page.locator('#account').waitFor();
+ await tab('profile');await page.locator('#person input[name=name]').fill('Sample Guest');await page.locator('#person input[name=phone]').fill('8125550177');await page.locator('#person button').click();await says('Profile saved');
+ for(const [k,v] of Object.entries({label:'Home',address:'12 Fictional Street',city:'Columbus',zip:'47201'}))await page.locator(`#place input[name=${k}]`).fill(v);await click('Save address');await says('Address saved')});
+await proof('test card typed into real provider fields and saved',async()=>{await addCard('4242424242424242');assert.equal(sql(`select count(*) from mt_private.hoc_pay_consents where user_id='${user}' and last4='4242'`),'1')});
+await proof('ordinary card pays once, exact amount and fee with tip',async()=>{const o=await buy('5','4242');await says('Paid',45000).catch(()=>{});for(let i=0;i<8&&state(o)!=='confirmed';i++){await page.waitForTimeout(1500);await page.getByRole('button',{name:/^Check (again|payment)$/}).first().click({timeout:3000}).catch(()=>{})}await verify(o,4860,1650);await shot('paid')});
+await proof('bank verification: card saved after the customer approves',async()=>{await addCard('4000002760003184',()=>bank(true));assert.equal(sql(`select count(*) from mt_private.hoc_pay_consents where user_id='${user}' and last4='3184' and activated_at is not null`),'1')});
+await proof('bank verification: refused, nothing charged, order stays unpaid',async()=>{const o=await buy('','3184');await bank(false);await page.waitForTimeout(5000);assert.equal(state(o),'awaiting');const pi=await stripe('/payment_intents/'+last().intent_ref,MERCHANT);assert.equal(pi.amount_received,0);assert.ok(['requires_payment_method','canceled'].includes(pi.status),pi.status);await shot('refused');
+ // The same order is then paid after the customer approves.
+ const card=page.locator('#order-list article').filter({has:page.getByRole('button',{name:/^Pay /})}).first();await card.getByLabel(/ending in 3184/).check({timeout:15000});await card.getByRole('button',{name:/^Pay /}).click();await bank(true);for(let i=0;i<12&&state(o)!=='confirmed';i++){await page.waitForTimeout(1500);await page.getByRole('button',{name:/^Check (again|payment)$/}).first().click({timeout:2000}).catch(()=>{})}
+ const c=await verify(o,4360,1150);assert.equal(c.payment_method_details.card.three_d_secure?.result,'authenticated');await shot('verified')});
+await proof('bank verification: window closed, payment stays unfinished and can be canceled',async()=>{const o=await buy('','3184');await inFrames('#test-source-authorize-3ds');await page.reload();await page.locator('#login input[name=email]').fill('sample@example.test');await page.locator('#login input[name=password]').fill('simulated');await page.locator('#login button').click();await page.locator('#account').waitFor();
+ assert.equal(state(o),'awaiting');await page.getByRole('button',{name:'Cancel payment'}).first().click();await says('canceled');assert.equal((await stripe('/payment_intents/'+sql(`select intent_ref from mt_private.hoc_pay_attempts where order_id='${o}'`),MERCHANT)).status,'canceled')});
+await proof('card declined at payment, order stays unpaid',async()=>{await addCard('4000000000000341');sql(`update public.mi_tierra_deliveries set status='cancelled' where payment_status='awaiting' and order_id in (select order_id from mt_private.hoc_pay_quotes where user_id='${user}')`);const o=await buy('','0341');await page.waitForTimeout(6000);assert.equal(state(o),'awaiting');const pi=await stripe('/payment_intents/'+last().intent_ref,MERCHANT);assert.equal(pi.amount_received,0);await shot('declined')});
+await proof('no card number, key or secret in the database or page address',async()=>{const dump=sql(`select coalesce(string_agg(t,' '),'') from (select to_jsonb(a)::text t from mt_private.hoc_pay_attempts a union all select to_jsonb(c)::text from mt_private.hoc_pay_consents c) x`);assert.ok(!/_secret_|4242424242424242|4000002760003184|pk_test_|rk_test_/.test(dump));assert.ok(!/secret|pk_/.test(page.url()))});
+console.log('security header or page errors:',violations.size?[...violations].join('\n  '):'none');console.log('hosts that did not load:',blocked.size?[...blocked].join(', '):'none');
+await browser.close();server.close();process.exit(failed?1:0);

@@ -28,9 +28,9 @@ create table mt_private.hoc_pay_accounts(
  account_ref text not null check(account_ref ~ '^acct_[A-Za-z0-9]{6,100}$' and account_ref<>platform_ref),
  bound_by uuid not null,
  bound_at timestamptz not null default now(),
- revoked_at timestamptz,
- unique(provider,account_ref)
+ revoked_at timestamptz
 );
+create unique index hoc_pay_accounts_one_owner on mt_private.hoc_pay_accounts(provider,account_ref) where revoked_at is null;
 create unique index hoc_pay_accounts_one_active on mt_private.hoc_pay_accounts(merchant_id,provider) where revoked_at is null;
 
 create table mt_private.hoc_pay_customers(
@@ -243,6 +243,10 @@ begin
  if not exists(select 1 from auth.users u where u.id=p_actor and u.email_confirmed_at is not null and (case when p_merchant='mi-tierra'
    then exists(select 1 from public.mi_tierra_staff s where s.user_id=u.id) or exists(select 1 from mt_private.staff_invited i where i.email=lower(u.email))
    else exists(select 1 from mt_private.hoc_merchant_staff s where s.merchant_id=p_merchant and s.user_id=u.id) end)) then raise exception 'Merchant connection unavailable' using errcode='42501';end if;
+ -- A merchant that disconnected may come back with the same account, as a new row. Earlier
+ -- payments keep their own row. An account never moves to a second merchant, even after that.
+ perform pg_advisory_xact_lock(hashtextextended('hoc_pay_account:'||p_account,0));
+ if exists(select 1 from mt_private.hoc_pay_accounts where account_ref=p_account and merchant_id<>p_merchant) then raise exception 'Account belongs to another merchant' using errcode='42501';end if;
  select * into a from mt_private.hoc_pay_accounts where merchant_id=p_merchant and revoked_at is null for update;
  if found then
   if a.account_ref<>p_account or a.platform_ref<>p_platform then raise exception 'Merchant already connected to another account';end if;

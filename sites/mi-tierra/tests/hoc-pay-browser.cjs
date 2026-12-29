@@ -5,7 +5,7 @@ const {readFileSync,existsSync}=require('node:fs'),{chromium}=require('playwrigh
 const root=path.join(__dirname,'..'),types={'.html':'text/html','.mjs':'text/javascript','.css':'text/css'};
 const csp=readFileSync(path.join(root,'netlify.toml'),'utf8').split('for = "/hoc-pay.html"')[1].match(/Content-Security-Policy = "([^"]+)"/)[1];
 const db='https://jpsxgpnpopuczwqqfwft.supabase.co',STUB=`window.Stripe=(key,o)=>{const log=(...a)=>window.stripeCalls.push(a);window.stripeCalls??=[];log('init',key,o?.stripeAccount||null);return {
- elements:o=>{log('elements',Object.keys(o).join());return {create:t=>({mount:s=>{document.querySelector(s).textContent='Simulated card fields'},destroy(){}})}},
+ elements:o=>{log('elements',Object.keys(o).join());return {create:(t,o)=>log('create',t,JSON.stringify(o))&&({mount:s=>{document.querySelector(s).textContent='Simulated card fields'},destroy(){}})}},
  confirmSetup:async o=>{log('confirmSetup',o.redirect);return {}},confirmCardPayment:async s=>{log('confirmCardPayment',s);await window.bankStep?.();return {error:{message:'browser answer is ignored'}}}}}`;
 module.exports=async function(){
  const server=http.createServer((req,res)=>{const f=path.join(root,'dist',new URL(req.url,'http://x').pathname);if(!f.startsWith(path.join(root,'dist')+path.sep)||!existsSync(f))return res.writeHead(404).end();res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream','content-security-policy':csp}).end(readFileSync(f))});
@@ -13,7 +13,7 @@ module.exports=async function(){
  try{browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:undefined);
  for(const width of [390,1280]){
   const context=await browser.newContext({viewport:{width,height:844}}),page=await context.newPage(),calls=[],errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Content Security Policy/i.test(m.text()))errors.push(m.text())});
-  let enabled=false,cards=[],next='paid',addresses=[],person={name:null,phone:null},expired=false,payFails=null,placed=false,quoteFails=null,buyFails=null;
+  let enabled=false,cards=[],next='paid',addresses=[],person={name:null,phone:null},expired=false,payFails=null,placed=false,quoteFails=null,buyFails=null,lag=0;
   const o={order_id:'10000000-0000-4000-8000-000000000001',order_number:7,merchant:'Sample Shop',food_cents:3000,tax_cents:210,driver_fee_cents:750,hoc_fee_cents:100,tip_cents:0,total_cents:4060,delivery_status:'new',payment_status:'awaiting',attempt_id:null,attempt_state:null,hold:null,refunded_cents:0};
   await context.route('**/*',async route=>{const u=new URL(route.request().url()),b=route.request().postDataJSON?.()??{},json=(v,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(v)});
    if(u.href==='https://js.stripe.com/endive/stripe.js')return route.fulfill({contentType:'text/javascript',body:STUB});
@@ -28,6 +28,7 @@ module.exports=async function(){
     if(b.action==='card_remove'){cards=[];return json({ok:true,removed:true,pending:0})}
     if(b.action==='pay'){if(payFails){const f=payFails;payFails=null;return json({ok:false,...f},409)}Object.assign(o,{attempt_id:'20000000-0000-4000-8000-000000000001',attempt_state:'intent_ready'});await new Promise(r=>setTimeout(r,150));return json({ok:true,status:'requires_confirmation',accountId:'acct_sample1',clientSecret:'pi_x_secret_y'})}
     if(b.action==='cancel')next='canceled';
+    if(next==='paid'&&lag-->0)return json({ok:true,status:'processing'});
     if(next==='paid')Object.assign(o,{attempt_state:'succeeded',payment_status:'confirmed'});else if(next!=='unfinished')Object.assign(o,{attempt_id:null,attempt_state:null});
     return json({ok:true,status:next});
    }
@@ -70,7 +71,8 @@ module.exports=async function(){
   // The bank step is left open: the same payment can be continued or canceled.
   next='unfinished';await click(payButton);await says('not finished');await shot('unfinished');assert.equal(await page.getByRole('button',{name:payButton}).count(),0);await page.getByRole('button',{name:'Continue with Visa ending in 4242'}).waitFor();
   await click('Cancel payment');await says('canceled');
-  next='paid';await click(payButton);await says('Test payment confirmed');await page.getByText('Paid in test mode.').waitFor();assert.equal(await page.getByRole('button',{name:/^Pay /}).count(),0);await shot('paid');
+  // The provider's fee record can lag the charge. The page looks again by itself.
+  next='paid';lag=2;await click(payButton);await says('Test payment confirmed');assert.equal(lag,-1);assert.deepEqual((await page.evaluate(()=>window.stripeCalls)).filter(c=>c[0]==='create').map(c=>c[2]),[JSON.stringify({layout:{type:'accordion',defaultCollapsed:false},wallets:{link:'never'}})],'cards only');await page.getByText('Paid in test mode.').waitFor();assert.equal(await page.getByRole('button',{name:/^Pay /}).count(),0);await shot('paid');
   await click('Cards');await click('Remove Visa ending in 4242');await says('Card removed');
   await click('Profile');await page.getByLabel('Name',{exact:true}).fill('Sample Guest');await page.getByLabel('Mobile phone').fill('555');await click('Save profile');await says('10 digit');
   await page.getByLabel('Mobile phone').fill('(812) 555-0190');await click('Save profile');await says('Profile saved');assert.equal(person.phone,'+18125550190');

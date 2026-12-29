@@ -257,6 +257,16 @@ select public.hoc_pay_quote(test.who(8),test.v('g')::uuid,0);
 select set_config('test.hp.gt',public.hoc_pay_claim(test.who(8),test.v('g')::uuid,'50000000-0000-4000-8000-000000000003')->>'attempt_id',true);
 select public.hoc_pay_unbind_account('acct_mitierra1');
 select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'disconnected merchant cannot be charged');
+-- Reconnecting: same merchant and account only, by its own staff, and never quietly
+select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_mitierra1')$q$,'a released account cannot move to another merchant');
+select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'mi-tierra','acct_platform1','acct_mitierra1')$q$,'other staff cannot reconnect the merchant');
+select test.assert_true(public.hoc_pay_bind_merchant(test.who(1),'mi-tierra','acct_platform1','acct_mitierra1')->>'binding_id'=public.hoc_pay_bind_merchant(test.who(1),'mi-tierra','acct_platform1','acct_mitierra1')->>'binding_id','reconnecting twice makes one connection');
+select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'a payment opened before the disconnect stays closed');
+select test.assert_true(public.hoc_pay_find('acct_mitierra1','pi_cancel01') is not null,'earlier payments can still be found and refunded');
+reset role;
+select test.assert_true((select count(*)=2 and count(*) filter(where revoked_at is null)=1 from mt_private.hoc_pay_accounts where account_ref='acct_mitierra1'),'history kept: one old connection, one new');
+set local role service_role;
+select public.hoc_pay_unbind_account('acct_mitierra1');
 reset role;
 -- Price rule v2 beside v1
 select test.assert_true((select array_agg(mt_private.hoc_driver_fee_v2(m) order by m)=array[600,600,600,1050,1500,2000,2000] from unnest(array[0,3218,3219,7644,12070,12071,16093]) m),'price at every boundary');
