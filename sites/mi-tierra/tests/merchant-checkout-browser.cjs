@@ -23,9 +23,11 @@ module.exports=async()=>{
   await page.getByLabel('Driver tip ($)').fill('5.00');await page.locator('#quote-button').click();await page.locator('#quote').getByText('Customer total $45.39',{exact:false}).waitFor();await page.locator('#submit').click();
   const card=page.locator('.ticket');await card.getByText('HOC driver delivery fee HOC-0123456789AB · $10.50').waitFor();await card.getByText('HOC software fee HOC-0123456789AB · $1.00').waitFor();await card.getByText('Driver tip HOC-0123456789AB · $5.00').waitFor();
   const s=sent.at(-1);assert.deepEqual([s.action,s.subtotalCents,s.discountCents,s.taxCents,s.tipCents,s.confirmedDeliveryFeeCents,s.confirmedTotalCents],['submit',2700,300,189,500,1150,4539]);
+  assert.equal(await page.getByText('Nobody can mark it paid by hand',{exact:false}).isVisible(),true);assert.equal(await page.getByText('Payment is confirmed separately',{exact:false}).isVisible(),false);
+  assert.equal(await page.getByText('Turn off tax',{exact:false}).count(),0);await card.getByText('The total tax in Shopify must be $1.89',{exact:false}).waitFor();
   const ready=card.getByRole('button',{name:'Ready for pickup'});assert.equal(await ready.isDisabled(),true);assert.equal(await card.getByText('Confirm paid').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  Object.assign(c,{paid:true});d.payment_status='confirmed';await card.getByText('Confirmed by signed Shopify notices',{exact:false}).waitFor({timeout:9000});assert.equal(await ready.isDisabled(),false);
+  Object.assign(c,{paid:true});d.payment_status='confirmed';await card.getByText('Confirmed by signed Shopify notices',{exact:false}).waitFor({timeout:9000});assert.equal(await ready.isDisabled(),false);await card.getByText('Payment · '+c.code).waitFor();
   Object.assign(c,{hold:'refunded',refunded_cents:1150});checkouts.attention=[{code:c.code,total_cents:3389,reason:'refund_due'}];await card.getByText('Do not send this order out',{exact:false}).waitFor({timeout:9000});assert.equal(await ready.isDisabled(),true);await page.locator('#attention').getByText('Refund the customer in Shopify',{exact:false}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await context.close();console.log('PASS merchant tablet with signed payment proof '+width+'px');
  }}finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}

@@ -9,11 +9,11 @@ export const reasonText=r=>REASONS[r]||'Please check this order.';
 const el=(p,tag,text)=>{const n=document.createElement(tag);n.textContent=text??'';p.append(n);return n};
 export function renderCheckout(parent,c,now=Date.now()){
  const box=el(parent,'section');box.className='payment-panel';box.setAttribute('aria-label','Merchant payment');
- el(box,'h4','Payment');
+ el(box,'h4','Payment · '+c.code);
  const expired=Date.parse(c.expires_at)<=now;
  el(box,'p',c.hold?'On hold: '+(c.hold==='cancelled'?'the Shopify order was cancelled':'delivery money was refunded')+'. Do not send this order out.':c.paid?'Paid. Confirmed by signed Shopify notices.':c.review?'Needs a check. '+reasonText(c.review):expired?'These fees expired. Do not collect payment. Cancel this request and start a new one.':'Waiting for Shopify to confirm the payment.').className='payment-state';
  if(!c.paid&&!expired&&!c.review){
-  el(box,'p','Add these exact lines to your Shopify draft order, one of each. Turn off tax and discounts on them. Then collect payment before '+new Date(c.expires_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');
+  el(box,'p','Add these exact lines to your Shopify draft order, one of each. Never discount them. Keep your store\'s own tax settings. The total tax in Shopify must be '+money(c.tax_cents)+', or the payment will not match. Then collect payment before '+new Date(c.expires_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');
   const list=el(box,'ul');for(const line of checkoutLines(c))el(list,'li',line.title+' · '+money(line.cents));
  }
  el(box,'p','Food after discounts '+money(c.food_cents)+' + tax '+money(c.tax_cents)+' + delivery '+money(c.driver_fee_cents)+' + HOC '+money(c.hoc_fee_cents)+' + tip '+money(c.tip_cents)+' = '+money(c.total_cents));

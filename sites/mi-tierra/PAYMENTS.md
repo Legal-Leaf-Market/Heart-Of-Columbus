@@ -31,11 +31,15 @@ Off for every merchant (`payment_proof` is `staff`). Apply `supabase/merchant-pa
 1. Staff enter the food price after discounts, the discount, tax and tip. The server works out the route and fees. Submitting freezes every amount for 120 minutes and creates a code such as `HOC-0123456789AB`.
 2. The tablet shows exact lines for the merchant's own draft order: driver delivery fee, $1.00 HOC software fee and driver tip, each with the code. The merchant then collects payment in Shopify.
 3. `/api/merchant-paid` reads signed notices from that one store. The request becomes paid only when the signed paid order and a signed card payment both match the frozen amounts to the cent. A staff member cannot mark it paid. An order marked paid by hand in Shopify does not count.
-4. A cancellation, or a refund of anything but food, stops an order that has not left. The tablet lists payments that need a check. After pickup the driver keeps the fee and the tip.
+4. A cancellation stops an order that has not left, and takes the offer back from drivers. So does any refund, unless the money matches refunded food lines and their tax to the cent. A failed or waiting refund counts as no money returned. The tablet lists payments that need a check. After pickup the driver keeps the fee and the tip.
 5. After delivery the merchant owes the driver fee, the tip and $1.00. This is recorded and can be settled weekly with HOC Pay off.
 
 Settings, all needed: `HOC_PAID_NOTICE_ENABLED`, `HOC_PAID_NOTICE_SECRET`, `HOC_PAID_NOTICE_SHOP`, `HOC_PAID_NOTICE_MERCHANT`. One store and one merchant only. Use the store's own signing secret, never one shared between stores.
 
 Topics: `orders/paid`, `order_transactions/create`, `orders/cancelled`, `refunds/create`. Shopify signs only the body, so the headers are never used as proof.
+
+Tax: the merchant decides what is taxed in its own store. Staff enter the total tax the store works out, and the paid order must show the same total. HOC gives no tax advice.
+
+Never turn this on in the production database for testing. Test receipts are left out of the weekly report but still post to the ledger and driver earnings. Real and test records must be separated before any pilot.
 
 Still open before any real use: a test order from a Shopify development store to confirm the field names and topics, chargebacks, and signed refund and settlement terms. The 120 minutes is a proposed default.
