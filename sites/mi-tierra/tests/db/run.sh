@@ -23,3 +23,7 @@ done
 # Multi-driver recovery proof (fresh disposable database; tests roll back).
 "$@" -v ON_ERROR_STOP=1 < supabase/multi-driver.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/multi-driver.sql
+
+# Scheduled dispatch policy (switch stays off; tests roll back).
+"$@" -v ON_ERROR_STOP=1 < supabase/scheduled-dispatch.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/scheduled-dispatch.sql
