@@ -22,19 +22,19 @@ let renderSignature='';
 function deliveryControls(card,row){
  const d=row.mi_tierra_deliveries;if(!d)return false;
  const data=Array.isArray(d)?d[0]:d;if(!data)return false;
- const labels={new:'New delivery',accepted:'Accepted',ready:'Ready for dispatch',assigned:data.driver_accepted_attempt===data.attempt?'Accepted by Jake · awaiting collection':'Offer sent to Jake',picked_up:'In Jake’s custody',handed_off:'Delivered',failed:'Failed handoff — return required',returned:'Returned to counter',cancelled:'Cancelled'};
+ const labels={new:'New delivery',accepted:'Accepted',ready:'Ready for dispatch',assigned:data.driver_accepted_attempt===data.attempt?'Accepted by driver · awaiting collection':'Offer sent to drivers',picked_up:'In driver custody',handed_off:'Delivered',failed:'Failed handoff — return required',returned:'Returned to counter',cancelled:'Cancelled'};
  addText(card,'p','Delivery · '+labels[data.status]+' · Attempt '+data.attempt,'small');
  addText(card,'p',data.address+', '+data.city+', IN '+data.zip);
  if(data.notes)addText(card,'p',data.notes);
- addText(card,'p','Jake '+money(data.driver_fee_cents)+' (gratuity included) · HOC '+money(data.hoc_fee_cents)+' · '+(data.distance_meters/1609.344).toFixed(2)+' mi');
+ addText(card,'p','Driver '+money(data.driver_fee_cents)+' (gratuity included) · HOC '+money(data.hoc_fee_cents)+' · '+(data.distance_meters/1609.344).toFixed(2)+' mi');
  renderPayment(card,row,data,async args=>{if(!session?.active)throw Error('Sign in first.');await rpc('/rest/v1/rpc/hoc_payment_action',{method:'POST',body:JSON.stringify({p_id:row.id,...args})});await refresh()},message=>{$('#status').textContent=message});
  const actions=document.createElement('div');actions.className='actions';card.append(actions);
  const run=(ev,label,confirmText)=>action(actions,label,async()=>{const confirmed=confirmText?confirm(confirmText):false;if(confirmText&&!confirmed)return;try{await rpc('/rest/v1/rpc/mt_delivery_action',{method:'POST',body:JSON.stringify({p_id:row.id,p_event:ev,p_attempt:data.attempt,p_confirm:confirmed})});await refresh()}catch{if(session?.active)$('#status').textContent='Delivery action failed. Refresh and retry.'}});
  if(data.status==='new')run('accepted','Accept delivery');
  if(data.status==='accepted'&&paid(data))run('ready','Mark ready');
- if(data.status==='ready'){if(!paid(data))addText(actions,'span','Confirm payment before dispatch.','small');else if(driverOnline)run('assigned','Dispatch to Jake');else addText(actions,'span','Jake offline — hold this order until available.','small');}
- if(data.status==='failed')run('returned','Confirm returned','Has Jake returned the food to the counter?');
- if(data.status==='returned'){if(!paid(data))addText(actions,'span','Confirm payment before redispatch.','small');else if(driverOnline)run('rescheduled','Redispatch to Jake');else addText(actions,'span','Jake offline — wait to redispatch.','small');}
+ if(data.status==='ready'){if(!paid(data))addText(actions,'span','Confirm payment before dispatch.','small');else if(driverOnline)run('assigned','Dispatch to drivers');else addText(actions,'span','No driver online — hold this order until available.','small');}
+ if(data.status==='failed')run('returned','Confirm returned','Has the driver returned the food to the counter?');
+ if(data.status==='returned'){if(!paid(data))addText(actions,'span','Confirm payment before redispatch.','small');else if(driverOnline)run('rescheduled','Redispatch to drivers');else addText(actions,'span','No driver online — wait to redispatch.','small');}
  if(['new','accepted','ready','assigned','returned'].includes(data.status))run('cancelled','Cancel delivery','Confirm the customer was informed and no order is in driver custody.');
  const events=addText(card,'details','');addText(events,'summary','Delivery attempt history');for(const x of data.events||[])addText(events,'p',x.event+' · '+new Date(x.at).toLocaleString()+(x.reason?' · '+x.reason:''),'small');
  return true;
@@ -85,7 +85,7 @@ function connectionLost(){
 }
 async function rpc(path,options={}){return session.request(path,options)}
 async function refresh(){if(busy)return;busy=true;const g=session?.generation;try{
- if(config){if(!session?.active||!$('#login').hidden)return;const [r,q,a]=await Promise.all([rpc('/rest/v1/mi_tierra_orders?select=*,mi_tierra_deliveries(*)&order=created_at.desc&limit=100'),cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[],rpc('/rest/v1/rpc/mt_driver_presence',{method:'POST',body:'{}'})]);if(g!==session.generation)return;rows=r;inquiries=q;driverOnline=a===true;$('#driver-presence').hidden=false;$('#driver-presence').textContent=driverOnline?'Jake online · Disponible':'Jake offline · No disponible';}
+ if(config){if(!session?.active||!$('#login').hidden)return;const [r,q,a]=await Promise.all([rpc('/rest/v1/mi_tierra_orders?select=*,mi_tierra_deliveries(*)&order=created_at.desc&limit=100'),cateringLive?rpc('/rest/v1/mi_tierra_catering?select=*&order=created_at.desc&limit=100'):[],rpc('/rest/v1/rpc/mt_driver_presence',{method:'POST',body:'{}'})]);if(g!==session.generation)return;rows=r;inquiries=q;driverOnline=a===true;$('#driver-presence').hidden=false;$('#driver-presence').textContent=driverOnline?'Driver available · Disponible':'No driver online · No disponible';}
  else {rows=readDemo();inquiries=readCateringDemo();}render();showSessionStatus();$('#status').textContent='Updated '+new Date().toLocaleTimeString();
  }catch{if(session?.active&&g===session.generation)connectionLost();}finally{busy=false}}
 async function change(row,next){

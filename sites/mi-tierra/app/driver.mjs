@@ -210,8 +210,8 @@ function offerCard(row){
   h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:money(d.driver_fee_cents)}),h('span',{text:'your pay, with tip'}))),
   h('ol',{class:'legs'},
    h('li',{},h('span',{text:`Pick up ${slotLabel(Date.parse(row.pickup_time))}`}),pickupPlace(row)),
-   h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),dropoff(d))),
-  h('p',{class:'items',text:itemText(row)}),
+   h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),'Customer address after accepting')),
+  h('p',{class:'items',text:'Order details after accepting.'}),
   h('div',{class:'stack'},
    h('button',{type:'button',class:'primary','data-live':true,text:'Accept order',onclick:()=>respond(row,true)}),
    h('button',{type:'button','data-live':true,text:'Decline',onclick:()=>respond(row,false)})));
@@ -332,7 +332,7 @@ function drawEarnings(){
  $('#e-orders').textContent=p.orders;$('#e-miles').textContent=p.miles.toFixed(1);$('#e-hours').textContent=Number(p.hours.toFixed(2));$('#e-per-hour').textContent=money(p.profitPerHour);
  $('#pnl-cash').replaceChildren(line('Pay earned',money(p.gross)),...Object.entries(EXPENSE_CATEGORIES).filter(([key])=>p.buckets[key]).map(([key,label])=>line(label,less(p.buckets[key]))),line('Expenses you entered',less(p.actual)),line('Left after recorded expenses',money(p.cashMargin),'total'));
  $('#pnl-miles').replaceChildren(line('Pay earned',money(p.gross)),line('Fuel and repair reserve',less(vehicle)),line('Other expenses you entered',less(p.other)),line('Estimated take-home',money(p.profit),'total'),line('Per delivery',money(p.profitPerOrder)),line('Deliveries per hour',rate===null?'N/A':rate.toFixed(2)));
- $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(m.driver_cents))),line('Heart of Columbus fees, not your pay',money(pnl.earnings.hoc_cents)));
+ $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(m.driver_cents))));
  $('#target-fee').textContent=money(p.requiredPerOrder);
  $('#expense-list').replaceChildren(...(dayPnl.expenses.length?dayPnl.expenses.map(x=>entry(EXPENSE_CATEGORIES[x.category]??'Expense',money(x.cents),`Remove ${money(x.cents)} expense`,()=>remove('expense','mt_driver_void_expense',x.id))):[h('p',{class:'empty',text:'No expenses entered.'})]));
 }
@@ -354,11 +354,11 @@ $('#add-expense').onclick=async()=>{
 const dollars=cents=>cents===null?'':(cents/100).toFixed(2);
 $('#export').onclick=()=>{
  if(!ready())return;const e=ops.earnings,t=mileageTotals(ops.mileage,e,settings());
- downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_usd','hoc_accrued_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd'],[day,e.orders,dollars(e.driver_cents),dollars(e.hoc_cents),t.miles.toFixed(1),dollars(t.cost),dollars(t.net)]]);
+ downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd'],[day,e.orders,dollars(e.driver_cents),t.miles.toFixed(1),dollars(t.cost),dollars(t.net)]]);
 };
 $('#pnl-export').onclick=()=>{
  if(!ready())return;const p=report();
- downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued',dollars(p.gross)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',dollars(p.cashMargin)],['Normalized vehicle + other cost',dollars(p.normalized)],['Normalized driver profit',dollars(p.profit)],['HOC revenue separate',dollars(pnl.earnings.hoc_cents)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(m.driver_cents)],[m.name+' HOC accrued',dollars(m.hoc_cents)],[m.name+' orders',m.orders]]),['Profit per hour',dollars(p.profitPerHour)],['Required driver fee per order',dollars(p.requiredPerOrder)]]);
+ downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued',dollars(p.gross)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',dollars(p.cashMargin)],['Normalized vehicle + other cost',dollars(p.normalized)],['Normalized driver profit',dollars(p.profit)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(m.driver_cents)],[m.name+' orders',m.orders]]),['Profit per hour',dollars(p.profitPerHour)],['Required driver fee per order',dollars(p.requiredPerOrder)]]);
 };
 function scenario(){
  const [orders,fee,miles,extra,target]=['scenario-orders','scenario-fee','scenario-miles','scenario-overhead','target-pay'].map(id=>$('#'+id).valueAsNumber),{gas,mpg,reserve}=settings();

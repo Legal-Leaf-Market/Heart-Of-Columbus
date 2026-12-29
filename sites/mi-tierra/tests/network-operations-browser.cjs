@@ -20,6 +20,7 @@ async function main(){
    const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
    const page=await context.newPage(),errors=[],calls=[],costs=[];
    let allowed=false,failWrite=false;
+   const recoveries=[{order_id:'order-recovery',order_number:42,merchant_name:'Mi Tierra',driver_id:'driver-revoked',driver_name:'Third driver',status:'picked_up',attempt:2,driver_authorized:false}];
    page.on('pageerror',err=>errors.push(err.message));
    page.on('console',msg=>{if(msg.type()==='error'&&msg.text().includes('Content Security Policy'))errors.push(msg.text())});
    await context.route('**/*',async route=>{
@@ -39,6 +40,16 @@ async function main(){
      {merchant_id:'cookie-paradise',name:'Cookie Paradise',orders:2,active_orders:0,driver_cents:1500,hoc_cents:200,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0},
      {merchant_id:'apna-kitchen',name:'Apna Kitchen',orders:0,active_orders:0,driver_cents:0,hoc_cents:0,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0}
     ],costs});
+    if(u.pathname.endsWith('/hoc_driver_earnings_source'))return json({currency:'USD',basis:'earned_not_paid',sources:[
+     {sourceId:'a',sourceRef:'hoc:delivery:a',entryDate:body.p_end,driverId:'driver-a',merchantId:'mi-tierra',driverEarnedCents:500,hocEarnedCents:100},
+     {sourceId:'b',sourceRef:'hoc:delivery:b',entryDate:body.p_end,driverId:'driver-b',merchantId:'cookie-paradise',driverEarnedCents:750,hocEarnedCents:100},
+     {sourceId:'c',sourceRef:'hoc:delivery:c',entryDate:body.p_end,driverId:'driver-b',merchantId:'cookie-paradise',driverEarnedCents:750,hocEarnedCents:100}
+    ],drivers:[{driver_id:'driver-a',display_name:'Jake',orders:1,earned_cents:500},{driver_id:'driver-b',display_name:'Second driver',orders:2,earned_cents:1500}]});
+    if(u.pathname.endsWith('/hoc_recovery_queue'))return json(recoveries);
+    if(u.pathname.endsWith('/hoc_recover_to_counter')){
+     assert.deepEqual(body,{p_id:'order-recovery',p_attempt:2,p_driver:'driver-revoked',p_status:'picked_up',p_reason:'driver_revoked',p_confirm:true});
+     assert.equal(recoveries.length,1);recoveries.pop();return json({status:'returned',attempt:2});
+    }
     if(u.pathname.endsWith('/hoc_network_add_cost')){
      if(!costs.some(c=>c.id===body.p_id))costs.push({id:body.p_id,merchant_id:body.p_merchant,day:body.p_day,category:body.p_category,cents:body.p_cents});
      if(failWrite){failWrite=false;return json({},502)}return json(true);
@@ -53,6 +64,19 @@ async function main(){
    assert.ok(!calls.some(c=>c.path.endsWith('/hoc_network_report')));
    allowed=true;await signIn();await page.getByRole('heading',{name:'Cookie Paradise'}).waitFor();
    assert.equal(await page.locator('.metric').last().innerText(),'Network contribution\n$3.00');
+   assert.match(await page.locator('#driver-earnings').innerText(),/Second driver[\s\S]*\$15\.00/);
+   const recovery=page.getByRole('button',{name:'Confirm physical return'});
+   assert.equal(await recovery.isDisabled(),true);
+   await page.getByLabel('Recovery reason').selectOption('driver_revoked');
+   page.once('dialog',d=>d.dismiss());await recovery.click();
+   assert.ok(!calls.some(c=>c.path.endsWith('/hoc_recover_to_counter')));
+   page.once('dialog',d=>d.accept());await recovery.click();
+   await page.getByText('No claimed deliveries requiring review.',{exact:true}).waitFor();
+   assert.equal(calls.filter(c=>c.path.endsWith('/hoc_recover_to_counter')).length,1);
+   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export Crossroads Books source data'}).click();
+   const file=await download;const data=JSON.parse(readFileSync(await file.path(),'utf8'));
+   assert.equal(data.basis,'earned_not_paid');assert.equal(data.sources.length,3);
+   assert.equal(data.sources.reduce((n,s)=>n+s.driverEarnedCents,0),2000);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.getByLabel('Amount ($)').fill('1.25');failWrite=true;
    await page.getByRole('button',{name:'Record cost'}).click();await page.getByText('Refresh the report before continuing.',{exact:false}).waitFor();
@@ -62,7 +86,7 @@ async function main(){
    const writes=calls.filter(c=>c.path.endsWith('/hoc_network_add_cost'));assert.equal(writes.length,2);assert.equal(writes[0].body.p_id,writes[1].body.p_id);assert.equal(costs.length,1);
    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Void',exact:true}).click();await page.locator('.metric:last-child strong').filter({hasText:/^\$3\.00$/}).waitFor();
    allowed=false;await page.getByRole('button',{name:'Refresh report'}).click();await page.locator('#login').waitFor();
-   assert.equal(await page.locator('#report').isVisible(),false);assert.equal(await page.locator('#merchants').textContent(),'');assert.deepEqual(errors,[]);
+   assert.equal(await page.locator('#report').isVisible(),false);assert.equal(await page.locator('#merchants').textContent(),'');assert.equal(await page.locator('#driver-earnings').textContent(),'');assert.equal(await page.locator('#recovery-queue').textContent(),'');assert.deepEqual(errors,[]);
    await context.close();console.log('PASS: operator permission, report, cost retry, void, revocation and layout at '+width+'px');
   }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
