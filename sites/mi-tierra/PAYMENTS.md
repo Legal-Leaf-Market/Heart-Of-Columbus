@@ -17,3 +17,11 @@ The initial amount check requires at least the recorded food subtotal plus full 
 Apply universal-payments.sql after network-operations.sql on a backed-up database in an approved maintenance window, only with no active deliveries. It intentionally aborts if an active delivery exists. Historical records remain unverified, never fabricated as paid. Deploy matching frontend and functions together, keep intake disabled while checking tenant boundaries, then enable only owner-approved merchants with verified pickup, staff credentials, route quotes, fee/tax handling and confirmed test payments. Fixture data and database tests must never run on production. Cookie Paradise still requires its checkout fee configuration; Mi Tierra POS is to be identified; other merchants require independent onboarding. No new merchant activation is implied by this code.
 
 Run the existing HOC delivery network proof using the trusted homegrown runner described in README.md; its database proof includes the five-merchant payment suite. No new hosted CI jobs are required.
+
+## Price rule on merchant tablets
+
+Each merchant row has a `price_version`. Every merchant starts on `v1`, the older $5 to $10 rule. An operator can move one merchant to `v2`, the approved rule: $6 up to 2 miles, rising to $15 at 7.5 miles, plus the $1 HOC fee. Apply `supabase/merchant-price-v2.sql` after `driver-tips.sql`. Applying it changes no price.
+
+The tablet server uses the same route lookup and price function as HOC Pay (`netlify/lib/hoc-route.mjs`, `app/delivery-pricing.mjs`), and the database checks the fee again with `hoc_driver_fee_v2`. Addresses over 7.5 miles are refused. The message says whether the address is in the closed $20 scheduled tier or beyond 10 miles.
+
+Still missing on this path: a separate tip, signed proof of payment, and a refund step. Do not collect tips through the tablet until the tip has its own field.

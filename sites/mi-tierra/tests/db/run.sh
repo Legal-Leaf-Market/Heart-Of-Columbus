@@ -42,6 +42,9 @@ done
 "$@" -v ON_ERROR_STOP=1 < supabase/weekly-scorecard.sql
 # Tips on the driver page. Proved below against the committed pilot orders.
 "$@" -v ON_ERROR_STOP=1 < supabase/driver-tips.sql
+# Price rule v2 for one merchant tablet at a time. Every merchant stays on v1 (tests roll back).
+"$@" -v ON_ERROR_STOP=1 < supabase/merchant-price-v2.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/merchant-price-v2.sql
 # Real parallel sessions, which a single transaction proof cannot show.
 bash tests/db/hoc-pay-race.sh "$@"
 # The real payment flow against these real functions, with a simulated provider.

@@ -1,9 +1,20 @@
-import {verifyDeliveryQuote} from '../../app/delivery-core.mjs';
+import {validateDeliveryAddress,verifyDeliveryQuote} from '../../app/delivery-core.mjs';
+import {priceDelivery} from '../../app/delivery-pricing.mjs';
+import {drivingMeters} from '../lib/hoc-route.mjs';
 export const config={path:'/api/merchant-delivery',rateLimit:{action:'rate_limit',aggregateBy:'ip',windowSize:60,windowLimit:30}};
 const getEnv=k=>typeof Netlify!=='undefined'?Netlify.env.get(k):process.env[k];
 const json=(status,data)=>Response.json(data,{status,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
 const fail=(status,error)=>json(status,{ok:false,error});
 const trim=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+// Price rule v2, with the same route lookup and price function as HOC Pay. The database checks it again.
+async function quoteV2(body,{env,fetchImpl,origin}){
+ const checked=validateDeliveryAddress(body);if(!checked.ok)return checked;
+ let meters;try{meters=await drivingMeters({key:env('MT_GOOGLE_ROUTES_KEY'),fetchImpl,origin,to:checked.delivery})}catch{meters=null}
+ const q=priceDelivery(meters);
+ if(!q.ok)return {ok:false,error:q.reason==='too_far'?'This address is more than 10 driving miles away, so it is outside the delivery area.':'Unable to verify delivery distance. Check the address and try again.'};
+ if(q.tier!=='on_demand')return {ok:false,error:'This address is between 7.5 and 10 driving miles away. Scheduled delivery ($'+(q.driverFeeCents/100).toFixed(2)+' driver fee) is not open yet.'};
+ return {ok:true,miles:Math.round(meters/1609.344*100)/100,driverFeeCents:q.driverFeeCents,hocFeeCents:q.hocFeeCents,totalFeeCents:q.driverFeeCents+q.hocFeeCents,delivery:{...checked.delivery,distance_meters:meters,driver_fee_cents:q.driverFeeCents,hoc_fee_cents:q.hocFeeCents,price_version:q.priceVersion}};
+}
 export async function handleMerchantDelivery(req,{env=getEnv,fetchImpl=fetch,now=Date.now()}={}){
  if(req.method!=='POST')return fail(405,'Method not allowed.');
  if(req.headers.get('origin')!==new URL(req.url).origin)return fail(403,'Not allowed.');
@@ -22,7 +33,8 @@ export async function handleMerchantDelivery(req,{env=getEnv,fetchImpl=fetch,now
   const configRes=await fetchImpl(base+'/rest/v1/rpc/hoc_merchant_config',{method:'POST',headers,body:JSON.stringify({p_merchant:body.merchant})});
   if(!configRes.ok)return fail(403,'Merchant access denied.');
   const m=await configRes.json();if(m.merchant_id!==body.merchant||!m.intake_enabled||!m.pickup_address)return fail(503,'This merchant is not activated.');
-  const quote=await verifyDeliveryQuote(body,{enabled:true},{env,fetchImpl,origin:m.pickup_address});
+  // Off by default: only a merchant whose own record says v2 gets the v2 price.
+  const quote=m.price_version==='v2'?await quoteV2(body,{env,fetchImpl,origin:m.pickup_address}):await verifyDeliveryQuote(body,{enabled:true},{env,fetchImpl,origin:m.pickup_address});
   if(!quote.ok)return fail(422,quote.error);
   const fees={miles:quote.miles,driverFeeCents:quote.driverFeeCents,hocFeeCents:quote.hocFeeCents,totalFeeCents:quote.totalFeeCents};
   if(body.action==='quote')return json(200,{ok:true,...fees});
