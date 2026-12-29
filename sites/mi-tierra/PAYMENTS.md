@@ -24,4 +24,18 @@ Each merchant row has a `price_version`. Every merchant starts on `v1`, the olde
 
 The tablet server uses the same route lookup and price function as HOC Pay (`netlify/lib/hoc-route.mjs`, `app/delivery-pricing.mjs`), and the database checks the fee again with `hoc_driver_fee_v2`. Addresses over 7.5 miles are refused. The message says whether the address is in the closed $20 scheduled tier or beyond 10 miles.
 
-Still missing on this path: a separate tip, signed proof of payment, and a refund step. Do not collect tips through the tablet until the tip has its own field.
+## Signed payment proof on merchant tablets
+
+Off for every merchant (`payment_proof` is `staff`). Apply `supabase/merchant-paid-proof.sql` after `merchant-price-v2.sql`. Real payments are locked shut by a database check. Only test payments can be confirmed, and opening real ones takes a new, separately approved migration.
+
+1. Staff enter the food price after discounts, the discount, tax and tip. The server works out the route and fees. Submitting freezes every amount for 120 minutes and creates a code such as `HOC-0123456789AB`.
+2. The tablet shows exact lines for the merchant's own draft order: driver delivery fee, $1.00 HOC software fee and driver tip, each with the code. The merchant then collects payment in Shopify.
+3. `/api/merchant-paid` reads signed notices from that one store. The request becomes paid only when the signed paid order and a signed card payment both match the frozen amounts to the cent. A staff member cannot mark it paid. An order marked paid by hand in Shopify does not count.
+4. A cancellation, or a refund of anything but food, stops an order that has not left. The tablet lists payments that need a check. After pickup the driver keeps the fee and the tip.
+5. After delivery the merchant owes the driver fee, the tip and $1.00. This is recorded and can be settled weekly with HOC Pay off.
+
+Settings, all needed: `HOC_PAID_NOTICE_ENABLED`, `HOC_PAID_NOTICE_SECRET`, `HOC_PAID_NOTICE_SHOP`, `HOC_PAID_NOTICE_MERCHANT`. One store and one merchant only. Use the store's own signing secret, never one shared between stores.
+
+Topics: `orders/paid`, `order_transactions/create`, `orders/cancelled`, `refunds/create`. Shopify signs only the body, so the headers are never used as proof.
+
+Still open before any real use: a test order from a Shopify development store to confirm the field names and topics, chargebacks, and signed refund and settlement terms. The 120 minutes is a proposed default.
