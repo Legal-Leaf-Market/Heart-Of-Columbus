@@ -4,6 +4,7 @@ import {createHash,randomBytes,randomUUID,scryptSync,timingSafeEqual} from 'node
 import {handlePay} from '../../mi-tierra/netlify/functions/hoc-pay.mjs';
 import {makeStripeSandbox} from '../../mi-tierra/netlify/lib/hoc-pay.mjs';
 import {makePayFlow} from '../../mi-tierra/netlify/lib/hoc-pay-flow.mjs';
+import {MERCHANT_RPC,makeCookie} from './cookie.mjs';
 import {stripeSimulator} from '../../mi-tierra/tests/fixtures/stripe-simulator.mjs';
 
 const SHOP='practice-kitchen',ACCOUNT='acct_practice1',HOST='a0000000-0000-4000-8000-000000000009',TIP=500,METERS=7644;
@@ -27,7 +28,7 @@ export function makePractice({pool,logins}){
   return tx(async c=>{await c.query(`select set_config('request.jwt.claim.sub',$1,true)`,[who||'']);await c.query('set local role '+(role==='service'?'service_role':'authenticated'));
    const {rows}=await c.query(`select to_jsonb(public.${name}(${list.join(',')})) as v`,values);return s.many?rows.map(r=>r.v):rows[0]?.v??null});
  }
- const service=(name,args)=>rpc('service','',name,args);
+ const service=(name,args)=>rpc('service','',name,args),cookie=makeCookie({pool,rpc,service});
  async function issue(c,user){const pair={access_token:randomBytes(32).toString('base64url'),refresh_token:randomBytes(32).toString('base64url')};
   await c.query(`insert into practice.sessions values($1,$3,'access',now()+interval '1 hour'),($2,$3,'refresh',now()+interval '12 hours')`,[digest(pair.access_token),digest(pair.refresh_token),user]);return {...pair,token_type:'bearer',expires_in:3600}}
  async function signIn(email,password){
@@ -66,7 +67,7 @@ export function makePractice({pool,logins}){
    (select e.driver_cents from mt_private.driver_earnings e where e.order_id=o.id) paid_fee_cents,
    (select coalesce(jsonb_object_agg(account,cents),'{}') from (select e.account,sum(e.cents) cents from mt_private.hoc_pay_journals j join mt_private.hoc_pay_entries e on e.journal_id=j.id where j.order_id=o.id group by 1 having sum(e.cents)<>0) x) ledger,
    (select coalesce(jsonb_agg(jsonb_build_object('driver',p3.code,'attempt',s.attempt,'at',s.seen_at) order by s.attempt,p3.code),'[]') from practice.offer_seen s join practice.people p3 on p3.user_id=s.driver_id where s.order_id=o.id) seen,d.events
-   from public.mi_tierra_orders o join public.mi_tierra_deliveries d on d.order_id=o.id left join practice.people p on p.user_id=d.assigned_driver_id order by o.created_at desc limit 10`);
+   from public.mi_tierra_orders o join public.mi_tierra_deliveries d on d.order_id=o.id left join practice.people p on p.user_id=d.assigned_driver_id where o.merchant_id='${SHOP}' order by o.created_at desc limit 10`);
   const {rows:drivers}=await pool.query(`select p.code,coalesce(s.available and s.heartbeat_at>now()-interval '2 minutes',false) online,exists(select 1 from mt_private.driver_invited i where i.email=u.email) access from practice.people p join auth.users u on u.id=p.user_id left join mt_private.driver_presence s on s.driver_id=p.user_id where p.role='driver' order by p.code`);
   return {drivers,orders:orders.map(({events,...o})=>({...o,offered_at:(events||[]).filter(e=>['assigned','rescheduled'].includes(e.event)).map(e=>e.at)}))};
  }
@@ -81,6 +82,9 @@ export function makePractice({pool,logins}){
  return async function handle(req){
   const url=new URL(req.url),path=url.pathname,post=req.method==='POST';
   if(path==='/api/driver-config')return json(req.method==='GET'?200:405,req.method==='GET'?{enabled:true,supabaseUrl:url.origin,anonKey:'practice'}:{enabled:false});
+  if(req.method==='GET'&&path==='/rest/v1/mi_tierra_orders'){
+   try{const who=await person(req);if(!who)return json(401,{error:'Sign in first.'});const shop=/^eq\.([a-z0-9-]{1,80})$/.exec(url.searchParams.get('merchant_id')||'')?.[1];if(who.role!=='merchant'||!shop)return json(404,{error:'Not found.'});return json(200,await cookie.orders(who.user_id,shop))}catch(e){console.error(path,e.code||'',e.message);return json(503,{error:'Practice records did not answer.'})}
+  }
   if(!post)return json(405,{error:'Method not allowed.'});
   const origin=req.headers.get('origin');if(origin&&origin!==url.origin)return json(403,{error:'Not allowed.'});
   const raw=await req.text();if(raw.length>20000)return json(413,{error:'Too large.'});let b;try{b=raw?JSON.parse(raw):{}}catch{}if(!b||typeof b!=='object'||Array.isArray(b))return json(400,{error:'Invalid request.'});
@@ -90,7 +94,8 @@ export function makePractice({pool,logins}){
    if(path==='/auth/v1/logout'){await pool.query('delete from practice.sessions where user_id=$1',[who.user_id]);return json(200,{})}
    if(path==='/api/practice/host'){if(who.role!=='host')return json(403,{error:'Host only.'});if(!Object.hasOwn(HOST_ACTIONS,b.action))return json(400,{error:'Invalid request.'});
     try{const extra=await HOST_ACTIONS[b.action](b);return json(200,{...extra,...await board()})}catch(e){console.error('host',b.action,e.code||'',e.message);return json(409,{error:'That step is not possible right now. Refresh and try again.'})}}
-   const name=/^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1];if(!name||who.role!=='driver'||!DRIVER_RPC.has(name))return json(404,{error:'Not found.'});
+   if(path==='/api/merchant-delivery'||path==='/api/practice/cookie'){if(who.role!=='merchant')return json(403,{error:'Merchant only.'});const r=await (path==='/api/merchant-delivery'?cookie.delivery:cookie.act)(who.user_id,b);return json(r.status,r.body)}
+   const name=/^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path)?.[1],calls={driver:DRIVER_RPC,merchant:MERCHANT_RPC}[who.role];if(!name||!calls?.has(name))return json(404,{error:'Not found.'});
    const v=await rpc('user',who.user_id,name,b);
    if(name==='mt_driver_jobs')for(const j of v??[])if(j.delivery?.status==='assigned'&&!j.delivery.driver_accepted)await pool.query('insert into practice.offer_seen(order_id,attempt,driver_id) values($1,$2,$3) on conflict do nothing',[j.id,j.delivery.attempt,who.user_id]);
    return json(200,v);

@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),http=require('node:http'),fs=require('nod
 (async()=>{
  const pg=(await import('pg')).default,{LATER,laterSql,practiceSchema}=await import('../src/schema.mjs'),{hashPassword,makePractice}=await import('../src/server.mjs');
  const pool=new pg.Pool({connectionString:process.env.PRACTICE_TEST_DB,max:12});const c=await pool.connect();await c.query('begin');await c.query(await practiceSchema());for(const [,f] of LATER)await c.query(await laterSql(f));await c.query('commit');c.release();
- const PW='made up test password',handle=makePractice({pool,logins:Object.fromEntries(['driver01','driver02','driver03','host'].map(n=>[n+'@practice.test',hashPassword(PW)]))});
+ const PW='made up test password',handle=makePractice({pool,logins:Object.fromEntries(['driver01','driver02','driver03','host','cookie'].map(n=>[n+'@practice.test',hashPassword(PW)]))});
  const dist=path.join(__dirname,'../dist'),CSP=/Content-Security-Policy = "(.+)"/.exec(fs.readFileSync(path.join(__dirname,'../netlify.toml'),'utf8'))[1],TYPES={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
  const server=http.createServer(async(q,s)=>{const u='http://localhost:'+server.address().port+q.url,p=new URL(u).pathname;
   if(/^\/(api|auth|rest)\//.test(p)){const b=[];for await(const x of q)b.push(x);const r=await handle(new Request(u,{method:q.method,headers:q.headers,...(q.method==='POST'?{body:Buffer.concat(b)}:{})}));s.writeHead(r.status,Object.fromEntries(r.headers));return s.end(Buffer.from(await r.arrayBuffer()))}
@@ -25,6 +25,15 @@ const {chromium}=require('playwright'),http=require('node:http'),fs=require('nod
   await z.getByRole('button',{name:'Delivered'}).click();await ask(z);await host.getByText('Finished by').waitFor();const card=await host.locator('#orders .card').first().innerText();for(const x of ['Driver 0'+(m+1),'$10.50 fee and $5.00 tip','$1.00'])assert.ok(card.includes(x),x);await shot(host,'host');
   for(const [i,p] of D.entries()){await p.click('[data-tab=earnings]');await p.locator('#sum').waitFor();await new Promise(r=>setTimeout(r,300));const t=await p.locator('#sum').innerText();assert.equal(t.includes('$15.50'),i===m,t)}await shot(z,'earnings');step('paid once, only the driver who finished, HOC fee $1.00');
   await host.locator('#drivers .card').nth(0).getByRole('button',{name:'Remove access'}).click();await D[0].locator('#login-view').waitFor();step('removed driver is signed out');
+  for(const [name,size] of [['cookie-phone',{width:390,height:844}],['cookie-wide',{width:1280,height:900}]]){
+   const p=await open(name,'/merchant-tablet.html?merchant=practice-cookie',size);assert.match(await p.locator('.practice-bar').innerText(),/PRACTICE ONLY/);await p.getByLabel('Email').fill('cookie@practice.test');await p.getByLabel('Password').fill(PW);await p.getByRole('button',{name:'Sign in'}).click();
+   await p.getByRole('button',{name:'Fill in a sample order'}).click();const ref=await p.locator('#intake [name=externalRef]').inputValue();await p.locator('#quote-button').click();await p.locator('#quote').getByText('Customer total $45.39',{exact:false}).waitFor();await p.locator('#submit').click();
+   const top=p.locator('#pretend .card').first();await top.getByRole('button',{name:'Customer pays',exact:true}).waitFor();const code=/HOC-[0-9A-F]{12}/.exec(await top.innerText())[0],ticket=p.locator('.ticket',{hasText:ref});
+   await ticket.getByText('Driver tip '+code+' · $5.00').waitFor();await shot(p,name+'-lines');await top.getByRole('button',{name:'Send a fake notice'}).click();await p.locator('#pretend-said').getByText('signature is wrong',{exact:false}).waitFor();
+   await top.getByRole('button',{name:'Customer pays',exact:true}).click();await ticket.getByText('Confirmed by signed Shopify notices',{exact:false}).waitFor();
+   const go=ticket.getByRole('button',{name:'Ready for pickup'});if(!await go.count())await ticket.getByRole('button',{name:/Accept/}).click();await go.click();await top.getByRole('button',{name:'Pretend driver delivers it'}).click();await top.getByText('Driver gets $10.50 fee and $5.00 tip. HOC gets $1.00.',{exact:false}).waitFor();
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' too wide');await shot(p,name+'-done');step(name+': sample order, exact lines, fake notice refused, paid, delivered');
+  }
   // The removed phone gets one refused call, which browsers log.
   const real=errors.filter(e=>!/status of (400|403|409)/.test(e));assert.deepEqual(real,[]);assert.deepEqual([...outside],[]);step('no page errors, no request left the practice site');
  }catch(e){for(const [i,x] of browser.contexts().entries())await shot(x.pages()[0],'fail'+i);throw e}

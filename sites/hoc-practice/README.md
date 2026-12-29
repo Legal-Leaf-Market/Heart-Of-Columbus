@@ -7,6 +7,15 @@
 - `host.html` makes practice orders, offers them, takes returns, removes access and shows the fee record.
 - `PRACTICE_LOGINS` holds salted password hashes. Passwords are never in this repo. Without it, nobody can sign in.
 
+## The pretend cookie shop
+
+`merchant-tablet.html?merchant=practice-cookie` is the real tablet page with a separate `cookie` login. It is a made up shop. The real Cookie Paradise record stays closed and unchanged.
+
+- `src/cookie.mjs` runs the real quote endpoint and the real payment notice reader. Distances come from a fixed list. Shopify is simulated, and its signing secret is made at random each time the server starts.
+- That login reaches only its own shop's calls and its own orders. It has no driver, host or settlement access.
+- Only the sample customer, the six sample addresses and order references that start with `TEST-` are accepted. Anything else is refused before it is saved.
+- The buttons under the tablet send a payment, a repeat, a second payment, a wrong amount, a late payment, one marked paid by hand, a fake signature, refunds and a cancellation.
+
 ## What it proves, and what it does not
 
 It proves separate logins, offers reaching three open apps, one winner, reassignment, one payday and removed access. "App got it" times mean an open driver page received the offer. **It does not prove phone notifications.** The driver page only plays a sound while it is open, and the sender for locked phone notifications is not in this repo.
