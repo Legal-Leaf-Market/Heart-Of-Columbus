@@ -39,3 +39,94 @@ body{background:var(--paper);color:var(--ink)}
 @media(max-width:540px){#chapulin-root{right:9px;width:calc(100vw - 18px);bottom:10px}.chap-launch{min-height:50px;padding:3px 11px 3px 5px}.chap-launch img{width:46px;height:36px}.chap-chat{max-height:calc(100dvh - 78px)}.chap-transcript{max-height:none}.chap-head{grid-template-columns:62px minmax(0,1fr) 36px;min-height:70px;padding:8px}.chap-avatar{width:62px;height:49px}.chap-head h2{font-size:1.32rem}.chap-chips{max-height:85px}.culture-feature{grid-template-columns:1fr;gap:6px}.culture-feature article{min-height:0}.mitierra-home .logo-mascot{width:39px}.culture-page .brand img{width:37px}.mitierra-home .hero .wrap{padding-bottom:32px}}
 @media(prefers-reduced-motion:reduce){.chap-chat,.chap-react{animation:none!important}}
 
+
+/* Responsive review: fixed replaced-element height, compact discovery grid, and launch-safe chat sizing. */
+.mitierra-home .quick .wrap{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mitierra-home .quick a{height:100%;min-width:0}
+.mitierra-home .quick a>img,.mitierra-home .quick .graphic-card{width:100%;height:auto;aspect-ratio:1.9;flex:none;object-fit:cover;display:block}
+.mitierra-home .quick .graphic-card{display:grid;place-items:center;background:#dce6b8}
+.mitierra-home .quick .graphic-card img{width:68%;height:100%;max-height:100%;object-fit:contain}
+.mitierra-home .quick-card-copy{flex:1;align-content:start;gap:5px;padding:13px 12px}
+.mitierra-home .quick-card-copy strong{font-size:clamp(1.1rem,2vw,1.65rem)}
+.mitierra-home .quick-card-copy small{display:block;grid-column:1}
+.mitierra-home .quick a:nth-child(3){border-color:#783640;background:#f4e3cf}
+.mitierra-home .quick a:nth-child(4){border-color:#496b36;background:#e9efd4}
+.mitierra-home .menu-search{margin:0 0 10px}
+.mitierra-home .menu-tabs{margin-bottom:10px}
+.mitierra-home .menu-source{margin-bottom:10px}
+.culture-page .hero-image>img:first-child{height:auto;aspect-ratio:1.55;object-fit:cover}
+.culture-page .hero-image .mascot{width:27%}
+.culture-page .hero h1{font-size:clamp(3.1rem,6vw,5.4rem)}
+.culture-page #explore{scroll-margin-top:90px}
+.explore-heading{padding-top:27px;margin-bottom:14px}
+.explore-heading h2{font-size:clamp(1.9rem,4vw,3.2rem);margin:5px 0 8px}
+.explore-heading p{margin:0}
+.culture-scope{margin:0 0 19px;font-size:.86rem;color:#435942}
+.culture-scope summary{cursor:pointer;font-weight:700;text-decoration:underline;text-underline-offset:3px;width:fit-content;min-height:32px}
+.culture-scope .scope{margin:4px 0 0}
+.culture-contrasts{margin:32px 0}
+.culture-contrasts h2{font-size:clamp(1.8rem,4vw,2.8rem)}
+.culture-page .region-head{background-image:linear-gradient(110deg,transparent 65%,rgba(255,255,255,.07))}
+.culture-page .state{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1100px){
+ .mitierra-home .board{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .mitierra-home .board li,.mitierra-home .board li:last-child{grid-template-columns:88px minmax(0,1fr);gap:5px 10px;min-height:122px;padding:10px}
+ .mitierra-home .board .menu-photo{grid-row:1/span 2;align-self:center}
+ .mitierra-home .board .dish-details,.mitierra-home .board .qty{grid-column:2}
+ .mitierra-home .board .qty{justify-self:start}
+ .mitierra-home .board b{font-size:1rem;line-height:1.2}
+}
+@media(max-width:900px){
+ .mitierra-home .quick .wrap{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ .mitierra-home .quick-card-copy{padding:8px}
+ .mitierra-home .quick-card-copy .arrow{display:none}
+ .culture-page .hero-image>img:first-child{aspect-ratio:1.65}
+}
+@media(max-width:540px){
+ .mitierra-home .quick .wrap{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .mitierra-home .quick a>img,.mitierra-home .quick .graphic-card{aspect-ratio:2.2}
+ .mitierra-home .quick-card-copy{padding:8px 9px;display:block}
+ .mitierra-home .quick-card-copy strong{font-size:1.12rem;line-height:1.15}
+ .mitierra-home .quick-card-copy small{font-size:.74rem;margin-top:4px;line-height:1.2}
+ .mitierra-home .hero .wrap{gap:12px;padding-block:16px 24px}
+ .mitierra-home .hero h1{font-size:clamp(2.65rem,10.6vw,3.8rem)}
+ .mitierra-home .say p:not(.eyebrow){margin-top:10px;font-size:.98rem}
+ .mitierra-home .hero .acts{margin-top:13px}
+ .mitierra-home .hero .acts .btn{white-space:normal;min-width:0;text-align:center;padding-inline:8px}
+ .mitierra-home .hero-guide{margin-top:5px;min-height:38px}
+ .mitierra-home .hero-guide img{width:38px;height:34px}
+ .mitierra-home .hero-photo img.hero-food{aspect-ratio:1.82}
+ .mitierra-home .hero-photo img.hero-mascot{width:93px;bottom:25px}
+ .culture-page .hero{padding-top:17px;padding-bottom:22px}
+ .culture-page .hero h1{font-size:clamp(2.65rem,10vw,3.6rem)}
+ .culture-page .hero-image>img:first-child{aspect-ratio:1.85}
+ .culture-page .brand{white-space:nowrap;font-size:1.3rem;gap:4px}
+ .culture-page .brand img{width:34px;height:34px}
+ .culture-page .back{font-size:.8rem;white-space:nowrap}
+ .culture-page .top .wrap{gap:7px}
+ .culture-page #explore{scroll-margin-top:76px}
+ .explore-heading{padding-top:18px}
+ .culture-mode{margin-top:12px}
+ #chapulin-root{left:10px;right:10px;width:auto;max-width:none}
+ #chapulin-root .chap-chat{width:min(100%,400px);max-height:calc(100dvh - 35px)}
+ .mitierra-home #chapulin-root{left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom))}
+ .mitierra-home #chapulin-root .chap-chat{max-height:calc(100dvh - 102px)}
+ #chapulin-root:has(.chap-chat:not([hidden])) .chap-launch{display:none}
+}
+@media(max-width:370px){
+ .mitierra-home .top .wrap{gap:5px;min-height:59px}
+ .mitierra-home .mark{font-size:1.26rem;gap:2px;flex-shrink:1}
+ .mitierra-home .mark small{display:none}
+ .mitierra-home .logo-mascot{width:32px;height:34px}
+ .mitierra-home .culture-link{font-size:.72rem;padding:4px 7px;min-height:36px}
+ .mitierra-home .lang,.culture-page .lang{padding:2px}
+ .mitierra-home .lang button,.culture-page .lang button{font-size:.7rem;padding:3px 5px;min-height:32px}
+ .culture-page .brand{font-size:1.12rem}
+ .culture-page .brand img{width:29px}
+ .culture-page .top .wrap{gap:4px;min-height:58px}
+ .culture-page .back{font-size:.72rem}
+ .mitierra-home .hero .acts{flex-wrap:wrap}
+ .mitierra-home .hero .acts .btn{min-height:46px}
+ .mitierra-home .quick-card-copy strong{font-size:1rem}
+}
+@media(max-width:370px){.mitierra-home .top .wrap,.culture-page .top .wrap{width:calc(100% - 18px)}}

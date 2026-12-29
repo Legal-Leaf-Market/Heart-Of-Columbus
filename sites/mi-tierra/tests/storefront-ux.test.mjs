@@ -23,3 +23,12 @@ test('home keeps owner-review labels, demo checkout and the existing cart hooks'
  assert.doesNotMatch(home,/id="brushup"/);
 });
 
+test('the four discovery tiles include culture and all use present assets',()=>{
+ const quick=home.match(/<nav class="quick"[\s\S]*?<\/nav>/)[0];
+ assert.equal([...quick.matchAll(/<a href=/g)].length,4);
+ assert.match(quick,/href="culture\.html"/);
+ assert.match(quick,/culture-heritage\.webp/);
+ assert.match(culture,/culture-heritage\.webp/);
+ assert.ok(readFileSync(new URL('../brand/culture-heritage.webp',import.meta.url)).length>1000);
+ assert.ok(culture.indexOf('class="toolbox"')<culture.indexOf('class="culture-scope"'));
+});

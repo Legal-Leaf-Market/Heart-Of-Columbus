@@ -33,3 +33,10 @@ test('all 32 places have an answer, links, and bilingual music and food',()=>{
  }
 });
 test('unknown requests explicitly admit limits',()=>assert.match(ask('what is the temperature on mars').text,/not sure/));
+test('follows a requested quantity through a later price question',()=>{
+ const r=ask('How do I order two steak tacos in Spanish?');
+ assert.equal(r.context.quantity,2);
+ const next=ask('How much is it?',{context:r.context});
+ assert.match(next.text,/\$2.69 × 2 = \$5.38/);
+ assert.match(ask('How much is one taco al pastor?',{context:r.context}).text,/\$2.69/);
+});

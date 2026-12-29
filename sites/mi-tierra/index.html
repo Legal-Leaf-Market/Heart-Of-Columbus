@@ -60,7 +60,7 @@
  .culture-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border-radius:999px;background:#f3e1a5;border:1px solid #c8b473;color:var(--ink);font-size:.86rem;font-weight:800;text-decoration:none;white-space:nowrap}.culture-link:hover{background:var(--gold)}@media(min-width:901px) and (max-width:1140px){.top nav{gap:10px;font-size:.8rem}.top .wrap{gap:10px}.mark{font-size:1.8rem}.logo-mascot{width:48px;height:48px}}@media(max-width:900px){.top .culture-link{margin-left:auto}.top .lang{margin-left:0}}@media(max-width:400px){.top .wrap{gap:5px}.culture-link{padding:5px 8px;font-size:.78rem}.lang button{padding:6px 7px;font-size:.73rem}.mark{font-size:1.5rem}.mark small{font-size:.42rem}.logo-mascot{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){.quick a{transition:none}}
 </style>
-<link rel="stylesheet" href="brand/chapulin.css">
+<link rel="stylesheet" href="brand/chapulin.css?v=3">
 </head>
 <body class="mitierra-home">
 <div class="draft"><span data-es="Borrador del sitio web para que los dueños de Mi Tierra lo revisen. Todavía no es oficial.">Draft website for the owners of Mi Tierra to review. Not official yet.</span> <a href="#owners" data-es="Qué falta">What's missing</a></div>
@@ -88,7 +88,7 @@
   <div class="say">
     <p class="eyebrow" data-es="Columbus, Indiana · Desde Central Avenue">Columbus, Indiana · Central Avenue</p>
     <h1><span data-es="Los tacos están">The tacos are</span> <span data-es="al fondo.">in the back.</span></h1>
-    <p data-es="Entra por el mercado, pasa por la carnicería y descubre la taquería. Prueba los sabores de México aquí mismo en Central Avenue.">Walk through the market, past the meat counter, and discover the taquería. A taste of Mexico right here on Central Avenue.</p>
+    <p data-es="Entra por el mercado y descubre la taquería. Prueba los sabores de México aquí mismo en Central Avenue.">Head through the market to the taquería. Discover the flavors of Mexico right here on Central Avenue.</p>
     <p class="status" id="status" hidden></p>
     <div class="acts">
       <a class="btn" href="#tacos" data-es="Ver menú y armar pedido">View menu &amp; build order</a>
@@ -101,6 +101,7 @@
 <nav class="quick" aria-label="Explore Mi Tierra"><div class="wrap">
   <a href="#tacos"><img src="brand/trompo-al-pastor.webp" alt="" width="1000" height="650" loading="lazy"><span class="quick-card-copy"><strong data-es="Al pastor y más">Al pastor &amp; more</strong><small data-es="Explora el menú">Explore the menu</small><span class="arrow" aria-hidden="true">↗</span></span></a>
   <a href="#market"><img src="brand/market.webp" alt="" width="1000" height="690" loading="lazy"><span class="quick-card-copy"><strong data-es="Mercado">Mexican market</strong><small data-es="Ingredientes para casa">Ingredients for home</small><span class="arrow" aria-hidden="true">↗</span></span></a>
+  <a href="culture.html"><img src="brand/culture-heritage.webp" alt="" width="1200" height="800" loading="lazy"><span class="quick-card-copy"><strong data-es="Explora México">Explore Mexico</strong><small data-es="Comida, música y tradiciones">Food, music &amp; traditions</small><span class="arrow" aria-hidden="true">↗</span></span></a>
   <a href="#practice"><span class="graphic-card"><img src="brand/chapulin.webp" alt="" width="220" height="220" loading="lazy"></span><span class="quick-card-copy"><strong data-es="Habla con Chapulín">Meet Chapulín</strong><small data-es="Practica cómo pedir">Practice your Spanish</small><span class="arrow" aria-hidden="true">↗</span></span></a>
 </div><p class="wrap image-note" data-es="Imágenes ilustrativas para este borrador.">Illustrative images for this draft.</p></nav>
 
@@ -112,8 +113,8 @@
       <div class="menu-toolbar">
         <p class="menu-source" data-es="Precios de referencia de fotos del menú en Yelp. Confirme los precios y la disponibilidad con Mi Tierra.">Reference prices from Yelp menu photos. Confirm today's prices and availability with Mi Tierra.</p>
         <p class="menu-photo-note" data-es="Imágenes ilustrativas; las porciones y la presentación pueden variar. Precio de tacos por pieza.">Illustrative dish images; portions and presentation may vary. Tacos priced individually.</p>
-        <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
         <label class="menu-search"><span data-es="Buscar platillo">Find a dish</span><input id="menu-search" type="search" placeholder="Tacos, horchata, asada…" autocomplete="off"></label>
+        <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
         <p id="menu-count" aria-live="polite"></p>
       </div>
       <ul class="board" id="board"></ul>
@@ -369,7 +370,7 @@ import {photoStyle} from "./app/menu-photos.mjs";
 })();
 </script>
 <script type="module" src="app/pickup.mjs?v=delivery1"></script>
-<script type="module" src="app/chapulin.mjs?v=2"></script>
+<script type="module" src="app/chapulin.mjs?v=3"></script>
 </body>
 </html>
 

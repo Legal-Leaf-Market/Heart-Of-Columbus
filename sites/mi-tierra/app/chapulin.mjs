@@ -29,7 +29,7 @@ if(root){
  root.querySelector('.chap-close').addEventListener('click',()=>close());
  root.querySelector('.chap-clear').addEventListener('click',()=>{ctx={};messages=[];setMood('welcome');refreshLabels();input.focus()});
  launch.addEventListener('click',()=>panel.hidden?open(launch):close());
- document.querySelectorAll('[data-chapulin-open],[data-chapulin-question]').forEach(b=>b.addEventListener('click',()=>{open(b);const q=b.dataset.chapulinQuestion;if(q)submit(isEs()?(b.dataset.chapulinQuestionEs||q):q)}));
+ document.querySelectorAll('[data-chapulin-open],[data-chapulin-question]').forEach(b=>b.addEventListener('click',()=>{open(b);const q=b.dataset.chapulinQuestion;if(q){const state=b.closest('.state')?.querySelector('h3')?.textContent;const mode=document.body.dataset.mode;const prompt=state&&mode==='music'?(isEs()?'Música de ':'Music of ')+state:state&&mode==='food'?(isEs()?'Comida de ':'Food of ')+state:isEs()?(b.dataset.chapulinQuestionEs||q):q;submit(prompt)}}));
  input.addEventListener('input',()=>{if(input.value.trim()&&mood!=='curious')setMood('curious')});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();close()}});
  new MutationObserver(refreshLabels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});refreshLabels();
