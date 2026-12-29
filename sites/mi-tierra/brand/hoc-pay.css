@@ -1,0 +1,41 @@
+/* HOC Pay. Same brand tokens as driver.css, used only by hoc-pay.html. */
+@font-face{font-family:Fraunces;src:url(fraunces-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--paper:#f7f2e7;--surface:#fffdf8;--ink:#17302a;--muted:#54665d;--line:#ddd5c3;--field:#7d8a80;--green:#17392b;--mint:#dfe9d8;--accent:#b4471f;--danger:#97291c;--sand:#efe7d6;--display:Fraunces,Georgia,serif;--body:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.5 var(--body);min-height:100dvh;overflow-wrap:anywhere}
+h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
+h1{font:600 1.75rem/1.2 var(--display);letter-spacing:-.01em}
+h2{font:600 1.25rem/1.25 var(--display)}
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:6px 20px;background:var(--green);color:#fff}
+.brand{font:600 1.125rem var(--display)}.brand span{font-weight:400}
+.bar .text{color:#fff}
+.test{padding:10px 20px;background:#f3d9a4;color:#3b2a06;font-size:.9375rem}
+main{max-width:640px;margin:0 auto;padding:20px 20px 48px;display:grid;gap:20px}
+#account,section{display:grid;gap:20px}#order-list,#card-list,#address-list{display:grid;gap:16px}
+.notice{padding:12px 16px;border-radius:12px;background:var(--mint)}
+.notice.bad{background:#f8e0da;color:var(--danger);font-weight:600}
+.notice:empty{display:none}
+.panel{display:grid;gap:16px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.panel form{display:grid;gap:16px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--sand);border-radius:14px}
+nav button{border-color:transparent;padding:8px}
+nav [aria-current]{background:var(--surface);border-color:var(--line)}
+button{appearance:none;min-height:48px;padding:10px 18px;border:1.5px solid var(--green);border-radius:12px;background:transparent;color:var(--green);font:600 1rem/1.25 var(--body);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;min-height:54px}
+.text{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:block;font-weight:600;font-size:.9375rem}
+input,select{display:block;width:100%;min-height:50px;margin-top:6px;padding:10px 14px;border:1.5px solid var(--field);border-radius:12px;background:#fff;color:var(--ink);font:400 1.0625rem/1.3 var(--body)}
+.check,.choice{display:flex;gap:12px;align-items:center;min-height:48px;font-weight:500}
+.check input,.choice input{flex:none;width:24px;min-height:24px;height:24px;margin:0;accent-color:var(--green)}
+fieldset{margin:0;padding:0;border:0;min-width:0}legend{padding:0;font-weight:650}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fine{font-size:.875rem;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px}
+dl{display:grid;gap:8px}dl div{display:flex;justify-content:space-between;gap:16px}dd{font-variant-numeric:tabular-nums;white-space:nowrap}
+.total{padding-top:10px;border-top:1px solid var(--line);font-weight:700;font-size:1.125rem}
+.actions{display:grid;gap:10px}
+.row button{flex:none;padding:10px 4px}

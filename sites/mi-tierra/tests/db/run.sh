@@ -19,3 +19,11 @@ done
 "$@" -v ON_ERROR_STOP=1 < tests/db/payment-preflight.sql
 "$@" -v ON_ERROR_STOP=1 < supabase/universal-payments.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/universal-payments.sql
+
+"$@" -v ON_ERROR_STOP=1 < supabase/hoc-pricing.sql
+"$@" -v ON_ERROR_STOP=1 < supabase/hoc-pay.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/hoc-pay.sql
+# Real parallel sessions, which a single transaction proof cannot show.
+bash tests/db/hoc-pay-race.sh "$@"
+# The real payment flow against these real functions, with a simulated provider.
+node tests/db/hoc-pay-flow.mjs "$@"

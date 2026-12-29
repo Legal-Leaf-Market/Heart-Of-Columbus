@@ -26,7 +26,7 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   if(!initial){pendingRenewalAt=now();onRefreshToken(pair.refresh);}
  }
  async function verify(g){
-  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':role==='merchant'?'hoc_staff_for':role==='network-operator'?'hoc_is_network_operator':'mt_is_staff'),{token:pair.access,body:role==='merchant'?JSON.stringify({p_merchant:merchant}):'{}'});assertCurrent(g);
+  const r=await send('/rest/v1/rpc/'+(role==='driver'?'mt_is_driver':role==='merchant'?'hoc_staff_for':role==='network-operator'?'hoc_is_network_operator':role==='customer'?'hoc_pay_is_customer':'mt_is_staff'),{token:pair.access,body:role==='merchant'?JSON.stringify({p_merchant:merchant}):'{}'});assertCurrent(g);
   if(r.status===401||r.status===403)lock(g,'Staff session expired or access removed. Please sign in again.');
   if(!r.ok)throw fail('Staff verification temporarily unavailable.');
   const allowed=await r.json();assertCurrent(g);
@@ -91,10 +91,17 @@ export function createStaffSession({supabaseUrl,anonKey,fetchImpl=fetch,now=Date
   const r=await fetchImpl('/api/merchant-delivery',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({...payload,merchant}),cache:'no-store',signal:AbortSignal.timeout(20000)});
   assertCurrent(g);if(r.status===401||r.status===403)lock(g,'Merchant session expired or access removed.');const value=await r.json();assertCurrent(g);if(!r.ok)throw fail(value.error||'Delivery request failed.');return value;
  }
+ // Customer payment steps. Errors keep the server's fixed wording and its kind.
+ async function payRequest(payload){
+  if(role!=='customer')throw fail('Customer sign-in required.');
+  const g=generation,token=await ensure();assertCurrent(g);
+  const r=await fetchImpl('/api/hoc-pay',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(60000)});
+  assertCurrent(g);if(r.status===401)lock(g,'Please sign in again.');const value=await r.json();assertCurrent(g);if(!r.ok)throw Object.assign(fail(value.error||'Payment request failed.'),{kind:value.kind});return value;
+ }
  function signOut(){
   const access=pair?.access;clear();
   // Local-device logout only; discard memory immediately, even offline.
   if(access)void send('/auth/v1/logout?scope=local',{token:access}).catch(()=>{});
  }
- return {signIn,resume,request,merchantIntake,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation},get lastRenewedAt(){return lastRenewedAt}};
+ return {signIn,resume,request,merchantIntake,payRequest,signOut,renew:()=>ensure(true).then(()=>true),get active(){return !!pair},get generation(){return generation},get lastRenewedAt(){return lastRenewedAt}};
 }
