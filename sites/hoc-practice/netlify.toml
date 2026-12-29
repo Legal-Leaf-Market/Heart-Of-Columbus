@@ -1,0 +1,15 @@
+# PRACTICE SITE ONLY. Never connect a live key, a real database or a real domain to it.
+[build]
+  publish = "dist"
+  command = "npm install && node build.mjs"
+[functions]
+  directory = "netlify/functions"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Content-Type-Options = "nosniff"
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    Permissions-Policy = "geolocation=(self), camera=(), microphone=(), payment=()"

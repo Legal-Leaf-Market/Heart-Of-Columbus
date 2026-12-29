@@ -1,0 +1,1 @@
+{"name":"hoc-practice","private":true,"type":"module","dependencies":{"@netlify/database":"2.0.6"},"devDependencies":{"pg":"8.23.1"}}
