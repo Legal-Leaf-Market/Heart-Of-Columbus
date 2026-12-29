@@ -15,7 +15,7 @@ The owner decided this on December 29, 2026:
 - The **customer** pays a flat $1 HOC software fee. It is its own line at checkout, on top of items, tax, delivery and any tip.
 - It is charged **once per order**, whoever drives. Never per item, driver, assignment or retry.
 - HOC takes **no commission** from item sales, and no item money pays the $1.
-- Do not advertise that a merchant keeps 100% after costs. Card processing fees, tax, refunds and other real costs still apply, and who pays the processing fee is still open.
+- Do not advertise that a merchant keeps 100% after costs. Card processing fees, tax, refunds and other real costs still apply. See the proposed defaults below.
 
 The money stays in separate buckets: items, tax, delivery, tip and the HOC fee. Existing rules for when the $1 counts as earned, and for refunds, are unchanged.
 
@@ -58,9 +58,19 @@ Every saved assignment, funding, refund and settlement record must match this or
 - Assignment, refund and settlement all lock the same order row first, and use the database clock.
 - Race tests with two real sessions: two settlements at once, a refund against a handoff, and one piece of evidence used for two orders.
 
-## Owner decisions needed
+## Proposed pilot defaults
 
-1. **Overflow money:** how does a merchant send HOC the delivery fee and tip, and what proves it arrived?
-2. **Refunds after delivery:** who pays, and does the driver keep the fee and tip?
-3. **Merchant driver tips:** what must a merchant show to prove its driver got the tip?
-4. **Card processing fees:** who pays them, including the part on the delivery fee, tip and $1?
+The owner approved these on December 29, 2026 for **draft code and tests only**. They are not signed merchant terms, legal or tax advice, or permission to take live payments. The first four still need lawyer, accountant and merchant review. The rules are in `app/pilot-defaults.mjs` and nothing uses them.
+
+1. **Who delivers:** HOC drivers only in January. Later, an HOC driver covers for a merchant only after HOC has verified receipt of that order's delivery fee and tip.
+2. **Refund after delivery:** the documented cause decides who pays. The customer is not kept waiting while that is settled. A completed driver keeps the fee and tip. Suspicion changes nothing. Only fraud confirmed by a named reviewer can be recovered, and a person must act on it.
+3. **Merchant driver tips:** the route stays closed until the merchant has signed a commitment and last month's tip report has been checked. In the first month, a checked practice report with no orders counts.
+4. **Card processing fees:** the merchant pays only with a written agreement. Each order is reconciled to the actual fee. A missing fee is shown as missing, never estimated. HOC takes no commission or hidden deduction.
+5. **Payments:** merchant owned payments first, after every readiness check. HOC Pay is sandbox only. Passing every check means ready for the owner to decide, never switched on.
+
+### Still open
+
+- Does the customer's $1 come back in a full refund after delivery when the merchant caused the problem? The draft makes the merchant cover the refund and leaves HOC's fee in place.
+- How does HOC pay a merchant back when HOC caused the problem and the refund is more than the fees HOC received?
+- How long does a customer wait for a refund, and who approves it?
+- Who reviews suspected fraud, and what can a driver appeal?
