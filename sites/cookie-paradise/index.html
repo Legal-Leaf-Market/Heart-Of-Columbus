@@ -260,7 +260,8 @@
   .toast.on { opacity: 1; transform: translateX(-50%); }
 </style>
 </head>
-<body>
+<body data-hoc-storefront="cookie-paradise-llc">
+<script src="/js/attribution.js?v=__HOC_ATTR_VERSION__"></script>
 
 <div class="draft"><b>Draft website</b> for Cookie Paradise to review, built by Heart of Columbus. Not live yet. <a href="pitch.html">Your Founders Club sheet</a></div>
 
@@ -330,7 +331,7 @@
       <h3>Thanksgiving cookie boxes are open for preorder</h3>
       <p>8 cookies for $25 or 12 for $35, in <span class="flav">Maple Pecan, Sugar Cream, Carrot Cake and Chocolate Chip</span>. Pick up Wednesday, November 25, 9 AM to 6 PM at the trailer.</p>
     </div>
-    <a class="btn light" href="https://cookieparadise.co/pages/thanksgiving-cookie-boxes" target="_blank" rel="noopener">Preorder a box</a>
+    <a class="btn light" href="https://cookieparadise.co/pages/thanksgiving-cookie-boxes" target="_blank" rel="noopener" data-hoc="cookie-paradise-llc|order">Preorder a box</a>
   </div>
 </section>
 
@@ -342,7 +343,7 @@
         <h2>Order your favorites</h2>
         <p class="sub">Straight from the Cookie Paradise shop, so prices and stock come from the shop&rsquo;s catalog. Confirm final totals and availability at checkout. Mix and match as you go.</p>
       </div>
-      <a class="btn ghost sm" href="https://cookieparadise.co/collections/all" target="_blank" rel="noopener">Full shop on cookieparadise.co</a>
+      <a class="btn ghost sm" href="https://cookieparadise.co/collections/all" target="_blank" rel="noopener" data-hoc="cookie-paradise-llc|shop">Full shop on cookieparadise.co</a>
     </div>
     <div class="grid" data-menu aria-live="polite">
       <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
@@ -381,7 +382,7 @@
           <div><span class="ic" aria-hidden="true">🎁</span><span><b>Cookie favors</b><p>Send guests home with a sweet thank you. Ask about individually packaged cookies for place settings or welcome bags.</p></span></div>
           <div><span class="ic" aria-hidden="true">🚚</span><span><b>The trailer at your party</b><p>Ask if the yellow cookie trailer can come to your venue for an outdoor celebration.</p></span></div>
         </div>
-        <a class="btn" href="https://cookieparadise.co/pages/weddings-private-parties" target="_blank" rel="noopener">Request an event quote</a><p><a href="https://cookieparadise.co/pages/corporate-catering">Corporate catering</a> · <a href="https://cookieparadise.co/pages/corporate-gifts">Corporate gift boxes</a></p>
+        <a class="btn" href="https://cookieparadise.co/pages/weddings-private-parties" target="_blank" rel="noopener" data-hoc="cookie-paradise-llc|website">Request an event quote</a><p><a href="https://cookieparadise.co/pages/corporate-catering" data-hoc="cookie-paradise-llc|website">Corporate catering</a> · <a href="https://cookieparadise.co/pages/corporate-gifts" data-hoc="cookie-paradise-llc|website">Corporate gift boxes</a></p>
       </div>
       <aside class="cater">
         <span class="award">Winner, Taste of Columbus 2025</span>
@@ -394,7 +395,7 @@
           <li>Bartholomew County Historical Society</li>
           <li>Jewell-Rittman Funeral Services</li>
         </ul>
-        <a class="btn light sm" href="https://cookieparadise.co/pages/corporate-catering" target="_blank" rel="noopener">Plan the cookie part</a>
+        <a class="btn light sm" href="https://cookieparadise.co/pages/corporate-catering" target="_blank" rel="noopener" data-hoc="cookie-paradise-llc|website">Plan the cookie part</a>
         <p class="fine" style="margin-top:12px">Or call <a href="tel:+18125089675">812-508-9675</a> with your date and headcount.</p>
       </aside>
     </div>
@@ -537,13 +538,13 @@
     menu.innerHTML = ITEMS.map(function (it, i) {
       var vs = it.variants.filter(function (v) { return v.available; });
       return '<article class="cookie"><div class="ph"><img src="' + esc(it.image) + '" alt="' + esc(it.title) + '" loading="lazy"></div><div class="b">' +
-        '<h3><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a></h3>' +
+        '<h3><a data-hoc="' + SLUG + '|shop" href="' + esc(window.HoCAttribution ? window.HoCAttribution.storefrontUrl(it.url, SLUG, 'shop') : it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a></h3>' +
         '<p class="price" style="margin:0">' + (vs.length > 1 ? 'From ' : '') + money(Math.min.apply(null, vs.map(function (v) { return v.price; }))) + (vs.length > 1 ? '' : ' each') + '</p>' +
         (vs.length > 1 ? '<select data-v="' + i + '" aria-label="Choose an option for ' + esc(it.title) + '">' + vs.map(function (v) { return '<option value="' + esc(v.id) + '">' + esc(v.title) + ', ' + money(v.price) + '</option>'; }).join('') + '</select>' : '') +
         '<button type="button" class="btn sm" data-add="' + i + '">Add to order</button></div></article>';
     }).join('');
   }).catch(function () {
-    menu.innerHTML = '<p class="empty" style="grid-column:1/-1">The menu loads from the Cookie Paradise shop. <a href="' + SHOP + '/collections/all" target="_blank" rel="noopener">See today&rsquo;s cookies on cookieparadise.co</a>.</p>';
+    menu.innerHTML = '<p class="empty" style="grid-column:1/-1">The menu loads from the Cookie Paradise shop. <a data-hoc="' + SLUG + '|shop" href="' + SHOP + '/collections/all" target="_blank" rel="noopener">See today&rsquo;s cookies on cookieparadise.co</a>.</p>';
   });
   menu.addEventListener('click', function (e) {
     var b = e.target.closest('[data-add]'); if (!b) return;
@@ -574,7 +575,7 @@
 
   // ---------- Drawer ----------
   var dlg = $('[data-cart]');
-  var mode = 'cart';
+  var mode = 'cart', checkoutClick = null, checkoutCounted = false;
   function render() {
     var ls = lines(), sub = ls.reduce(function (a, l) { return a + l.price * l.qty; }, 0);
     var body = $('[data-lines]', dlg), foot = $('[data-foot]', dlg);
@@ -600,19 +601,32 @@
         '<button class="btn ghost sm" type="button" data-mode="cart">Back</button></form>';
       return;
     }
+    checkoutClick = window.HoCAttribution && window.HoCAttribution.enabled(SLUG) ? window.HoCAttribution.visitId() : null;
+    checkoutCounted = false;
     foot.innerHTML = '<div class="total"><span>Subtotal</span><span>' + money(sub) + '</span></div>' +
-      '<a class="btn" data-checkout href="' + checkoutUrl(ls) + '" target="_blank" rel="noopener">Continue to Cookie Paradise cart</a>' +
+      '<a class="btn" data-checkout href="' + esc(checkoutUrl(ls)) + '" target="_blank" rel="noopener">Continue to Cookie Paradise cart</a>' +
       '<p class="fine" style="margin:0;text-align:center">Choose an available fulfillment method at checkout. You pay Cookie Paradise directly. HOC delivery is not active.</p>' +
       '<p class="or">or</p>' +
       '<button type="button" class="btn ghost" data-mode="demo">Reserve for pickup, pay at the window <span class="demo-tag">Demo</span></button>';
   }
   function checkoutUrl(ls) {
-    return SHOP + '/cart/' + ls.map(function (l) { return encodeURIComponent(l.id) + ':' + l.qty; }).join(',') + '?storefront=true&ref=heartofcolumbus';
+    var tracking = window.HoCAttribution;
+    if (!tracking) return SHOP + '/collections/all';
+    var url = new URL(tracking.shopifyUrl(SHOP, ls.map(function (l) { return { variantId: l.id, qty: l.qty }; }), false, checkoutClick, !checkoutClick));
+    url.searchParams.set('storefront', 'true');
+    return url.toString();
   }
   function open() { mode = 'cart'; render(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
   function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); if (mode === 'done') mode = 'cart'; }
   $$('[data-open-cart]').forEach(function (b) { b.addEventListener('click', open); });
+  function trackCheckout(e) {
+    if (!e.target.closest('[data-checkout]') || (e.type === 'auxclick' && e.button !== 1) || !checkoutClick || checkoutCounted) return;
+    var ls = lines();
+    checkoutCounted = window.HoCAttribution.beacon(SLUG, 'cart', {click:checkoutClick,ids:ls.map(function(l){return String(l.id);}),items:ls.reduce(function(a,l){return a+l.qty;},0),total:ls.reduce(function(a,l){return a+l.price*l.qty;},0)});
+  }
+  dlg.addEventListener('auxclick', trackCheckout);
   dlg.addEventListener('click', function (e) {
+    trackCheckout(e);
     if (e.target === dlg || e.target.closest('[data-close]')) { close(); return; }
     var m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; render(); return; }
     var q = e.target.closest('[data-q]');

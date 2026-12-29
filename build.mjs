@@ -201,7 +201,7 @@ for (const slug of DRAFTS) {
     if (!html.includes(ROBOTS_META)) { console.error(`Draft sites/${slug}/${f} has no noindex meta`); process.exit(1); }
     const hits = dashes(html);
     if (hits.length) { console.error(`Visible dash in sites/${slug}/${f}: "${hits[0]}"`); process.exit(1); }
-    await writeFile(new URL(f, dest), html);
+    await writeFile(new URL(f, dest), html.replaceAll('__HOC_ATTR_VERSION__', assets['attribution.js']));
   }
   // Graphics the draft points at: img/ (owner photos), brand/ (logos, icons,
   // artwork), motion/ (a draft's own animation CSS and JS), audio/ (its

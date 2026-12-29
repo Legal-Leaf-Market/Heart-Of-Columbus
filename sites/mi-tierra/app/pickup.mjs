@@ -44,6 +44,8 @@ form.addEventListener('submit',async e=>{
       const data=Object.fromEntries(new FormData(form));
       const response=await fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...data,requestId,confirmedDeliveryFeeCents:quote?.totalFeeCents,items:cart.items.map(({id,qty})=>({id,qty})),onion:cart.onion,pickupTime:when})});
       const x=await response.json();if(!response.ok||!x.ok)throw Error(x.error||tr('Please call Mi Tierra.','Llame a Mi Tierra.'));
+      // Accepted native request, not payment or a confirmed conversion. Demo requests never report.
+      window.HoCAttribution?.beacon('mi-tierra','order');
       result.textContent=tr('Request received. Order #','Solicitud recibida. Pedido #')+x.orderNumber+(deliverySelected()?tr('. Await payment instructions from Mi Tierra. Delivery is not confirmed until the restaurant verifies payment.','. Espere las instrucciones de pago de Mi Tierra. La entrega no se confirma hasta verificar el pago.'):tr('. Wait for confirmation. Pay at pickup.','. Espere la confirmación. Pague al recoger.'));
     }else if(deliverySelected()){
       const sample=newDeliveryDemo({items:cart.items,dropoff:$('#delivery-dropoff').value,when});writeDeliveryDemo([sample,...readDeliveryDemo()]);
