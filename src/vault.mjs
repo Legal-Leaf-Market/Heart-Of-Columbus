@@ -16,7 +16,9 @@ export function seal(text, secret = process.env.HOC_ADMIN_KEY || '') {
 
 export function open(sealed, secret = process.env.HOC_ADMIN_KEY || '') {
   const [iv, tag, body] = String(sealed || '').split('.').map((s) => Buffer.from(s, 'base64url'));
-  const d = createDecipheriv('aes-256-gcm', keyFrom(secret), iv);
+  // A shorter tag is far easier to forge, and Node accepts one unless told the length.
+  if (iv?.length !== 12 || tag?.length !== 16 || !body) throw new Error('sealed value is damaged');
+  const d = createDecipheriv('aes-256-gcm', keyFrom(secret), iv, { authTagLength: 16 });
   d.setAuthTag(tag);
   return Buffer.concat([d.update(body), d.final()]).toString('utf8');
 }
