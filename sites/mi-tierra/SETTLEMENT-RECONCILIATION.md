@@ -1,0 +1,17 @@
+# Settlement evidence adapter (draft, no posting)
+
+This is a read-only projection of authenticated source evidence for the existing ERP, not a new general ledger, tax engine, processor or payroll system. The output explicitly sets postingEligible=false. No accounts are provisioned; no funds are sent.
+
+## Distinct events
+1. An immutable server-generated quote identifies the delivery fee, optional tip, platform fee and version separately. This adapter checks whole cents and pilot fee bounds only; it does not validate distance, eligibility, sales tax or quote authenticity. That remains upstream.
+2. A merchant-verified paid receipt or a verified connected-account payment establishes collection. It does not establish receipt of HOC funds, earned platform revenue or driver payment.
+3. A verified processor fee credit or allocated merchant remittance establishes that amount of funds evidence. Processor balance credit is not a bank deposit. The ERP's bank and settlement reconciliation must match deposits, processor deductions and aggregate remittance splits.
+4. A verified completed delivery identifies the earning driver. The suggested operational projection separates driver fees and tips from the $1 earned platform fee. Before completion, they are unallocated/deferred in this report. Actual recognition/payable timing, cancellations, tax treatment and principal/agent classification require professional review.
+5. A matched driver payout reduces the specific driver fee/tip components, never assumed from a bank balance or merchant receipt. Verified payout evidence is an input, not an instruction to pay.
+6. Refunds, disputes, fee deductions, adjustments and mismatch cases enter manual review. They do not produce automatic reversals or withhold earned tips. Approved correction policy and the ERP's existing closed-period correction mechanisms remain required.
+
+The same-source-reference convention carries delivery UUID, merchant dimension, quote version, driver UUID, and evidence IDs. No customer names, addresses, card data or private accounting implementation are included. An allocation ID is unique within a batch; further durable global uniqueness, signed provider/merchant evidence, atomic reconciliation and genuine bank proof are required before any import. An allocation status alone is not authentication. The batch is rejected for duplicate source or allocation IDs. This intentionally does not post journal entries or model cash balances. Monetary limits are defensive pilot bounds, not a replacement for quote or merchant policy.
+
+## Test and next steps
+Run node --test tests/settlement-reconciliation.test.mjs. Synthetic tests cover merchant vs processor evidence, pre-completion deferral, separate driver payables/tips, zero tips, stale quotes, duplicate/mismatched evidence, cross-driver payouts, overpayments, and refund/dispute exceptions.
+Integrate only after the shared #252/#256 quote, collection, delivery and receipt schema is settled. Map source records to the existing ERP in its private environment, with approved chart of accounts, account/tenant scope and immutable event-specific keys. Reuse its established double-entry, idempotent posting, bank matching, period-close and contractor workflows. Run end-to-end synthetic journal and bank matching tests in an isolated tenant before considering real posting. No migration, payment, driver activation, or production deployment is authorized by this PR.
