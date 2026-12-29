@@ -7,6 +7,7 @@ import {makePayFlow} from '../../netlify/lib/hoc-pay-flow.mjs';
 import {handlePay} from '../../netlify/functions/hoc-pay.mjs';
 import {reconcileSettlementBatch} from '../../app/settlement-reconciliation.mjs';
 import {paymentAllocation} from '../../app/merchant-dispatch-policy.mjs';
+import {refundAfterDelivery,routeBlocks} from '../../app/pilot-defaults.mjs';
 import {freezeTerms,recordFulfillment,settle} from '../../app/fulfillment-mode.mjs';
 import {milestone,scorecard} from '../../app/weekly-scorecard.mjs';
 import {stripeSimulator} from '../fixtures/stripe-simulator.mjs';
@@ -99,7 +100,10 @@ await proof('draft driver type rules give the same money as the real ledger, onc
   const t=freezeTerms({...id,policy:sql(`select dispatch_mode from mt_private.hoc_merchants where slug='${s.slug}'`),productClass:'ordinary',itemCents:q.food_cents,taxCents:q.tax_cents,deliveryCents:q.driver_fee_cents,tipCents:q.tip_cents,platformFeeCents:q.hoc_fee_cents});let h=[];
   for(let attempt=1;attempt<=(s.at||1);attempt++)h=recordFulfillment(t,h,{attempt,mode:'HOC_DRIVER',now:attempt,paidVerified:true,refunds});
   const r=settle(t,h,{...id,status:'completed',attempt:s.at||1,driverId:s.driver,driverMerchantId:null,evidenceId:'handoff-'+s.order,completedAt:99},{existing:null,refunds}),b=books(s.order);
-  assert.deepEqual([r.hocPlatformCents,r.hocDriverFeeCents,r.hocDriverTipCents],[-b.hoc_fee_revenue,-b.driver_payable,0-(b.driver_tip_payable??0)]);assert.equal(t.totalCents,s.pi.amount);assert.equal(t.totalCents-s.pi.application_fee_amount,r.merchantItemCents+r.merchantTaxCents,'every item and tax cent stays on the merchant account, before processing fees');}
+  assert.deepEqual([r.hocPlatformCents,r.hocDriverFeeCents,r.hocDriverTipCents],[-b.hoc_fee_revenue,-b.driver_payable,0-(b.driver_tip_payable??0)]);assert.equal(t.totalCents,s.pi.amount);assert.equal(t.totalCents-s.pi.application_fee_amount,r.merchantItemCents+r.merchantTaxCents,'every item and tax cent stays on the merchant account, before processing fees');
+  // Proposed pilot defaults against the same real records.
+  assert.deepEqual(routeBlocks(t.policy,{merchantId:s.slug,today:'2027-01'}),[],'every pilot merchant is on the January route');
+  for(const cause of ['items','delivery','platform','unknown'])assert.equal(refundAfterDelivery(t,r,{refundCents:t.totalCents,alreadyRefundedCents:0,feeAlreadyReturnedCents:0,cause,causeEvidenceId:'case-1'}).driverKeepsCents,-b.driver_payable-(b.driver_tip_payable??0),'a refund never touches what the ledger owes the driver');}
 });
 await proof('tip refund at one merchant leaves the other four untouched',async()=>{
  const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
