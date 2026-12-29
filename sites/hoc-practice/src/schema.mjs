@@ -8,8 +8,12 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
 alter default privileges in schema public grant all on tables to service_role;alter default privileges in schema public grant usage,select on sequences to service_role;
 `;
+const read=u=>readFile(new URL(u,import.meta.url),'utf8'),plain=s=>s.replace(/^(begin|commit);[ \t]*$/gm,'');
+// Changes made after the first upload. The first file is already applied, so it must never change.
+export const LATER=[['20261229160000_driver_tips','driver-tips']];
+export const laterSql=f=>read(`../../mi-tierra/supabase/${f}.sql`).then(plain);
 export async function practiceSchema(){
- const read=u=>readFile(new URL(u,import.meta.url),'utf8'),parts=[AUTH];
- for(const f of FILES)parts.push(`-- ${f}.sql\n`+(await read(`../../mi-tierra/supabase/${f}.sql`)).replace(/^(begin|commit);[ \t]*$/gm,''));
+ const parts=[AUTH];
+ for(const f of FILES)parts.push(`-- ${f}.sql\n`+plain(await read(`../../mi-tierra/supabase/${f}.sql`)));
  return [...parts,await read('./practice.sql')].join('\n');
 }

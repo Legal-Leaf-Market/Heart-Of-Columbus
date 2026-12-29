@@ -31,4 +31,4 @@ Ask the owner before deleting the project and its database after the rehearsal.
 
 ## Found by the first run
 
-The driver page says "your pay, with tip" and "tips included", but it shows the delivery fee only: $10.50 on an order where the fee record correctly owes the driver $15.50. The tip must reach the driver page, or the wording must change, before any driver relies on it.
+The driver page said "with tip" but showed the delivery fee only. Fixed by `supabase/driver-tips.sql` and the matching page change, which this site now uses.

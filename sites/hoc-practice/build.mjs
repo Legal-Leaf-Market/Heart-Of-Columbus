@@ -1,5 +1,5 @@
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
-import {practiceSchema} from './src/schema.mjs';
+import {LATER,laterSql,practiceSchema} from './src/schema.mjs';
 process.chdir(new URL('.',import.meta.url).pathname);
 const APP='../mi-tierra/',BAR='<p class="practice-bar">PRACTICE ONLY. No real orders or money.</p>';
 await rm('dist',{recursive:true,force:true});await mkdir('dist/app',{recursive:true});
@@ -11,3 +11,4 @@ await writeFile('dist/driver-app-release.json','{}');
 for(const f of ['staff-session','delivery-core','pickup-core','driver','driver-ops-core','driver-trip-core','driver-gps-source','driver-vault','driver-ui','menu-data'])await cp(APP+`app/${f}.mjs`,`dist/app/${f}.mjs`);
 // The app's own migrations and the invented people, as one migration for the practice database.
 await mkdir('netlify/database/migrations',{recursive:true});await writeFile('netlify/database/migrations/20261229000000_practice.sql',await practiceSchema());
+for(const [name,f] of LATER)await writeFile(`netlify/database/migrations/${name}.sql`,await laterSql(f));

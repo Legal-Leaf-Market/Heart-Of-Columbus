@@ -1,8 +1,8 @@
 // Runs the rehearsal in four real browser windows against a throwaway database.
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
- const pg=(await import('pg')).default,{practiceSchema}=await import('../src/schema.mjs'),{hashPassword,makePractice}=await import('../src/server.mjs');
- const pool=new pg.Pool({connectionString:process.env.PRACTICE_TEST_DB,max:12});const c=await pool.connect();await c.query('begin');await c.query(await practiceSchema());await c.query('commit');c.release();
+ const pg=(await import('pg')).default,{LATER,laterSql,practiceSchema}=await import('../src/schema.mjs'),{hashPassword,makePractice}=await import('../src/server.mjs');
+ const pool=new pg.Pool({connectionString:process.env.PRACTICE_TEST_DB,max:12});const c=await pool.connect();await c.query('begin');await c.query(await practiceSchema());for(const [,f] of LATER)await c.query(await laterSql(f));await c.query('commit');c.release();
  const PW='made up test password',handle=makePractice({pool,logins:Object.fromEntries(['driver01','driver02','driver03','host'].map(n=>[n+'@practice.test',hashPassword(PW)]))});
  const dist=path.join(__dirname,'../dist'),CSP=/Content-Security-Policy = "(.+)"/.exec(fs.readFileSync(path.join(__dirname,'../netlify.toml'),'utf8'))[1],TYPES={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
  const server=http.createServer(async(q,s)=>{const u='http://localhost:'+server.address().port+q.url,p=new URL(u).pathname;
@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),http=require('node:http'),fs=require('nod
   await w.getByLabel('Recipient unavailable').check();await w.getByRole('button',{name:'Start the return'}).click();await host.getByRole('button',{name:'It is back at the counter'}).click();await host.getByRole('button',{name:'Offer again'}).click();
   const m=(n+1)%3,z=D[m];await z.getByRole('button',{name:/^Accept/}).first().click();await host.getByText('Accepted by driver 0'+(m+1)).waitFor();await z.getByRole('button',{name:'I have the order'}).click();await ask(z);await new Promise(r=>setTimeout(r,4500));assert.ok(!(await w.locator('#jobs').innerText()).includes('Practice Lane'));step('returned and given to another driver, first one is locked out');
   await z.getByRole('button',{name:'Delivered'}).click();await ask(z);await host.getByText('Finished by').waitFor();const card=await host.locator('#orders .card').first().innerText();for(const x of ['Driver 0'+(m+1),'$10.50 fee and $5.00 tip','$1.00'])assert.ok(card.includes(x),x);await shot(host,'host');
-  for(const [i,p] of D.entries()){await p.click('[data-tab=earnings]');await p.locator('#sum').waitFor();await new Promise(r=>setTimeout(r,300));const t=await p.locator('#sum').innerText();assert.equal(t.includes('$10.50'),i===m,t)}await shot(z,'earnings');step('paid once, only the driver who finished, HOC fee $1.00');
+  for(const [i,p] of D.entries()){await p.click('[data-tab=earnings]');await p.locator('#sum').waitFor();await new Promise(r=>setTimeout(r,300));const t=await p.locator('#sum').innerText();assert.equal(t.includes('$15.50'),i===m,t)}await shot(z,'earnings');step('paid once, only the driver who finished, HOC fee $1.00');
   await host.locator('#drivers .card').nth(0).getByRole('button',{name:'Remove access'}).click();await D[0].locator('#login-view').waitFor();step('removed driver is signed out');
   // The removed phone gets one refused call, which browsers log.
   const real=errors.filter(e=>!/status of (400|403|409)/.test(e));assert.deepEqual(real,[]);assert.deepEqual([...outside],[]);step('no page errors, no request left the practice site');
