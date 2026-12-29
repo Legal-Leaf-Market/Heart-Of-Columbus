@@ -7,6 +7,7 @@ import {makePayFlow} from '../../netlify/lib/hoc-pay-flow.mjs';
 import {handlePay} from '../../netlify/functions/hoc-pay.mjs';
 import {reconcileSettlementBatch} from '../../app/settlement-reconciliation.mjs';
 import {paymentAllocation} from '../../app/merchant-dispatch-policy.mjs';
+import {freezeTerms,recordFulfillment,settle} from '../../app/fulfillment-mode.mjs';
 import {milestone,scorecard} from '../../app/weekly-scorecard.mjs';
 import {stripeSimulator} from '../fixtures/stripe-simulator.mjs';
 const [cmd,...base]=process.argv.slice(2);
@@ -93,6 +94,13 @@ await proof('settlement evidence built from these records matches the ledger',as
   return {...c,quote:{currency:'USD',version:d.price_version,...f},collection:{...c,...f,quoteVersion:d.price_version,evidenceId:d.payment_attempt_id,adapter:'stripe_direct',status:'verified_paid'},delivery:{...c,driverId:s.driver,evidenceId:'handoff-'+s.order,status:'completed'},receipts:[{...c,allocationId:'fee-'+d.payment_attempt_id,evidenceId:s.pi.latest_charge.application_fee,status:'verified',kind:'stripe_fee_credit',cents:s.pi.application_fee_amount}]}}));
  for(const r of out){const s=at(r.merchantId),b=books(s.order);assert.deepEqual([r.status,r.driverFeePayableCents,r.tipPayableCents,r.earnedPlatformFeeCents,r.unremittedAllocationCents,r.postingEligible],['completed',0-b.driver_payable,0-(b.driver_tip_payable??0),0-b.hoc_fee_revenue,0,false])}
 });
+await proof('draft driver type rules give the same money as the real ledger, once, for the final driver',async()=>{
+ for(const s of SHOPS){const q=JSON.parse(sql(`select to_jsonb(q) from mt_private.hoc_pay_quotes q where order_id='${s.order}'`)),id={orderId:s.order,merchantId:s.slug,quoteVersion:'v2'},refunds={...id,tipRefundedCents:0,otherRefundedCents:0,feeReturnedCents:0,remittanceReturnedCents:0};
+  const t=freezeTerms({...id,policy:sql(`select dispatch_mode from mt_private.hoc_merchants where slug='${s.slug}'`),productClass:'ordinary',itemCents:q.food_cents,taxCents:q.tax_cents,deliveryCents:q.driver_fee_cents,tipCents:q.tip_cents,platformFeeCents:q.hoc_fee_cents});let h=[];
+  for(let attempt=1;attempt<=(s.at||1);attempt++)h=recordFulfillment(t,h,{attempt,mode:'HOC_DRIVER',now:attempt,paidVerified:true,refunds});
+  const r=settle(t,h,{...id,status:'completed',attempt:s.at||1,driverId:s.driver,driverMerchantId:null,evidenceId:'handoff-'+s.order,completedAt:99},{existing:null,refunds}),b=books(s.order);
+  assert.deepEqual([r.hocPlatformCents,r.hocDriverFeeCents,r.hocDriverTipCents],[-b.hoc_fee_revenue,-b.driver_payable,0-(b.driver_tip_payable??0)]);assert.equal(t.totalCents,s.pi.amount);assert.equal(t.totalCents-s.pi.application_fee_amount,r.merchantItemCents+r.merchantTaxCents,'every item and tax cent stays on the merchant account, before processing fees');}
+});
 await proof('tip refund at one merchant leaves the other four untouched',async()=>{
  const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
  assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
@@ -108,7 +116,7 @@ await proof('weekly scorecard: sandbox orders are never counted as real ones',as
 });
 await proof('weekly scorecard: a register paid order is real, and the owner share is exact',async()=>{
  const s=SHOPS[0],now=week(),request=uuid(),placed=sql(`set role service_role;select public.mt_place_delivery(jsonb_build_object('request_id','${request}','customer_name','Sample Guest','customer_phone','+18125550188','subtotal_cents',3000,'pickup_time',now(),'order_items',jsonb_build_array(jsonb_build_object('id','test','name','Sample food','qty',1))),jsonb_build_object('address','12 Fictional Street','city','Columbus','state','IN','zip','47201','distance_meters',4000,'driver_fee_cents',666,'hoc_fee_cents',100));reset role;select id from public.mi_tierra_orders where request_id='${request}'`).split('\n').at(-1);
- assert.equal(grew(now,week(),'paid_orders'),0,'an unpaid order is not counted');for(const k of [1,2])as(s.staff,'hoc_payment_action',{p_id:placed,p_action:'confirm',p_provider:'pos',p_reference:'SAMPLE-REGISTER-1',p_total_cents:3976,p_delivery_cents:766});
+ assert.equal(grew(now,week(),'paid_orders'),0,'an unpaid order is not counted');for(const k of [1,2])as(s.staff,'hoc_payment_action',{p_id:placed,p_action:'confirm',p_provider:'other-pos',p_reference:'SAMPLE-REGISTER-1',p_total_cents:3976,p_delivery_cents:766});
  let w=week();assert.deepEqual(['paid_orders','hoc_fee_charged_cents','still_open','delivered_of_paid','refunds_not_tracked_orders'].map(k=>grew(now,w,k)),[1,100,1,0,1],'confirming twice counts once');
  act(s.staff,placed,'accepted',0);act(s.staff,placed,'ready',0);act(s.staff,placed,'assigned',0);as(d2,'mt_driver_offer',{p_id:placed,p_attempt:1,p_accept:true});act(d2,placed,'picked_up',1);act(d2,placed,'handed_off',1);
  w=week();assert.deepEqual(['still_open','delivered_of_paid','hoc_fee_earned_cents'].map(k=>grew(now,w,k)),[0,1,100]);assert.equal(scorecard(w).ownerShare,null,'unknown until the owner is marked');
