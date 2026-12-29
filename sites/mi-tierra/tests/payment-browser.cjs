@@ -44,4 +44,5 @@ const root=path.join(__dirname,'..'),types={'.html':'text/html','.mjs':'text/jav
 })()
 // The trusted CI job runs this file, so the HOC Pay page test runs from here.
 .then(()=>require('./hoc-pay-browser.cjs')())
+.then(()=>require('./merchant-checkout-browser.cjs')())
 .catch(e=>{console.error(e);process.exitCode=1});
