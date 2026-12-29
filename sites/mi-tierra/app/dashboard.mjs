@@ -1,4 +1,5 @@
 import {createStaffSession} from './staff-session.mjs?v=delivery1';
+import {renderPayment,paid} from './merchant-payment.mjs';
 import {readDemo,writeDemo,slotLabel,money,DEMO_KEY,pickupSlots} from './pickup-core.mjs';
 const $=s=>document.querySelector(s);let config=null,orderingLive=false,cateringLive=false,session=null,rows=[],inquiries=[],audioCtx=null,alerting=false,lastAlert=0,busy=false,signingIn=false,manualRenewing=false,manualFailureRenewedAt=undefined,seen=new Set(),driverOnline=false;
 const demoOnly=location.pathname.startsWith('/preview/');
@@ -26,13 +27,14 @@ function deliveryControls(card,row){
  addText(card,'p',data.address+', '+data.city+', IN '+data.zip);
  if(data.notes)addText(card,'p',data.notes);
  addText(card,'p','Jake '+money(data.driver_fee_cents)+' (gratuity included) · HOC '+money(data.hoc_fee_cents)+' · '+(data.distance_meters/1609.344).toFixed(2)+' mi');
+ renderPayment(card,row,data,async args=>{if(!session?.active)throw Error('Sign in first.');await rpc('/rest/v1/rpc/hoc_payment_action',{method:'POST',body:JSON.stringify({p_id:row.id,...args})});await refresh()},message=>{$('#status').textContent=message});
  const actions=document.createElement('div');actions.className='actions';card.append(actions);
  const run=(ev,label,confirmText)=>action(actions,label,async()=>{const confirmed=confirmText?confirm(confirmText):false;if(confirmText&&!confirmed)return;try{await rpc('/rest/v1/rpc/mt_delivery_action',{method:'POST',body:JSON.stringify({p_id:row.id,p_event:ev,p_attempt:data.attempt,p_confirm:confirmed})});await refresh()}catch{if(session?.active)$('#status').textContent='Delivery action failed. Refresh and retry.'}});
  if(data.status==='new')run('accepted','Accept delivery');
- if(data.status==='accepted')run('ready','Mark ready');
- if(data.status==='ready'){if(driverOnline)run('assigned','Dispatch to Jake');else addText(actions,'span','Jake offline — hold this order until available.','small');}
+ if(data.status==='accepted'&&paid(data))run('ready','Mark ready');
+ if(data.status==='ready'){if(!paid(data))addText(actions,'span','Confirm payment before dispatch.','small');else if(driverOnline)run('assigned','Dispatch to Jake');else addText(actions,'span','Jake offline — hold this order until available.','small');}
  if(data.status==='failed')run('returned','Confirm returned','Has Jake returned the food to the counter?');
- if(data.status==='returned'){if(driverOnline)run('rescheduled','Redispatch to Jake');else addText(actions,'span','Jake offline — wait to redispatch.','small');}
+ if(data.status==='returned'){if(!paid(data))addText(actions,'span','Confirm payment before redispatch.','small');else if(driverOnline)run('rescheduled','Redispatch to Jake');else addText(actions,'span','Jake offline — wait to redispatch.','small');}
  if(['new','accepted','ready','assigned','returned'].includes(data.status))run('cancelled','Cancel delivery','Confirm the customer was informed and no order is in driver custody.');
  const events=addText(card,'details','');addText(events,'summary','Delivery attempt history');for(const x of data.events||[])addText(events,'p',x.event+' · '+new Date(x.at).toLocaleString()+(x.reason?' · '+x.reason:''),'small');
  return true;
@@ -46,7 +48,7 @@ function render(){
  const ul=document.createElement('ul');e.append(ul);for(const l of row.order_items||[])addText(ul,'li',l.qty+' × '+l.name);
  addText(e,'p',row.onion?'Con cebolla y cilantro':'Sin cebolla ni cilantro');
  if(row.special_notes)addText(e,'p',row.special_notes);
- if(Number.isInteger(row.subtotal_cents))addText(e,'p','Subtotal '+money(row.subtotal_cents)+' · Pay at counter');
+ if(Number.isInteger(row.subtotal_cents))addText(e,'p','Subtotal '+money(row.subtotal_cents)+(row.mi_tierra_deliveries?' · Payment at merchant POS':' · Pay at counter'));
  if(row.customer_phone){const a=addText(e,'a','Call '+row.customer_phone);a.href='tel:'+row.customer_phone}
  if(deliveryControls(e,row))continue;
  const actions=document.createElement('div');actions.className='actions';e.append(actions);
@@ -110,3 +112,4 @@ $('#refresh').onclick=async()=>{
 $('#sample').onclick=()=>{const id='DEMO-'+String(Date.now()).slice(-6);writeDemo([{id,order_number:id,created_at:new Date().toISOString(),pickup_time:new Date(pickupSlots()[0]).toISOString(),order_items:[{id:'asada',name:'Tacos de asada',qty:2},{id:'pastor',name:'Tacos al pastor',qty:1}],status:'pending',customer_name:'Demo guest',onion:true,demo:true},...readDemo()]);refresh()};
 $('#sample-catering').onclick=()=>{const id='DEMO-CATERING-'+Date.now();writeCateringDemo([{id,service:'Wedding taco bar',customer_name:'Sample couple',guests:125,venue:'Columbus, Indiana',notes:'Ask about a live trompo and vegetarian options.',crossroads:true,status:'new',created_at:new Date().toISOString(),demo:true},...readCateringDemo()]);refresh()};
 window.addEventListener('storage',e=>{if([DEMO_KEY,CATERING_DEMO].includes(e.key)&&!config)refresh()});window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(refresh,4000);await setup();
+

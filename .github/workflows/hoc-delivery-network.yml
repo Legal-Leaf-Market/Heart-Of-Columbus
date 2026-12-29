@@ -56,6 +56,7 @@ jobs:
           for i in {1..20}; do if curl -fsS http://127.0.0.1:8765/driver.html >/dev/null; then break; fi; sleep 1; done
           NODE_PATH="$RUNNER_TEMP/hoc-browser/node_modules" node tests/driver-browser.cjs
           NODE_PATH="$RUNNER_TEMP/hoc-browser/node_modules" node tests/network-operations-browser.cjs
+          NODE_PATH="$RUNNER_TEMP/hoc-browser/node_modules" node tests/payment-browser.cjs
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -117,3 +118,4 @@ jobs:
         run: |
           gradle :app:assembleRelease :app:lintRelease --no-daemon --stacktrace
           ./verify.sh app/build/outputs/apk/release/app-release-unsigned.apk unsigned
+
