@@ -19,3 +19,7 @@ done
 "$@" -v ON_ERROR_STOP=1 < tests/db/payment-preflight.sql
 "$@" -v ON_ERROR_STOP=1 < supabase/universal-payments.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/universal-payments.sql
+
+# Multi-driver recovery proof (fresh disposable database; tests roll back).
+"$@" -v ON_ERROR_STOP=1 < supabase/multi-driver.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/multi-driver.sql
