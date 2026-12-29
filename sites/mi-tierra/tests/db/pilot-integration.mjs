@@ -1,5 +1,5 @@
 // Disposable database only, called by run.sh. Five merchants, each with its own staff and its own
-// simulated payment account, two drivers, one customer. Every person and account is invented.
+// simulated payment account, three drivers, one customer. Every person and account is invented.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {makeStripeSandbox} from '../../netlify/lib/hoc-pay.mjs';
@@ -16,10 +16,10 @@ const store=async(name,args)=>call('service_role','',name,args),as=(who,name,arg
 const proof=async(name,fn)=>{try{await fn();console.log('PASS pilot: '+name)}catch(e){console.log('FAIL pilot: '+name);throw e}};
 let n=0;const uuid=()=>`90000000-0000-4000-8000-${String(++n).padStart(12,'0')}`;
 const SHOPS=['mi-tierra','cookie-paradise','apna-kitchen','zwanzigz-pizza-and-brewing','winnie-mochi-donut'].map((slug,i)=>({slug,staff:uuid(),account:`acct_pilot${i+1}`,tip:[0,300,500,1234,1][i]}));
-const [buyer,stranger,d1,d2,operator]=Array.from({length:5},uuid),at=(slug)=>SHOPS.find(s=>s.slug===slug);
+const [buyer,stranger,d1,d2,operator,d3]=Array.from({length:6},uuid),DRIVERS=[d1,d2,d3],at=(slug)=>SHOPS.find(s=>s.slug===slug);
 sql(`update mt_private.hoc_pay_gate set sandbox_enabled=true;update mt_private.hoc_pay_accounts set revoked_at=now() where revoked_at is null;update mt_private.driver_presence set available=false;
-insert into auth.users values('${buyer}','pilot-buyer@example.test',now()),('${stranger}','pilot-stranger@example.test',now()),('${d1}','pilot-d1@example.test',now()),('${d2}','pilot-d2@example.test',now()),('${operator}','pilot-operator@example.test',now()),${SHOPS.map((s,i)=>`('${s.staff}','pilot-staff${i}@example.test',now())`).join()};
-insert into mt_private.driver_invited(email) values('pilot-d1@example.test'),('pilot-d2@example.test');insert into mt_private.hoc_network_operators values('${operator}');
+insert into auth.users values('${buyer}','pilot-buyer@example.test',now()),('${stranger}','pilot-stranger@example.test',now()),('${d1}','pilot-d1@example.test',now()),('${d2}','pilot-d2@example.test',now()),('${d3}','pilot-d3@example.test',now()),('${operator}','pilot-operator@example.test',now()),${SHOPS.map((s,i)=>`('${s.staff}','pilot-staff${i}@example.test',now())`).join()};
+insert into mt_private.driver_invited(email) values('pilot-d1@example.test'),('pilot-d2@example.test'),('pilot-d3@example.test');insert into mt_private.hoc_network_operators values('${operator}');
 insert into public.mi_tierra_staff(user_id,name) values('${SHOPS[0].staff}','Sample Staff');insert into mt_private.hoc_merchant_staff values ${SHOPS.slice(1).map(s=>`('${s.slug}','${s.staff}')`).join()};
 update mt_private.hoc_merchants set intake_enabled=false;update mt_private.hoc_merchants set pickup_address='Synthetic pickup '||slug where pickup_address is null;
 insert into mt_private.hoc_pay_profiles(user_id,name,phone) values('${buyer}','Sample Guest','+18125550188');`);
@@ -60,11 +60,12 @@ await proof('staff see and move only their own merchant orders',async()=>{
  for(const [i,s] of SHOPS.entries()){const o=SHOPS[(i+1)%5];assert.equal(sql(`set request.jwt.claim.sub='${s.staff}';set role authenticated;select count(*) from public.mi_tierra_orders where id in ('${s.order}','${o.order}')`),'1');assert.throws(()=>act(o.staff,s.order,'accepted',row(s.order).attempt));
   if(row(s.order).status==='new')act(s.staff,s.order,'accepted',0);act(s.staff,s.order,'ready',0)}
 });
-await proof('two drivers: one claims, the other sees no customer and cannot act',async()=>{
- as(d1,'mt_driver_set_available',{p_available:true});as(d2,'mt_driver_set_available',{p_available:true});
- for(const [i,s] of SHOPS.entries()){s.driver=i%2?d2:d1;const rival=i%2?d1:d2;act(s.staff,s.order,'assigned',0);assert.equal(as(s.driver,'mt_driver_offer',{p_id:s.order,p_attempt:1,p_accept:true}),true);
+await proof('three drivers: one claims, the others see no customer and cannot act',async()=>{
+ for(const d of DRIVERS)as(d,'mt_driver_set_available',{p_available:true});
+ for(const [i,s] of SHOPS.entries()){s.driver=DRIVERS[i%3];act(s.staff,s.order,'assigned',0);assert.equal(as(s.driver,'mt_driver_offer',{p_id:s.order,p_attempt:1,p_accept:true}),true);
+  for(const rival of DRIVERS.filter(d=>d!==s.driver)){
   assert.throws(()=>as(rival,'mt_driver_offer',{p_id:s.order,p_attempt:1,p_accept:true}),/changed/);assert.throws(()=>act(rival,s.order,'picked_up',1));assert.throws(()=>as(rival,'hoc_driver_attest_coverage',{p_kind:'service_driving_started',p_token:uuid(),p_order:s.order,p_attempt:1}),/claimed/);
-  assert.doesNotMatch(JSON.stringify(as(rival,'mt_driver_jobs').filter(j=>j.id===s.order)),/Sample Guest|Fictional|8125550188/);}
+  assert.doesNotMatch(JSON.stringify(as(rival,'mt_driver_jobs').filter(j=>j.id===s.order)),/Sample Guest|Fictional|8125550188/);}}
  for(const f of ['hoc_recovery_queue'])for(const who of [d1,SHOPS[1].staff,buyer])assert.throws(()=>as(who,f),/operator/i);
 });
 await proof('recovery: operator returns an order, another driver finishes it, one payday only',async()=>{
@@ -76,6 +77,13 @@ await proof('delivery: driver owed fee and tip, HOC keeps one dollar, per mercha
  for(const s of SHOPS){const a=s.at||1;act(s.driver,s.order,'picked_up',a);act(s.driver,s.order,'handed_off',a);assert.deepEqual(books(s.order),{processor_balance:1150+s.tip,driver_payable:-1050,hoc_fee_revenue:-100,...(s.tip?{driver_tip_payable:-s.tip}:{})})}
  const e=JSON.parse(sql(`select jsonb_agg(to_jsonb(e)) from mt_private.driver_earnings e where order_id in (${SHOPS.map(s=>lit(s.order)).join()})`));assert.equal(e.length,5);for(const x of e){const s=at(x.merchant_id);assert.deepEqual([x.order_id,x.driver_id,x.driver_cents,x.hoc_cents],[s.order,s.driver,1050,100])}
  assert.throws(()=>as(d1,'hoc_driver_earnings_source',{p_start:e[0].day,p_end:e[0].day}),/operator/i);const mine=as(d1,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;assert.equal(mine.orders,SHOPS.filter(s=>s.driver===d1).length);
+ // Each driver's own screen holds only their pay, and repeating a handoff never pays twice.
+ const own=()=>DRIVERS.map(d=>{const x=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;return [x.orders,x.driver_cents]}),want=DRIVERS.map(d=>SHOPS.filter(s=>s.driver===d).length).map(k=>[k,k*1050]);assert.deepEqual(own(),want);
+ for(const s of SHOPS){try{act(s.driver,s.order,'handed_off',s.at||1)}catch{}}assert.deepEqual(own(),want);
+});
+await proof('mileage and driving time belong to one driver and cannot be read or removed by another',async()=>{
+ const day=sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),id=uuid();as(d1,'mt_driver_log_mileage',{p_id:id,p_day:day,p_start:1000,p_end:1200});as(d2,'mt_driver_void_mileage',{p_id:id});
+ const miles=d=>as(d,'mt_driver_pnl',{p_start:day,p_end:day}).miles_tenths;assert.deepEqual([miles(d2),miles(d3)],[0,0]);assert.ok(miles(d1)>=200);assert.throws(()=>as(d1,'mt_driver_log_mileage',{p_id:uuid(),p_day:day,p_start:1100,p_end:1300}),/overlap/);
 });
 await proof('settlement evidence built from these records matches the ledger',async()=>{
  const out=reconcileSettlementBatch(SHOPS.map(s=>{const d=row(s.order),c={orderId:s.order,merchantId:s.slug,currency:'USD'},f={driverFeeCents:d.driver_fee_cents,tipCents:s.attempt.tip_cents,hocFeeCents:d.hoc_fee_cents};
@@ -85,6 +93,11 @@ await proof('settlement evidence built from these records matches the ledger',as
 await proof('tip refund at one merchant leaves the other four untouched',async()=>{
  const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
  assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
+});
+await proof('a merchant that disconnects can come back; the other four never notice',async()=>{
+ const s=SHOPS[1];await store('hoc_pay_unbind_account',{p_account:s.account});assert.equal((await quote(s.slug)).status,422);for(const o of SHOPS.filter(x=>x!==s))assert.equal((await quote(o.slug)).status,200);
+ await assert.rejects(store('hoc_pay_bind_merchant',{p_actor:SHOPS[2].staff,p_merchant:SHOPS[2].slug,p_platform:sim.PLATFORM,p_account:s.account}));await store('hoc_pay_bind_merchant',{p_actor:s.staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account});assert.equal((await quote(s.slug)).status,200);
+ assert.ok(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}),'earlier payment still found');
 });
 await proof('gates stay shut: scheduled tier, merchant drivers, dispatch modes and switches',async()=>{
  const posts=sim.count('/payment_intents');for(const [m,k] of [[12071,'scheduled'],[16093,'scheduled'],[16094,'too_far']]){meters=m;for(const s of SHOPS)assert.equal((await quote(s.slug)).kind,k)}assert.equal(sim.count('/payment_intents'),posts);
