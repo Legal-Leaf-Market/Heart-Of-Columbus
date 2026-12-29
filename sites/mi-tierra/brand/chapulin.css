@@ -130,3 +130,15 @@ body{background:var(--paper);color:var(--ink)}
  .mitierra-home .quick-card-copy strong{font-size:1rem}
 }
 @media(max-width:370px){.mitierra-home .top .wrap,.culture-page .top .wrap{width:calc(100% - 18px)}}
+
+/* Finish the full-page review: don't allow an HTML image height to stretch the event teaser. */
+.mitierra-home .wedding-teaser figure img{height:auto;aspect-ratio:1.65;object-fit:cover}
+.mitierra-home .wedding-teaser figcaption{color:#f9e8d0}
+@media(min-width:650px) and (max-width:900px){
+ .mitierra-home .board{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .mitierra-home .board li,.mitierra-home .board li:last-child{grid-template-columns:90px minmax(0,1fr);gap:5px 10px;min-height:122px;padding:10px}
+ .mitierra-home .board .menu-photo{grid-row:1/span 2;align-self:center}
+ .mitierra-home .board .dish-details,.mitierra-home .board .qty{grid-column:2}
+ .mitierra-home .board .qty{justify-self:start}
+ .mitierra-home .board b{font-size:1rem;line-height:1.2}
+}
