@@ -47,6 +47,7 @@ test('custom host scoping, same existing endpoint, no preview or local traffic',
  const root=setup('heartofcolumbus.shop');
  root.a.beacon('footworks','order');
  assert.equal(root.sent[0].url,'/api/handoff');
+ assert.equal(root.a.beacon('footworks','product'),true);
 });
 test('merchant link tags preserve vendor query and hash; no duplicate source or map tag',()=>{
  const {a,events,sent,ctx}=setup('winniemochi.heartofcolumbus.shop','/','winnie-mochi-donut');

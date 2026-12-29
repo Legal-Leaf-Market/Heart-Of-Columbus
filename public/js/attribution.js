@@ -6,7 +6,7 @@
   var REF = 'heartofcolumbus';
   var bare = function (o) { return String(o || '').replace(/\/+$/, ''); };
   var hosts = {'mitierra.heartofcolumbus.shop':'mi-tierra','cookieparadise.heartofcolumbus.shop':'cookie-paradise-llc','apnakitchen.heartofcolumbus.shop':'apna-kitchen','winniemochi.heartofcolumbus.shop':'winnie-mochi-donut','zwanzigz.heartofcolumbus.shop':'zwanzigz-pizza-and-brewing'};
-  var kinds = ['order','book','shop','website','gift','cart'];
+  var kinds = ['order','book','shop','website','gift','cart','product'];
   function storefront() { return document.body && document.body.getAttribute('data-hoc-storefront'); }
   function endpoint(slug) {
     if (location.protocol !== 'https:' || /^\/preview(?:\/|$)/.test(location.pathname)) return null;
