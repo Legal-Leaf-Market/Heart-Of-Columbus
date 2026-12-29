@@ -1,0 +1,5 @@
+.practice-bar{position:relative;z-index:1;margin:0;padding:8px 12px;background:#7a1f5c;color:#fff;font:700 15px/1.3 system-ui,sans-serif;text-align:center}
+.host{margin:0;background:#f7f2e7;color:#17302a;font:17px/1.5 system-ui,sans-serif}.host main{max-width:760px;margin:auto;padding:16px}.host h1{font:600 28px/1.2 Georgia,serif}.host h2{font-size:20px;margin:24px 0 8px}
+.host label{display:block;margin:0 0 12px}.host input{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;border:1px solid #7c8a84;border-radius:8px}
+.host button{min-height:48px;padding:10px 18px;border:0;border-radius:10px;background:#17392b;color:#fff;font:600 16px system-ui,sans-serif;margin:4px 8px 4px 0}.host button.plain{background:#fff;color:#17392b;border:1px solid #17392b}.host button:disabled{opacity:.5}
+.card{background:#fff;border:1px solid #d8cfbb;border-radius:12px;padding:14px;margin:0 0 12px}.card h3{margin:0 0 6px;font-size:18px}.card p{margin:4px 0}.card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:8px 0}.card dt{color:#4d5f58}.card dd{margin:0;font-weight:600}
