@@ -23,7 +23,11 @@ node tests/browser.cjs
 
 ## Hosting
 
-A separate, password protected Netlify project with its own Netlify Database. That database uses plan credits, so it needs owner approval first. Delete the project and its database after the rehearsal.
+A separate, password protected Netlify project with its own Netlify Database, approved by the owner on December 29, 2026. The address and passwords are not in this repo. It is not connected to GitHub, so a push or merge never changes it.
+
+The upload is a self contained folder: `dist`, the generated migration, and `practice.mjs` bundled into one file. Keep `export const config` in the bundled file, because Netlify reads the routes from it. The first migration is applied, so never edit it. Add a new one instead.
+
+Ask the owner before deleting the project and its database after the rehearsal.
 
 ## Found by the first run
 
