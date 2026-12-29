@@ -32,14 +32,21 @@ export function scheduledEligibility({distanceMeters,subtotalCents,createdAt,pic
  if(!validTime(routeStart)||!validTime(routeEnd)||routeStart<createdAt||routeStart>pickupAt||pickupAt>=routeEnd||overlapsLunchPeak(routeStart,routeEnd))return fail('scheduled_route_window');
  return {ok:true,tier};
 }
-export function scheduledDispatchDecision({quote,confirmedAt,confirmedPickupAt,merchantVerified,paidReceipt,now,batchRequested=false,scheduledEnabled=false}={}){
+// The switch decides new business only. An order that is already paid is never stopped by it.
+export function scheduledIntakeDecision({quote,scheduledEnabled=false}={}){
+ const valid=scheduledEligibility(quote);
+ return valid.ok&&valid.tier!=='on_demand'&&scheduledEnabled!==true?fail('scheduled_disabled'):valid;
+}
+// action 'dispatch' covers dispatch and driver claim, up to the pickup time. 'pickup' is a driver
+// who already has the order collecting it, until the approved route ends.
+export function scheduledDispatchDecision({quote,confirmedAt,confirmedPickupAt,merchantVerified,paidReceipt,now,batchRequested=false,action='dispatch'}={}){
  const valid=scheduledEligibility(quote);
  if(!valid.ok)return valid;
  if(paidReceipt!==true)return fail('payment_required');
  if(valid.tier==='on_demand')return valid;
- if(scheduledEnabled!==true)return fail('scheduled_disabled');
+ if(action!=='dispatch'&&action!=='pickup')return fail('invalid_action');
  // This flag is visibility-only. Grouping cannot bypass the peak or readiness rules.
  if(merchantVerified!==true||!validTime(confirmedAt)||confirmedAt<quote.createdAt||confirmedPickupAt!==quote.pickupAt||confirmedAt>quote.pickupAt-CONFIRM_MINUTES*M)return fail('merchant_confirmation_required');
- if(!validTime(now)||now<confirmedAt||now<quote.routeStart||now>quote.pickupAt||now>=quote.routeEnd||inPeak(now))return fail('outside_dispatch_window');
+ if(!validTime(now)||now<confirmedAt||now<quote.routeStart||(action==='dispatch'&&now>quote.pickupAt)||now>=quote.routeEnd||inPeak(now))return fail('outside_dispatch_window');
  return {ok:true,tier:valid.tier,batchRequested:batchRequested===true};
 }

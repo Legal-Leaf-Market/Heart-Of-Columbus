@@ -55,10 +55,11 @@ create function public.hoc_confirm_scheduled_pickup(p_id uuid,p_pickup timestamp
 language plpgsql security definer set search_path='' as $$
 declare d public.mi_tierra_deliveries; o public.mi_tierra_orders; p mt_private.hoc_scheduled_plans; ts timestamptz;
 begin
- if not exists(select 1 from mt_private.hoc_schedule_config where singleton and enabled) then raise exception 'Scheduled delivery disabled';end if;
  select * into d from public.mi_tierra_deliveries where order_id=p_id and mt_private.hoc_staff_for((select merchant_id from public.mi_tierra_orders where id=p_id)) for update;
  ts:=clock_timestamp();
  if not found or d.status not in ('new','accepted','ready') then raise exception 'Scheduled confirmation unavailable';end if;
+ -- The switch stops new business. An order that is already paid keeps moving.
+ if d.payment_status is distinct from 'confirmed' and not exists(select 1 from mt_private.hoc_schedule_config where singleton and enabled) then raise exception 'Scheduled delivery disabled';end if;
  select * into strict o from public.mi_tierra_orders where id=p_id;
  if not mt_private.hoc_staff_for(o.merchant_id) then raise exception 'Scheduled confirmation unavailable' using errcode='42501';end if;
  select * into p from mt_private.hoc_scheduled_plans where order_id=p_id;
@@ -73,9 +74,11 @@ grant execute on function public.hoc_confirm_scheduled_pickup(uuid,timestamptz) 
 
 -- A separate trigger adds restrictions; it cannot bypass the existing payment, availability,
 -- custody or earnings triggers. Do not block recovery, failed delivery, or actual handoff.
+-- The switch is read at intake and when a plan is made, never here for an existing order: the
+-- customer may already have been charged, so the receipt, dispatch and pickup must still work.
 create function mt_private.hoc_schedule_guard() returns trigger
 language plpgsql security definer set search_path='' as $$
-declare o public.mi_tierra_orders; p mt_private.hoc_scheduled_plans; ts timestamptz:=clock_timestamp(); require_plan boolean:=false; require_dispatch boolean:=false;
+declare o public.mi_tierra_orders; p mt_private.hoc_scheduled_plans; ts timestamptz:=clock_timestamp(); require_plan boolean:=false; require_dispatch boolean:=false; require_pickup boolean:=false;
 begin
  if new.distance_meters>16093 then raise exception 'Outside HOC territory';end if;
  if tg_op='UPDATE' and new.distance_meters is distinct from old.distance_meters then raise exception 'Delivery quote is immutable';end if;
@@ -87,14 +90,16 @@ begin
   if new.status<>'new' or new.payment_status<>'awaiting' then raise exception 'Scheduled intake must start unpaid';end if;
   return new;
  end if;
- require_dispatch := (new.status='assigned' and (old.status<>'assigned' or (new.assigned_driver_id is not null and new.assigned_driver_id is distinct from old.assigned_driver_id))) or (new.status='picked_up' and old.status<>'picked_up');
- require_plan := require_dispatch or (new.payment_status='confirmed' and old.payment_status is distinct from new.payment_status);
+ require_dispatch := (new.status='assigned' and (old.status<>'assigned' or (new.assigned_driver_id is not null and new.assigned_driver_id is distinct from old.assigned_driver_id)));
+ require_pickup := new.status='picked_up' and old.status<>'picked_up';
+ require_plan := require_dispatch or require_pickup or (new.payment_status='confirmed' and old.payment_status is distinct from new.payment_status);
  if not require_plan then return new;end if;
- if not exists(select 1 from mt_private.hoc_schedule_config where singleton and enabled) then raise exception 'Scheduled delivery disabled';end if;
  select * into strict o from public.mi_tierra_orders where id=new.order_id;
  select * into p from mt_private.hoc_scheduled_plans where order_id=new.order_id;
  if not found or (new.distance_meters,o.subtotal_cents,o.pickup_time) is distinct from (p.distance_meters,p.subtotal_cents,p.pickup_at) or o.subtotal_cents<5000 or o.pickup_time-o.created_at<interval '2 hours' or p.route_start<o.created_at or not mt_private.hoc_off_peak_window(p.route_start,p.route_end) then raise exception 'Verified scheduled plan required';end if;
- if require_dispatch and (p.confirmed_at is null or p.confirmed_by is null or p.confirmed_at<o.created_at or p.confirmed_at>p.pickup_at-interval '60 minutes' or ts<p.confirmed_at or ts<p.route_start or ts>p.pickup_at or ts>=p.route_end or (ts at time zone 'America/Indiana/Indianapolis')::time>=time '11:30' and (ts at time zone 'America/Indiana/Indianapolis')::time<time '13:00') then raise exception 'Scheduled dispatch not ready';end if;
+ -- Dispatch and claim close at the pickup time. A driver who already has the order may collect it
+ -- late, until the approved route ends. The whole route was just checked against the lunch peak.
+ if (require_dispatch or require_pickup) and (p.confirmed_at is null or p.confirmed_by is null or p.confirmed_at<o.created_at or p.confirmed_at>p.pickup_at-interval '60 minutes' or ts<p.confirmed_at or ts<p.route_start or ts>=p.route_end or (require_dispatch and ts>p.pickup_at)) then raise exception 'Scheduled dispatch not ready';end if;
  return new;
 end;$$;
 revoke all on function mt_private.hoc_schedule_guard() from public,anon,authenticated,service_role;
