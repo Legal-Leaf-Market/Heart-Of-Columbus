@@ -16,11 +16,11 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
  const {createTrainingSession:createSim}=await import('./fixtures/driver-sim.mjs');
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://x').pathname,file=path.join(root,'dist',name);
-  if(!file.startsWith(path.join(root,'dist'))||!path.extname(name)||!existsSync(file)){res.writeHead(404).end();return}
+  if(!file.startsWith(path.join(root,'dist')+path.sep)||!path.extname(name)||!existsSync(file)){res.writeHead(404).end();return}
   res.writeHead(200,{'content-type':types[path.extname(name)]??'application/octet-stream',...(name==='/driver.html'?{'content-security-policy':csp}:{})}).end(readFileSync(file));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
+ const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:undefined);
  async function open({width=390,height=844,driver=true,query='',init,geo=true,userAgent,before}={}){
   const access={driver};
   const context=await browser.newContext({...(userAgent?{userAgent}:{}),viewport:{width,height},hasTouch:width<800,isMobile:width<800,deviceScaleFactor:shots?2:1,serviceWorkers:'block',timezoneId:'America/Indiana/Indianapolis',permissions:geo?['geolocation']:[],acceptDownloads:true});
