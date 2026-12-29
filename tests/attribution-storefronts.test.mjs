@@ -92,3 +92,28 @@ test('draft sample orders and external order links cannot mark paid conversions'
  assert.match(html,/trackCheckout\(e\)/);
  assert.match(html,/HOC delivery is not active/);
 });
+
+test('root existing cart and link scripts are built with the same adapter, no extra load needed', async ()=>{
+ const {mkdtemp,mkdir,writeFile,readFile,rm}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {pathToFileURL}=await import('node:url');
+ const {join}=await import('node:path');
+ const {bundleAttribution}=await import('../src/attribution-bundle.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'hoc-attribution-test-'));
+ try{
+  await mkdir(join(dir,'js'));
+  await writeFile(join(dir,'js','attribution.js'),source);
+  await writeFile(join(dir,'js','site.js'),'window.siteLoaded=true;');
+  await writeFile(join(dir,'js','cart.js'),'window.cartLoaded=!!window.HoCAttribution;');
+  await bundleAttribution(pathToFileURL(dir+'/'));
+  const site=await readFile(join(dir,'js','site.js'),'utf8'),cart=await readFile(join(dir,'js','cart.js'),'utf8');
+  assert.ok(site.startsWith(source+'\n')); assert.ok(cart.startsWith(source+'\n'));
+  const {ctx,events,sent}=setup('heartofcolumbus.shop');
+  const listener=events.click;runInNewContext(site,ctx);runInNewContext(cart,ctx);
+  assert.equal(ctx.window.siteLoaded,true);assert.equal(ctx.window.cartLoaded,true);
+  assert.equal(events.click,listener);assert.equal(sent.length,0);
+  assert.ok(!read('src/layout.mjs').includes('/js/attribution.js?'));
+  assert.ok(read('build.mjs').includes('await bundleAttribution(out)'));
+  assert.ok(read('sites/mi-tierra/netlify.toml').includes('../../public/js/attribution.js'));
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

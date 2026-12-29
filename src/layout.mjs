@@ -45,7 +45,6 @@ ${styles.map((s) => `<link rel="stylesheet" href="/css/${s}?v=${assets[s] ?? ''}
 ${data ? `<script type="application/json" id="page-data">${json(data)}</script>` : ''}
 ${ld.map((x) => `<script type="application/ld+json">${json(x)}</script>`).join('\n')}
 <script src="/js/core.js?v=${assets.core}" defer></script>
-<script src="/js/attribution.js?v=${assets['attribution.js']}" defer></script>
 ${scripts.map((s) => `<script src="/js/${s}?v=${assets[s] ?? ''}" defer></script>`).join('\n')}
 ${body.includes('data-help-dock') && !scripts.includes('help-dock.js') ? `<script src="/js/help-dock.js?v=${assets['help-dock.js'] ?? ''}" defer></script>` : ''}
 </head>

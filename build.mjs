@@ -49,6 +49,7 @@ import { searchIndex } from './src/site.mjs';
 import { newsPages } from './src/pages/news-pages.mjs';
 import { cmsConfig } from './src/news/cms.mjs';
 import { dashes } from './src/visible.mjs';
+import { bundleAttribution } from './src/attribution-bundle.mjs';
 import { LAUNCH, indexable, ROBOTS_META, headersFile, robotsTxt, urlPath, emptyNewsSection } from './src/indexing.mjs';
 
 const root = new URL('./', import.meta.url);
@@ -59,6 +60,7 @@ const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10
 
 await rm(out, { recursive: true, force: true });
 await cp(new URL('public/', root), out, { recursive: true });
+await bundleAttribution(out);
 
 const images = await prepareImages(root, out);
 
@@ -87,7 +89,7 @@ execFileSync(new URL('node_modules/.bin/tailwindcss', root).pathname,
 const assets = { css: hash(await readFile(new URL('assets/app.css', out))) };
 for (const f of await readdir(new URL('public/css/', root))) assets[f] = hash(await readFile(new URL(`public/css/${f}`, root)));
 for (const f of await readdir(new URL('public/js/', root))) {
-  const h = hash(await readFile(new URL(`public/js/${f}`, root)));
+  const h = hash(await readFile(new URL(`js/${f}`, out)));
   assets[f] = h;
   if (f === 'core.js') assets.core = h;
 }
