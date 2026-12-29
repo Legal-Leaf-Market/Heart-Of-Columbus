@@ -53,12 +53,12 @@ export function makeStripeSandbox({secretKey,platformAccountId,fetchImpl=fetch}=
   if(platformChecked)return;
   const a=await request('/account',{account:true});check(a.id===platformAccountId,'Provider key does not belong to the HOC sandbox');platformChecked=true;
  }
- // Checked before every charge, because a restaurant can lose capabilities at any time.
+ // Checked before every charge, because a merchant can lose capabilities at any time.
  async function verifyMerchant(accountId){
   await verifyPlatform();check(ID('acct',accountId)&&accountId!==platformAccountId,'Connected merchant account required');
   const a=await request('/accounts/'+accountId,{account:true}),c=a.controller;
-  check(a.id===accountId&&a.charges_enabled===true&&a.payouts_enabled===true&&a.capabilities?.card_payments==='active','Restaurant account is not ready');
-  check(c?.type==='application'&&c.is_controller===true&&c.fees?.payer==='account'&&c.losses?.payments==='stripe'&&c.requirement_collection==='stripe'&&c.stripe_dashboard?.type==='full','Restaurant account responsibilities differ from the agreement');
+  check(a.id===accountId&&a.charges_enabled===true&&a.payouts_enabled===true&&a.capabilities?.card_payments==='active','Merchant account is not ready');
+  check(c?.type==='application'&&c.is_controller===true&&c.fees?.payer==='account'&&c.losses?.payments==='stripe'&&c.requirement_collection==='stripe'&&c.stripe_dashboard?.type==='full','Merchant account responsibilities differ from the agreement');
   return {account:accountId,ready:true};
  }
  function verifyIntent(a,p){
@@ -104,9 +104,9 @@ export function makeStripeSandbox({secretKey,platformAccountId,fetchImpl=fetch}=
    const saved=await request('/payment_methods/'+methodId);
    check(saved.id===methodId&&saved.customer===customerId&&saved.type==='card','Saved card does not belong to this customer');
    const c=await request('/payment_methods',{method:'POST',accountId:a.account,idempotency:key('clone',a.attempt_id),body:{customer:customerId,payment_method:methodId}});
-   check(ID('pm',c.id)&&c.id!==methodId&&c.type==='card','Invalid restaurant card copy');return {cloneId:c.id};
+   check(ID('pm',c.id)&&c.id!==methodId&&c.type==='card','Invalid merchant card copy');return {cloneId:c.id};
   },
-  // Left unconfirmed. The customer confirms on session in the restaurant account context,
+  // Left unconfirmed. The customer confirms on session in the merchant account context,
   // including any 3D Secure step, so nothing is charged by the server alone.
   async createIntent({attempt}){
    const a=attemptFields(attempt);check(ID('pm',a.clone)&&!a.intent,'Attempt is not ready for a payment');await verifyMerchant(a.account);
@@ -193,7 +193,7 @@ export function verifyStripeSandboxEvent({rawBody,signature,webhookSecret,platfo
  let e;try{e=JSON.parse(rawBody)}catch{bad(false,'Invalid webhook JSON')}
  const o=e?.data?.object;
  bad(e?.livemode===false&&ID('evt',e.id)&&typeof e.type==='string'&&/^[a-z_.]{3,80}$/.test(e.type)&&(e.account===undefined||ID('acct',e.account)),'Invalid sandbox event');
- // Payments happen on a restaurant account; card setup happens on the platform itself.
+ // Payments happen on a merchant account; card setup happens on the platform itself.
  const connected=e.account!==undefined&&e.account!==platformAccountId;
  return {id:e.id,type:e.type,account:e.account??platformAccountId,connected,objectId:typeof o?.id==='string'?o.id:null,
   intentId:e.type.startsWith('payment_intent.')?o?.id??null:ref(o?.payment_intent),bodyHash:createHash('sha256').update(rawBody).digest('hex')};

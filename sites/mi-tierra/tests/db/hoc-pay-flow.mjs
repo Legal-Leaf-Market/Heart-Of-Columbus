@@ -79,7 +79,7 @@ await proof('notice for the wrong account or an unknown payment changes nothing'
  await assert.rejects(notify('payment_intent.succeeded','pi_stranger01',{account:'acct_stranger1'}),/Unknown payment account/);
  await assert.rejects(notify('payment_intent.succeeded','pi_stranger01'),kind('retry'));
 });
-await proof('provider notice from the restaurant side can disconnect it',async()=>{
+await proof('provider notice from the merchant side can disconnect it',async()=>{
  const rawBody={id:'evt_disconnect1',type:'account.application.deauthorized',account:ACCOUNT,connected:true,objectId:'ca_simulated1',intentId:null,bodyHash:'a'.repeat(64)};
  const o=order();await flow.handleEvent(rawBody);await assert.rejects(pay(o,c),/not connected/);
 });

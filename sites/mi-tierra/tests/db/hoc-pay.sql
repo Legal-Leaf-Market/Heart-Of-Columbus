@@ -24,12 +24,12 @@ select test.assert_true(not exists(select 1 from information_schema.columns wher
 
 set local role service_role;
 -- Merchant binding
-select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'mi-tierra','acct_platform1','acct_mitierra1')$q$,'another restaurant cannot bind the account');
+select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'mi-tierra','acct_platform1','acct_mitierra1')$q$,'another merchant cannot bind the account');
 select public.hoc_pay_bind_merchant(test.who(1),'mi-tierra','acct_platform1','acct_mitierra1');
 select public.hoc_pay_bind_merchant(test.who(1),'mi-tierra','acct_platform1','acct_mitierra1');
 select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(1),'mi-tierra','acct_platform1','acct_changed1')$q$,'silent account swap denied');
-select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_mitierra1')$q$,'one account cannot serve two restaurants');
-select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_platform1')$q$,'platform account cannot be a restaurant');
+select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_mitierra1')$q$,'one account cannot serve two merchants');
+select test.expect_error($q$select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_platform1')$q$,'platform account cannot be a merchant');
 select public.hoc_pay_bind_merchant(test.who(2),'cookie-paradise','acct_platform1','acct_cookie11');
 -- Customers and consent
 select test.expect_error($q$select public.hoc_pay_customer(test.who(6))$q$,'unconfirmed email cannot be a customer');
@@ -64,7 +64,7 @@ select test.expect_error($q$select public.hoc_pay_claim(test.who(8),test.v('a'):
 select test.expect_error($q$select public.hoc_pay_attach(test.v('at')::uuid,'acct_mitierra1','pm_clone001','pi_first001')$q$,'intent cannot be stored before the attempt is durable');
 select test.expect_error($q$select public.hoc_pay_begin(test.who(9),test.v('at')::uuid)$q$,'another customer cannot begin the payment');
 select test.assert_true(public.hoc_pay_begin(test.who(8),test.v('at')::uuid)@>'{"action":"create","state":"provider_pending","method":"pm_card0001"}','begin is recorded before the provider call');
-select test.expect_error($q$select public.hoc_pay_attach(test.v('at')::uuid,'acct_cookie11','pm_clone001','pi_first001')$q$,'intent on the wrong restaurant account denied');
+select test.expect_error($q$select public.hoc_pay_attach(test.v('at')::uuid,'acct_cookie11','pm_clone001','pi_first001')$q$,'intent on the wrong merchant account denied');
 select public.hoc_pay_attach(test.v('at')::uuid,'acct_mitierra1','pm_clone001','pi_first001');
 select public.hoc_pay_attach(test.v('at')::uuid,'acct_mitierra1','pm_clone001','pi_first001');
 select test.expect_error($q$select public.hoc_pay_attach(test.v('at')::uuid,'acct_mitierra1','pm_clone001','pi_second01')$q$,'second intent for one attempt denied');
@@ -165,7 +165,7 @@ select test.expect_error($q$select public.hoc_pay_sync(test.v('ct')::uuid,'acct_
 reset role;set local role authenticated;
 select test.expect_error($q$select pg_temp.act(1,test.v('c'),'ready',0)$q$,'partial refund stops dispatch');
 select set_config('request.jwt.claim.sub',test.who(2)::text,true);
-select test.expect_error($q$select public.hoc_pay_release_hold(test.v('c')::uuid)$q$,'another restaurant cannot release the hold');
+select test.expect_error($q$select public.hoc_pay_release_hold(test.v('c')::uuid)$q$,'another merchant cannot release the hold');
 select set_config('request.jwt.claim.sub',test.who(1)::text,true);
 select public.hoc_pay_release_hold(test.v('c')::uuid);
 select pg_temp.act(1,test.v('c'),'ready',0);
@@ -244,11 +244,11 @@ select pg_temp.act(1,test.v('f'),'cancelled',0,true);
 reset role;set local role service_role;
 select test.assert_true((public.hoc_pay_find('acct_mitierra1','pi_cancel01')->>'cancel_requested')::boolean,'cancelled order cancels the open payment');
 select test.assert_true(not (public.hoc_pay_receipt(test.v('ft')::uuid,'acct_mitierra1','pi_cancel01','ch_cancel01',3850,850)->>'confirmed')::boolean,'payment for a cancelled order is held');
--- Disconnected restaurant
+-- Disconnected merchant
 select public.hoc_pay_quote(test.who(8),test.v('g')::uuid,0);
 select set_config('test.hp.gt',public.hoc_pay_claim(test.who(8),test.v('g')::uuid,'50000000-0000-4000-8000-000000000003')->>'attempt_id',true);
 select public.hoc_pay_unbind_account('acct_mitierra1');
-select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'disconnected restaurant cannot be charged');
+select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'disconnected merchant cannot be charged');
 reset role;
 -- Signed in views
 set local role authenticated;

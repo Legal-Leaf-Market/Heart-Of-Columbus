@@ -27,7 +27,7 @@ export function makePayFlow({store,stripe}){
    if(r.method)await stripe.detachCard({methodId:r.method});
    return {removed:true,pending};
   },
-  // Returns what the browser needs to confirm on session in the restaurant account.
+  // Returns what the browser needs to confirm on session in the merchant account.
   async pay({userId,orderId,consentId}){
    const claimed=await store('hoc_pay_claim',{p_user:userId,p_order:orderId,p_consent:consentId});
    let a=await store('hoc_pay_begin',{p_user:userId,p_attempt:claimed.attempt_id});

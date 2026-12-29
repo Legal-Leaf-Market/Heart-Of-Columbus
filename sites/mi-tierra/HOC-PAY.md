@@ -1,6 +1,17 @@
 # HOC Pay: merchant-owned orchestration (sandbox foundation)
 
-HOC Pay extends the existing universal merchant payment workflow rather than replacing it. HOC owns the customer experience, routing, order ledger and delivery dispatch. Restaurants remain the seller and receive food proceeds through their own processor. No PAN/CVC, passwords, private API keys, or processor client secrets belong in the source repository, logs, or database. Provider-issued payment method references are sensitive and must be access-controlled.
+HOC Pay extends the existing universal merchant payment workflow rather than replacing it. HOC owns the customer experience, routing, order ledger and delivery dispatch. Merchants remain the seller and receive their sale proceeds through their own processor. No PAN/CVC, passwords, private API keys, or processor client secrets belong in the source repository, logs, or database. Provider-issued payment method references are sensitive and must be access-controlled.
+
+## Who this is for
+
+HOC Pay is for independent, non-chain merchants of any kind in Columbus, Indiana. Food is the first pilot. Shops, florists, bakeries and local services come later. The payment code therefore knows a merchant, a connected account and an order, and nothing about menus or kitchens:
+
+- Processor differences belong in a per merchant adapter, never in the shared attempt, receipt or ledger rules.
+- `food_cents` in the quote means the merchant's own sale subtotal, matching the existing order column. It is not limited to food.
+- A merchant whose own checkout collects the driver fee and the $1 HOC fee, such as a Shopify store, uses the manual confirmation path and the weekly receivable. It does not need a connected account here.
+- HOC never collects the merchant's sale money.
+- Payment links and staff confirmation are the fallback, not a replacement for HOC Pay.
+- Merchants, drivers and intake are turned on only through their own approved steps. Nothing on this branch turns on any of them.
 
 ## What exists on this branch (sandbox only, not approved for production)
 
@@ -17,7 +28,7 @@ There is no public endpoint, no checkout page and no live key support. Nothing o
 
 - **Sandbox gate.** Every function refuses to run until the database owner turns on `mt_private.hoc_pay_gate`. The server key cannot turn it on. A sandbox receipt is not money, so never turn it on in a database that dispatches real drivers.
 - **One payment per order.** The database holds one open attempt per order and commits it before the provider is asked. Provider retry keys are only kept for about a day, so they are a convenience and not the protection.
-- **Unknown results stop.** An attempt with no recorded payment after 23 hours is parked. It cannot be retried or replaced until the restaurant account's payments have been listed and the attempt adopted or closed.
+- **Unknown results stop.** An attempt with no recorded payment after 23 hours is parked. It cannot be retried or replaced until the merchant account's payments have been listed and the attempt adopted or closed.
 - **Consent.** A card works only after its owner accepted the current terms version and the provider confirmed that exact setup. Consent covers charges made with the customer at checkout, nothing else. Removing a card revokes it in the database first, then cancels open payments, then detaches it at the provider.
 - **Receipts.** The payment must be the recorded one, not one with matching labels. Account, total, charge and the fee HOC actually received are read back and compared. The receipt records its attempt as its source and never names a staff member.
 - **Late or reversed money.** A real payment that the order can no longer use is recorded and held for refund, and the delivery gate stays closed. Any refund or dispute blocks ready, assigned and picked up. It does not block handoff, so a driver already carrying food can finish and be paid.
@@ -25,7 +36,7 @@ There is no public endpoint, no checkout page and no live key support. Nothing o
 
 ### HOC ledger
 
-Only HOC money is recorded. Restaurant food and tax money never enters it.
+Only HOC money is recorded. Merchant sales and tax money never enters it.
 
 | Event | Debit | Credit |
 | --- | --- | --- |
@@ -42,9 +53,10 @@ An order takes exactly one of the two delivered rows, so an automatically collec
 
 - No run against the real Stripe sandbox has happened. Tests use a simulator, which cannot prove that Stripe accepts these requests.
 - Customer profile, addresses, wallet and checkout pages are not built. Order creation must write the quote for the signed in customer in the same step.
-- Tax must come from the restaurant's own calculation. The quote stores a server value and does not calculate tax.
+- Tax must come from the merchant's own calculation. The quote stores a server value and does not calculate tax.
 - Refund policy is undecided: who bears the driver fee when a delivered order is refunded. The ledger currently books it as an HOC cost.
 - Stripe recommends Accounts v2 for new platforms. The readiness check reads the v1 account view, which also works for v2 accounts. Decide before onboarding is built.
+- With the multi-driver branch (#253): its migration applies after this one and both proofs pass together. Run its proof before `hoc-pay-race.sh` and `hoc-pay-flow.mjs`, because those two leave committed test orders behind.
 - The database proofs run on PostgreSQL 16 with a small copy of the Supabase roles, not on a Supabase project.
 
 ## Roadmap and acceptance gates

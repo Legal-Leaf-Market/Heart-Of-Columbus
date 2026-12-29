@@ -16,7 +16,7 @@ $$;
 create function mt_private.hoc_pay_require_on() returns void language plpgsql stable security definer set search_path='' as $$
 begin if not mt_private.hoc_pay_on() then raise exception 'HOC Pay sandbox is off' using errcode='42501';end if;end;$$;
 
--- Restaurant to connected account. One account can never serve two restaurants.
+-- Merchant to connected account. One account can never serve two merchants.
 create table mt_private.hoc_pay_accounts(
  id uuid primary key default gen_random_uuid(),
  merchant_id text not null references mt_private.hoc_merchants(slug),
@@ -133,7 +133,7 @@ create table mt_private.hoc_pay_events(
  check((finished_at is null)=(outcome is null))
 );
 
--- HOC's own books only. Restaurant food and tax money never enters this ledger.
+-- HOC's own books only. Merchant sales and tax money never enters this ledger.
 create table mt_private.hoc_pay_journals(
  id uuid primary key default gen_random_uuid(),
  source_key text not null unique,
@@ -336,7 +336,7 @@ begin
   return mt_private.hoc_pay_attempt_json(a);
  end if;
  select * into b from mt_private.hoc_pay_accounts where merchant_id=q.merchant_id and revoked_at is null for share;
- if not found then raise exception 'Restaurant is not connected';end if;
+ if not found then raise exception 'Merchant is not connected';end if;
  insert into mt_private.hoc_pay_attempts(order_id,user_id,merchant_id,consent_id,binding_id,account_ref,total_cents,fee_cents) values(p_order,p_user,q.merchant_id,p_consent,b.id,b.account_ref,q.total_cents,q.fee_cents) returning * into a;
  return mt_private.hoc_pay_attempt_json(a);
 end;$$;
@@ -395,7 +395,7 @@ begin
  if a.state<>'canceled' then update mt_private.hoc_pay_attempts set state='canceled' where id=p_attempt returning * into a;end if;
  return mt_private.hoc_pay_attempt_json(a);
 end;$$;
--- A parked attempt may close only after the server listed the restaurant's intents and found
+-- A parked attempt may close only after the server listed the merchant's intents and found
 -- none for it. Any unseen intent is unpayable: its client secret never left the provider.
 create function mt_private.hoc_pay_resolve_absent(p_attempt uuid,p_account text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare a mt_private.hoc_pay_attempts;
@@ -482,7 +482,7 @@ begin
  update mt_private.hoc_pay_attempts set observed_at=p_observed_at,refunded_cents=p_refunded_cents,fee_refunded_cents=p_fee_refunded_cents,dispute=p_dispute,hold=h where id=p_attempt returning * into a;
  return mt_private.hoc_pay_attempt_json(a);
 end;$$;
--- Restaurant staff may continue an order after a partial refund or a dispute they won.
+-- Merchant staff may continue an order after a partial refund or a dispute they won.
 create function mt_private.hoc_pay_release_hold(p_order uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare a mt_private.hoc_pay_attempts;
 begin
