@@ -19,7 +19,7 @@ function draw(v,force){const next=JSON.stringify([v.orders,v.owed_cents,said]);i
   if(o.owed_cents!==null)el(c,'p','Driver gets '+usd(o.driver_fee_cents)+' fee and '+usd(o.tip_cents)+' tip. HOC gets '+usd(o.hoc_fee_cents)+'. You owe '+usd(o.owed_cents)+'. Your food money is yours.');
   const b=(text,action)=>{const x=el(c,'button',text);x.type='button';x.onclick=()=>run(action,o.id)};
   if(o.status==='cancelled'&&o.has_payment)b('Refund everything','refund_all');if(['handed_off','cancelled'].includes(o.status))continue;
-  if(!o.has_payment)b('Customer pays','pay');else{b('Send the same notice again','again');b('Customer pays twice','second');b('Refund the food only','refund_food');b('Refund everything','refund_all');b('Cancel in Shopify','cancel')}
+  if(!o.has_payment)b('Customer pays','pay');else{b('Send the same notice again','again');b('Customer pays twice','second');b('Refund the food only','refund_food');b('Refund an unclear amount','refund_unclear');b('Refund everything','refund_all');b('Cancel in Shopify','cancel')}
   if(!o.paid){b('Pay the wrong amount','short');b('Mark paid by hand','by_hand');b('Pay too late','late');b('Send a fake notice','bad_signature')}
   if(o.status==='ready')b('Pretend driver delivers it','robot')}}
 async function tick(force){if(!token||(!force&&(busy||document.hidden))){if(!token){box.hidden=true;last=''}return}try{draw(await post({action:'board'}))}catch{box.hidden=true;last=''}}

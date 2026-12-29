@@ -40,7 +40,8 @@ export function makeCookie({pool,rpc,service}){
   short:async k=>{const o=store.order(k),d=o.line_items.find(l=>l.title.startsWith('HOC driver'));d.price=((k.driver_fee_cents-100)/100).toFixed(2);o.total_price=o.current_total_price=((k.total_cents-100)/100).toFixed(2);return both(o)},
   late:async k=>{const t=new Date(Date.parse(k.expires_at)+60000).toISOString();return both(store.order(k,{processed_at:t}))},
   bad_signature:async k=>send(store.paid(store.order(k),{key:'not-the-right-secret'})),
-  refund_food:async k=>{const o=need(k);return send(store.refunded(o,k.food_cents,[o.line_items[0]]))},
+  refund_food:async k=>{const o=need(k);return send(store.refunded(o,k.food_cents+k.tax_cents,[o.line_items[0]],{tax:k.tax_cents}))},
+  refund_unclear:async k=>{const o=need(k);return send(store.refunded(o,k.food_cents,[o.line_items[0]],{order_adjustments:[{amount:'-1.00'}]}))},
   refund_all:async k=>{const o=need(k);return send(store.refunded(o,k.total_cents,o.line_items))},
   cancel:async k=>send(store.cancelled(need(k))),
  };
