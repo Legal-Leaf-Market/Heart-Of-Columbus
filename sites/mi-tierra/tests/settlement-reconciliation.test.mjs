@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileSettlement as run,reconcileSettlementBatch as batch} from '../app/settlement-reconciliation.mjs';
+const orderId='00000000-0000-4000-8000-000000000001',driverId='00000000-0000-4000-8000-000000000002',merchantId='sample-shop',currency='USD';
+const scope={orderId,merchantId,currency};
+const quote={currency,version:'pilot-v2',driverFeeCents:1000,tipCents:300,hocFeeCents:100};
+const fixture=()=>({...scope,quote:{...quote},collection:{...scope,quoteVersion:quote.version,evidenceId:'receipt_1',adapter:'merchant_pos',status:'verified_paid',driverFeeCents:1000,tipCents:300,hocFeeCents:100},delivery:null,receipts:[],payouts:[]});
+const completed=()=>({...fixture(),delivery:{...scope,status:'completed',driverId,evidenceId:'handoff_1'}});
+const remittance=(cents,allocationId='allocation1',kind='merchant_remittance')=>({...scope,cents,allocationId,evidenceId:'settlement_1',status:'verified',kind});
+const payout=(driverFeeCents,tipCents,allocationId='payout1')=>({...scope,cents:driverFeeCents+tipCents,driverFeeCents,tipCents,allocationId,evidenceId:'bank_match1',status:'verified',kind:'driver_payment',driverId});
+test('unpaid order has no recognized fees',()=>assert.equal(run({...fixture(),collection:null}).status,'awaiting_collection'));
+test('merchant receipt is not cash remittance or earned revenue',()=>{const r=run(fixture());assert.equal(r.processorOrMerchantFundsVerifiedCents,0);assert.equal(r.unremittedAllocationCents,1400);assert.equal(r.deferredPlatformFeeCents,100);assert.equal(r.earnedPlatformFeeCents,0);assert.equal(r.unallocatedDriverFundsCents,1300)});
+test('completion earns only $1 and separately allocates delivery fee and tip',()=>{const r=run(completed());assert.equal(r.earnedPlatformFeeCents,100);assert.equal(r.driverFeePayableCents,1000);assert.equal(r.tipPayableCents,300);assert.equal(r.postingEligible,false)});
+test('partial merchant remittance is not driver payment',()=>{const r=run({...completed(),receipts:[remittance(1100)]});assert.equal(r.unremittedAllocationCents,300);assert.equal(r.driverFeePayableCents,1000);assert.equal(r.tipPayableCents,300);assert.equal(r.driverPaidCents,0)});
+test('payout reduces only matched component not revenue',()=>{const r=run({...completed(),receipts:[remittance(1400)],payouts:[payout(700,300)]});assert.equal(r.driverFeePayableCents,300);assert.equal(r.tipPayableCents,0);assert.equal(r.driverPaidCents,1000);assert.equal(r.earnedPlatformFeeCents,100)});
+test('driver paid early from own funds remains visible',()=>assert.equal(run({...completed(),payouts:[payout(1000,300)]}).payoutExceedsVerifiedAllocationCents,1300));
+test('processor fee credit is not bank settlement',()=>{const f=completed();f.collection.adapter='stripe_direct';const r=run({...f,receipts:[remittance(1400,'a','stripe_fee_credit')]});assert.equal(r.processorOrMerchantFundsVerifiedCents,1400);assert.equal(r.driverPaidCents,0);assert.equal('bankCashCents' in r,false)});
+test('refund/dispute/fees go to exception review, not automatic reversal',()=>{for(const kind of ['refund','dispute','fee_deduction']){const r=run({...completed(),exception:{kind,evidenceId:'exception_1'}});assert.equal(r.status,'review_required');assert.equal(r.postingEligible,false);assert.equal('earnedPlatformFeeCents' in r,false)}});
+test('duplicate allocation denied',()=>assert.throws(()=>run({...completed(),receipts:[remittance(500),remittance(500)]}),/duplicate/));
+test('cross merchant/order evidence denied',()=>assert.throws(()=>run({...completed(),receipts:[{...remittance(1000),merchantId:'other'}]}),/allocation/));
+test('reject rail mismatch',()=>assert.throws(()=>run({...completed(),receipts:[remittance(1400,'a','stripe_fee_credit')]}),/rail/));
+test('reject payout to other driver, or before completion',()=>{assert.throws(()=>run({...completed(),payouts:[{...payout(500,0),driverId:orderId}]}),/Payout/);assert.throws(()=>run({...fixture(),payouts:[payout(500,0)]}),/Payout/)});
+test('reject excess and component overpayment',()=>{assert.throws(()=>run({...completed(),receipts:[remittance(1401)]}),/Excess/);assert.throws(()=>run({...completed(),payouts:[payout(0,301)]}),/Excess/)});
+test('reject stale quote or receipt mismatch',()=>{for(const p of [{quoteVersion:'old'},{tipCents:0},{status:'pending'}]){const f=fixture();assert.throws(()=>run({...f,collection:{...f.collection,...p}}),/mismatched/)}});
+test('reject decimal cents and other HOC fee',()=>{for(const p of [{tipCents:1.2},{hocFeeCents:101}]){const f=fixture();assert.throws(()=>run({...f,quote:{...f.quote,...p}}),/fee allocation/)}});
+test('zero tip is allowed',()=>{const f=completed();f.quote.tipCents=0;f.collection.tipCents=0;assert.equal(run(f).tipPayableCents,0)});
+
+test('batch rejects duplicate delivery identity',()=>assert.throws(()=>batch([completed(),completed()]),/Duplicate delivery/));
+test('batch rejects reusing allocation across orders',()=>{const a={...completed(),receipts:[remittance(1000)]};const b=completed();b.orderId='00000000-0000-4000-8000-000000000003';b.collection.orderId=b.orderId;b.delivery.orderId=b.orderId;b.receipts=[{...remittance(1000),orderId:b.orderId}];assert.throws(()=>batch([a,b]),/Duplicate batch allocation/)});
+
+test('same receipt cannot be replayed under a different allocation ID within an order',()=>assert.throws(()=>run({...completed(),receipts:[remittance(400,'a'),remittance(400,'b')]}),/Duplicate receipt/));
