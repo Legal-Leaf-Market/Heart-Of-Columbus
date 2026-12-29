@@ -83,3 +83,15 @@ test('first live automatic check validates rotation within twenty seconds, then 
 });
 
 test('driver verifies the separate approved driver role, never the restaurant staff role',async()=>{const t=setup({role:'driver'});await signIn(t);await t.session.renew();assert.equal(t.requests.filter(x=>x.path.includes('mt_is_driver')).length,2);assert.equal(t.requests.filter(x=>x.path.includes('mt_is_staff')).length,0)});
+test('a remembered sign-in resumes, rechecks access and hands over every new token',async()=>{
+ const kept=[],t=setup({role:'driver',onRefreshToken:x=>kept.push(x)});
+ await signIn(t);assert.deepEqual(kept,['refresh-0']);await t.session.renew();assert.deepEqual(kept,['refresh-0','refresh-1']);
+ const generation=t.session.generation;assert.equal(await t.session.resume('refresh-1'),true);
+ assert.equal(kept.at(-1),'refresh-2');assert.ok(t.session.generation>generation);assert.equal(t.requests.at(-1).path,'/rest/v1/rpc/mt_is_driver');
+ await t.session.request(queue);
+});
+test('a rejected or removed sign-in cannot be resumed; an outage can be retried',async()=>{
+ const a=setup({role:'driver'});a.failOnce();await assert.rejects(a.session.resume('refresh-0'));assert.equal(a.locks.length,0);assert.equal(a.session.active,false);assert.equal(await a.session.resume('refresh-0'),true);
+ const b=setup({role:'driver'});b.deny();await assert.rejects(b.session.resume('refresh-0'));assert.equal(b.locks.length,1);assert.equal(b.session.active,false);
+ const c=setup({role:'driver'});c.removeStaff();await assert.rejects(c.session.resume('refresh-0'));assert.equal(c.locks.length,1);await assert.rejects(c.session.request(queue));
+});

@@ -6,6 +6,7 @@ import {money as usd,slotLabel} from './pickup-core.mjs';
 import {columbusDate,mileageTotals,odometerTenths,moveStop,driverPnl,reportStart,EXPENSE_CATEGORIES} from './driver-ops-core.mjs';
 import {PICKUP_ADDRESS,deliveryAddress,navigationUrl,tripStage,tripNavigation,samplePosition,newGpsState,pauseGps,gpsTenths} from './driver-trip-core.mjs';
 import {createGpsSource} from './driver-gps-source.mjs';
+import {createVault} from './driver-vault.mjs';
 import {$,h,line,toast,ask,closeSheets,downloadCsv} from './driver-ui.mjs';
 
 const APP_VERSION='2.0.0',POLL_MS=4000,HEARTBEAT_MS=45_000,REMIND_MS=20_000,WAIT='…';
@@ -14,6 +15,7 @@ const nativeGps=typeof window.HOCNativeLocation?.postMessage==='function';
 // Newer Android versions keep measuring while another app is on screen or the phone is locked.
 const backgroundGps=nativeGps&&/ BackgroundGPS\b/.test(navigator.userAgent);
 const gpsSource=createGpsSource({native:nativeGps,bridge:window.HOCNativeLocation,geolocation:navigator.geolocation});
+const vault=createVault(window.HOCNativeVault);
 const money=cents=>cents===null||cents===undefined?'N/A':usd(cents||0);
 const less=cents=>cents===null?'N/A':money(-cents);
 const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -27,6 +29,19 @@ let day=columbusDate(),period='day',maxDay=day;
 let drawn={},navigated=new Set(),openCards=new Set();
 
 /* ---------- Session ---------- */
+let remember=false,canRemember=false,kept=false; // Android app only: keep an encrypted sign-in behind the phone's own lock.
+function forget(){remember=false;vault?.clear();drawUnlock(false)}
+function drawUnlock(saved){
+ $('#unlock').hidden=!saved;$('#remember-row').hidden=!canRemember;$('#unlock-row').hidden=!vault;
+ $('#login-lede').textContent=saved?'Unlock with your face, fingerprint or phone PIN.':'Sign in with your approved driver account.';
+ $('#login').classList.toggle('second',saved);$('#login-submit').classList.toggle('primary',!saved);
+ $('#unlock-toggle').textContent=remember?'Turn off':'Turn on';$('#unlock-toggle').setAttribute('aria-pressed',String(remember));$('#unlock-toggle').disabled=!canRemember;
+ $('#unlock-copy').textContent=!canRemember?'Set up a screen lock on this phone to use this.':remember?'On. Your sign-in is kept encrypted on this phone. Your password is not.':'Off. You need your password each time the app starts.';
+}
+async function checkVault(){
+ if(!vault)return false;
+ const state=await vault.status();canRemember=state!=='unavailable';drawUnlock(state==='saved');return state==='saved';
+}
 function reset(message=''){
  // An expired sign-in must not throw away a drive in progress. Signing out does.
  const keepMiles=!!message&&(gpsWatch!==null||!!gpsReview);
@@ -45,22 +60,47 @@ async function boot(){
   if(!response.ok)throw Error();
   const config=await response.json();
   if(!config.enabled){$('#boot').textContent='Driver sign-in is not available right now.';return}
-  session=createStaffSession({...config,role:'driver',initialRenewAfterMs:20_000,onLock:()=>reset('Your session ended. Sign in again.')});
-  $('#boot').hidden=true;$('#login-view').hidden=false;
+  session=createStaffSession({...config,role:'driver',initialRenewAfterMs:20_000,onLock:()=>{forget();reset('Your session ended. Sign in again.')},onRefreshToken:token=>{if(remember){vault.save(token);kept=true}}});
+  const saved=await checkVault();$('#boot').hidden=true;$('#login-view').hidden=false;if(saved)unlock();
  }catch{$('#boot').textContent='No connection. Trying again.';setTimeout(boot,5000)}
 }
+async function enter(){
+ $('#password').value='';$('#login-error').textContent='';$('#login-view').hidden=true;document.body.classList.add('signed-in');
+ for(const id of ['#workspace','#tabs','#open-settings'])$(id).hidden=false;
+ drawUnlock(false);window.scrollTo(0,0);drawAll();$('#shift-title').focus();await poll();
+}
+const isOffline=error=>!navigator.onLine||error instanceof TypeError||error?.name==='TimeoutError';
+async function unlock(){
+ if(signingIn||!session||session.active)return;
+ signingIn=true;const button=$('#unlock');button.disabled=true;$('#login-error').textContent='';
+ try{
+  const token=await vault.open();if(!token){if(!await checkVault())$('#login-error').textContent='Your saved sign-in could not be opened. Sign in with your password.';return}
+  button.textContent='Opening';remember=true;await session.resume(token);await enter();
+ }catch(error){
+  // A rejected sign-in was already cleared. Anything else can simply be tried again.
+  if(remember){remember=false;$('#login-error').textContent=isOffline(error)?'No connection. Check your internet, then unlock again.':'Could not open your shift right now. Try again in a moment.'}
+ }finally{signingIn=false;button.disabled=false;button.textContent='Unlock'}
+}
+$('#unlock').onclick=unlock;
+$('#unlock-toggle').onclick=async event=>{
+ if(!session?.active)return;
+ if(remember){forget();toast('Face and fingerprint unlock is off.');return}
+ event.target.disabled=true;remember=true;kept=false;
+ try{await session.renew();if(!kept)await session.renew();toast('Face and fingerprint unlock is on.')}catch{if(session.active){remember=false;toast('Could not turn that on. Check your connection.',true)}}
+ finally{if(session.active)drawUnlock(false)}
+};
 $('#login').onsubmit=async event=>{
  event.preventDefault();if(signingIn||!session)return;
  signingIn=true;const button=$('#login-submit'),form=new FormData(event.target);
  button.disabled=true;button.textContent='Signing in';$('#login-error').textContent='';
  try{
+  remember=canRemember&&$('#remember').checked;
   await session.signIn(form.get('email').trim(),form.get('password'));
-  $('#password').value='';$('#login-view').hidden=true;document.body.classList.add('signed-in');
-  for(const id of ['#workspace','#tabs','#open-settings'])$(id).hidden=false;
-  window.scrollTo(0,0);drawAll();$('#shift-title').focus();await poll();
+  if(vault&&!remember)forget();
+  await enter();
  }catch(error){
-  const offline=!navigator.onLine||error instanceof TypeError||error?.name==='TimeoutError';
-  $('#login-error').textContent=offline?'Could not reach sign-in. Check your connection and try again.':'Sign-in failed. Check your password, and that this is the approved driver account.';
+  remember=false;
+  $('#login-error').textContent=isOffline(error)?'Could not reach sign-in. Check your connection and try again.':'Sign-in failed. Check your password, and that this is the approved driver account.';
   $('#password').value='';$('#password').focus();
  }finally{signingIn=false;button.disabled=false;button.textContent='Sign in'}
 };
@@ -68,9 +108,9 @@ $('#show-password').onclick=event=>{const input=$('#password'),show=input.type==
 $('#signout').onclick=async()=>{
  $('#settings').close();
  const unsaved=gpsWatch!==null||gpsReview,active=jobs.some(row=>row.delivery.driver_accepted);
- const body=[unsaved?'Your unsaved GPS miles will be lost.':'',active?'Your accepted orders stay assigned to you.':'','You will go offline and stop receiving orders.'].filter(Boolean).join(' ');
+ const body=[unsaved?'Your unsaved GPS miles will be lost.':'',active?'Your accepted orders stay assigned to you.':'','You will go offline and stop receiving orders.',remember?'You will need your password next time. To keep quick unlock, go offline and close the app instead.':''].filter(Boolean).join(' ');
  if(!await ask({title:'Sign out?',body,ok:'Sign out',cancel:'Stay'})||!session?.active)return;
- try{await rpc('mt_driver_set_available',{p_available:false})}catch{}finally{session.signOut();reset()}
+ try{await rpc('mt_driver_set_available',{p_available:false})}catch{}finally{session.signOut();forget();reset()}
 };
 
 /* ---------- Server ---------- */
@@ -409,6 +449,7 @@ $('#refresh').onclick=async event=>{
  try{await session.renew();await poll();if(connected)toast('Up to date.')}catch{if(session.active)toast('Could not refresh. Check your connection.',true)}finally{event.target.disabled=false}
 };
 $('#version-copy').textContent=native?`HOC Driver for Android ${native}. It checks for updates when it opens.`:`HOC Driver ${APP_VERSION}. You always get the latest version when you open this page.`;
+if(vault)$('#login-help').textContent='Remember me keeps an encrypted sign-in on this phone, opened by your face, fingerprint or phone PIN. Your password is never saved.';
 if(backgroundGps){
  $('#gps-help').textContent='Tracking keeps going while you use other apps or lock your phone, until you tap Stop and review. Closing HOC Driver from your recent apps ends the run and loses its miles. Your location stays on this phone. Only the total you review is saved.';
  $('#bubble-row').hidden=false;$('#bubble').onclick=()=>window.HOCNativeLocation.postMessage('bubble');

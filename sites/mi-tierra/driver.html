@@ -30,7 +30,9 @@
 
   <section id="login-view" class="login" aria-labelledby="login-title" hidden>
     <h2 id="login-title">Ready for your shift?</h2>
-    <p class="lede">Sign in with your approved driver account.</p>
+    <p class="lede" id="login-lede">Sign in with your approved driver account.</p>
+    <p id="login-error" class="field-error" role="alert"></p>
+    <button type="button" id="unlock" class="primary" hidden>Unlock</button>
     <form id="login">
       <label for="email">Email</label>
       <input id="email" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -39,10 +41,10 @@
         <input id="password" type="password" name="password" autocomplete="current-password" required>
         <button type="button" id="show-password" class="text-button" aria-pressed="false">Show</button>
       </div>
-      <p id="login-error" class="field-error" role="alert"></p>
+      <label class="check" id="remember-row" hidden><input type="checkbox" id="remember" checked><span>Remember me on this phone</span></label>
       <button class="primary" id="login-submit">Sign in</button>
     </form>
-    <p class="fine">You stay signed in while this page is open. Your password and session are never saved on this device by the app.</p>
+    <p class="fine" id="login-help">You stay signed in while this page is open. Your password and session are never saved on this device by the app.</p>
   </section>
 
   <div id="workspace" hidden>
@@ -201,6 +203,7 @@
   <div class="block-head"><h2 id="settings-title">Settings and help</h2><button type="button" id="close-settings" class="text-button">Close</button></div>
   <div class="setting"><div><strong>New order sound</strong><p id="alerts-copy">Off. Turn it on at the start of each shift.</p></div><button type="button" id="alerts" aria-pressed="false">Turn on</button></div>
   <div class="setting"><div><strong>Connection</strong><p id="connection-copy">Connecting</p></div><button type="button" id="refresh">Refresh</button></div>
+  <div class="setting" id="unlock-row" hidden><div><strong>Face or fingerprint unlock</strong><p id="unlock-copy"></p></div><button type="button" id="unlock-toggle" aria-pressed="false">Turn on</button></div>
   <div class="setting" id="bubble-row" hidden><div><strong>Floating button</strong><p>Shows a small heart over Maps while GPS is tracking. Tap it to come back here. Turn on "Display over other apps" for HOC Driver.</p></div><button type="button" id="bubble">Set up</button></div>
   <div class="setting" id="install-row" hidden><div><strong>Add to home screen</strong><p>Open HOC Driver like an app.</p></div><button type="button" id="install-app">Install</button></div>
   <div class="setting"><div><strong>Version</strong><p id="version-copy"></p></div></div>

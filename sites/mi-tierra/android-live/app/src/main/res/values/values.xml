@@ -10,6 +10,7 @@
     <string name="mileage_channel">Mileage tracking</string>
     <string name="mileage_title">Tracking business miles</string>
     <string name="mileage_text">Tap to open HOC Driver, then stop and review when you are done.</string>
+    <string name="unlock_title">Unlock HOC Driver</string>
     <string name="open_app">Open HOC Driver</string>
     <string name="no_app">No app on this phone can open that.</string>
     <style name="DriverTheme" parent="@android:style/Theme.Material.Light.NoActionBar">

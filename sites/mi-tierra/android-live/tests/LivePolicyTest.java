@@ -19,6 +19,8 @@ public final class LivePolicyTest {
         check("tel:+18125550100".equals(LivePolicy.dialable("tel:+1%20(812)%20555-0100")));
         check("tel:8125550100".equals(LivePolicy.dialable("tel:812-555-0100")));
         for (String bad : new String[]{null, "tel:", "tel:*%2306%23", "tel:911;x", "sms:8125550100", "tel:12345678901234567"}) check(LivePolicy.dialable(bad) == null);
+        check(LivePolicy.isSaveSignIn("save:v1.Mabc-DEF.123~x"));
+        for (String bad : new String[]{null, "save:", "save:short", "open", "save:has space in it", "save:line\nbreak12345", "save:" + "a".repeat(4097)}) check(!LivePolicy.isSaveSignIn(bad));
         System.out.println("PASS: " + tests + " live policy checks");
     }
 }

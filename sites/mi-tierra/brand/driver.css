@@ -66,6 +66,10 @@ main{max-width:560px;margin:0 auto;padding:20px max(20px,var(--safe-r)) calc(var
 .login form{display:grid;gap:8px;margin-top:10px}
 .login form label:not(:first-child){margin-top:10px}
 .login .primary{margin-top:14px}
+.login form.second{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.login .field-error:empty{display:none}
+.login form .check{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:6px;font-weight:500}
+.check input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
 .with-toggle{position:relative}
 .with-toggle input{padding-right:84px}
 .with-toggle .text-button{position:absolute;right:2px;bottom:1px}

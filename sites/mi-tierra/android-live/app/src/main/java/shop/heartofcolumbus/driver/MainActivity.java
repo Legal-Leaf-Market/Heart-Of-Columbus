@@ -31,7 +31,8 @@ import java.util.Collections;
 
 /**
  * HOC Driver. Shows one page, the signed-in driver page on our own site, and lends it the phone's
- * GPS for a mileage run the driver starts. The page holds the session in memory; nothing is saved by this app.
+ * GPS for a mileage run the driver starts. The page holds the session in memory. If the driver asks to be
+ * remembered, SignInVault keeps an encrypted sign-in behind the phone's own lock.
  */
 public final class MainActivity extends Activity {
     private static final int LOCATION_REQUEST = 41;
@@ -39,6 +40,7 @@ public final class MainActivity extends Activity {
     private View offline;
     private WebView web;
     private NativeGps gps;
+    private SignInVault vault;
     private boolean failed;
 
     @Override public void onCreate(Bundle state) {
@@ -49,6 +51,7 @@ public final class MainActivity extends Activity {
         offline = findViewById(R.id.offline);
         findViewById(R.id.retry).setOnClickListener(view -> load());
         gps = new NativeGps(this, LOCATION_REQUEST);
+        vault = new SignInVault(this);
         createWebView();
         load();
         if (BuildConfig.UPDATE_ENABLED) UpdateChecker.check(this);
@@ -62,6 +65,7 @@ public final class MainActivity extends Activity {
     private void showOffline() {
         failed = true;
         gps.close();
+        vault.close();
         web.setVisibility(View.GONE);
         offline.setVisibility(View.VISIBLE);
     }
@@ -99,6 +103,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
                 gps.close();
+                vault.close();
                 if (!LivePolicy.isEntry(url)) { view.stopLoading(); showOffline(); }
             }
             @Override public void onPageFinished(WebView view, String url) {
@@ -116,6 +121,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // The page and its session are gone. Start clean at sign-in instead of crashing.
                 gps.close();
+                vault.close();
                 root.removeView(view);
                 view.destroy();
                 createWebView();
@@ -135,6 +141,9 @@ public final class MainActivity extends Activity {
                     if ("bubble".equals(message.getData())) openBubbleSettings();
                     else gps.message(message.getData(), reply);
                 }
+            });
+            WebViewCompat.addWebMessageListener(web, "HOCNativeVault", Collections.singleton(LivePolicy.ORIGIN), (view, message, origin, mainFrame, reply) -> {
+                if (mainFrame && LivePolicy.isOrigin(origin.toString()) && LivePolicy.isEntry(view.getUrl())) vault.message(message.getData(), reply);
             });
         }
     }
@@ -169,6 +178,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); gps.resume(); }
     @Override protected void onDestroy() {
         gps.close();
+        vault.close();
         root.removeView(web);
         web.destroy();
         super.onDestroy();
