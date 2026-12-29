@@ -13,7 +13,8 @@ export function shopifySimulator({secret,shop,now=()=>Date.now()}){
    total_price:d(c.total_cents),current_total_price:d(c.total_cents),total_tax:d(c.tax_cents),total_discounts:d(c.discount_cents),total_tip_received:'0.00',total_outstanding:'0.00',payment_gateway_names:['bogus'],source_name:'shopify_draft_order',
    line_items:[food,...checkoutLines(c).map(l=>line(l.title,l.cents))],shipping_lines:[],note_attributes:[],refunds:[],...change}}
  const payment=(o,change={})=>({id:++n,order_id:o.id,kind:'sale',status:'success',gateway:'bogus',amount:o.total_price,currency:'USD',test:o.test,created_at:iso(now()),processed_at:iso(now()),...change});
- const refund=(o,cents,lines)=>({id:++n,order_id:o.id,created_at:iso(now()),processed_at:iso(now()),order_adjustments:[],refund_line_items:lines.map(l=>({line_item_id:l.id,quantity:1,line_item:{title:l.title}})),transactions:[{id:++n,kind:'refund',status:'success',gateway:'bogus',amount:d(cents),test:o.test}]});
+ // One food line carries the money, with its tax. Several lines are refunded at their own prices.
+ const refund=(o,cents,lines,{tax=0,...change}={})=>({id:++n,order_id:o.id,created_at:iso(now()),processed_at:iso(now()),order_adjustments:[],refund_line_items:lines.map(l=>({line_item_id:l.id,quantity:1,subtotal:lines.length===1?d(cents-tax):l.price,total_tax:lines.length===1?d(tax):'0.00',line_item:{title:l.title}})),transactions:[{id:++n,kind:'refund',status:'success',gateway:'bogus',amount:d(cents),currency:'USD',test:o.test}],...change});
  return {order,payment,refund,paid:(o,x)=>notice('orders/paid',o,x),transaction:(o,change,x)=>notice('order_transactions/create',payment(o,change),x),
-  cancelled:(o,x)=>notice('orders/cancelled',{...o,cancelled_at:iso(now()),updated_at:iso(now())},x),refunded:(o,cents,lines,x)=>notice('refunds/create',refund(o,cents,lines),x),notice};
+  cancelled:(o,x)=>notice('orders/cancelled',{...o,cancelled_at:iso(now()),updated_at:iso(now())},x),refunded:(o,cents,lines,change,x)=>notice('refunds/create',refund(o,cents,lines,change),x),notice};
 }

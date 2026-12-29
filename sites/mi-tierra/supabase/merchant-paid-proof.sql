@@ -108,6 +108,8 @@ begin
  if new.payment_status='confirmed' and old.payment_status is distinct from 'confirmed' and new.payment_proof_id is null and (locked or exists(
    select 1 from public.mi_tierra_orders o join mt_private.hoc_merchants m on m.slug=o.merchant_id where o.id=new.order_id and o.external_ref is not null and m.payment_proof='signed')) then
   raise exception 'Signed payment proof required' using errcode='42501';end if;
+ -- A held order is never on offer, so no driver can see it, claim it or collect it.
+ if new.payment_hold is not null and new.status='assigned' then raise exception 'Payment is on hold' using errcode='42501';end if;
  if new.payment_hold is not null and new.status is distinct from old.status and new.status in ('ready','assigned','picked_up') and not (old.status='assigned' and new.status='ready') then
   raise exception 'Payment is on hold' using errcode='42501';end if;
  return new;
@@ -137,9 +139,19 @@ begin
 
  if what in ('cancelled','refunded') then
   select order_id into proof from mt_private.hoc_merchant_proofs where merchant_id=p_merchant and provider_order_hash=ref;
-  if not found or (what='refunded' and coalesce((p_notice->>'food_only')::boolean,false)) then return jsonb_build_object('result','recorded');end if;
-  -- Before pickup this stops the order. After handoff the driver keeps the fee and the tip.
-  update public.mi_tierra_deliveries set payment_hold=coalesce(payment_hold,what),events=events||jsonb_build_array(jsonb_build_object('event','payment_'||what,'at',now(),'attempt',attempt))
+  if not found then return jsonb_build_object('result','recorded');end if;
+  -- A food refund leaves the delivery funded only if it names food lines from the paid order and all
+  -- refunds so far stay within the food and tax that were paid.
+  if what='refunded' and coalesce((p_notice->>'food_only')::boolean,false) and exists(
+    select 1 from mt_private.hoc_checkouts c join mt_private.hoc_merchant_notices x on x.merchant_id=p_merchant and x.provider_order_hash=ref and x.kind='paid' and x.code=c.code and (x.facts->'food_lines')@>(p_notice->'lines')
+     where c.order_id=proof and (select sum((r.facts->>'amount_cents')::bigint)<=c.food_cents+c.tax_cents and sum((r.facts->>'food_cents')::bigint)<=c.food_cents and sum((r.facts->>'tax_cents')::bigint)<=c.tax_cents
+      from mt_private.hoc_merchant_notices r where r.merchant_id=p_merchant and r.provider_order_hash=ref and r.kind='refunded'))
+   then return jsonb_build_object('result','recorded');end if;
+  -- Before pickup this stops the order and takes the offer back from every driver, including one who
+  -- accepted it. After pickup the driver finishes and keeps the fee and the tip.
+  update public.mi_tierra_deliveries set payment_hold=coalesce(payment_hold,what),status=case when status='assigned' then 'ready' else status end,
+    assigned_driver_id=case when status='assigned' then null else assigned_driver_id end,driver_accepted_at=case when status='assigned' then null else driver_accepted_at end,
+    driver_accepted_attempt=case when status='assigned' then null else driver_accepted_attempt end,updated_at=now(),events=events||jsonb_build_array(jsonb_build_object('event','payment_'||what,'at',now(),'attempt',attempt))
    where order_id=proof and status not in ('handed_off','cancelled');
   if not found then return jsonb_build_object('result','recorded');end if;
   update mt_private.hoc_merchant_notices set result='held' where merchant_id=p_merchant and digest=dig;

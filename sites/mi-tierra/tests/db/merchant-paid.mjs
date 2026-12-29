@@ -95,6 +95,21 @@ await proof('cancelled or refunded before pickup: the order cannot leave, and th
  const b=await made(),y=await pay(b);assert.equal((await notice(store.cancelled(y.o))).result,'held');assert.equal(row(b.id).payment_hold,'cancelled');
  const c=await made(),o=store.order(c);await notice(store.cancelled(o));await notice(store.paid(o));assert.equal((await notice(store.transaction(o))).result,'review','a cancellation that arrives first still counts');
  const e=await made();act(cookie,e.id,'cancelled',0);const z=await pay(e);assert.equal(z.second.result,'review');assert.ok(view().attention.some(t=>t.code===e.code&&t.reason==='delivery_closed'),'paid after the shop cancelled')});
+await proof('food refunds add up: past the food that was paid, or on a line not in the order, the order is held',async()=>{
+ const a=await made(),x=await pay(a),food=x.o.line_items[0],back=(cents,change)=>notice(store.refunded(x.o,cents,[food],change));
+ assert.equal((await back(2000,{tax:100})).result,'recorded');assert.equal((await back(889,{tax:89})).result,'recorded');assert.equal(row(a.id).payment_hold,null);assert.equal((await back(1)).result,'held','one cent more than the food and tax');
+ for(const change of [{transactions:[{kind:'refund',status:'pending',amount:'5.00',currency:'USD',test:true}]},{order_adjustments:[{amount:'-1.00'}]}]){const b=await made(),y=await pay(b);assert.equal((await notice(store.refunded(y.o,500,[y.o.line_items[0]],change))).result,'held')}
+ const b=await made(),y=await pay(b);assert.equal((await notice(store.refunded(y.o,3450,[y.o.line_items[0]],{refund_line_items:[{line_item_id:y.o.line_items[0].id,quantity:1,subtotal:'1.00',total_tax:'0.07',line_item:{title:'Sample cookie box'}}]}))).result,'held','$34.50 on a $1.00 line');
+ const e=await made(),z=await pay(e);assert.equal((await notice(store.refunded(z.o,500,[{...z.o.line_items[0],id:999}]))).result,'held','a line that was not in the order')});
+await proof('a hold takes the offer back: no driver can see, claim or collect it',async()=>{
+ for(const w of [driver,other])as(w,'mt_driver_set_available',{p_available:true});const sees=(w,id)=>as(w,'mt_driver_jobs').some(j=>j.id===id),offered=async()=>{const c=await made(),x=await pay(c);for(const e of ['accepted','ready','assigned'])act(cookie,c.id,e,0);return {...c,o:x.o}};
+ const a=await offered();assert.ok(sees(driver,a.id)&&sees(other,a.id));assert.equal((await notice(store.refunded(a.o,1050,[a.o.line_items[1]]))).result,'held');assert.equal(row(a.id).status,'ready');
+ for(const w of [driver,other]){assert.ok(!sees(w,a.id));assert.throws(()=>as(w,'mt_driver_offer',{p_id:a.id,p_attempt:1,p_accept:true}),/Offer changed/);assert.throws(()=>act(w,a.id,'picked_up',1))}assert.throws(()=>act(cookie,a.id,'assigned',1),/hold/);
+ const b=await offered();as(driver,'mt_driver_offer',{p_id:b.id,p_attempt:1,p_accept:true});assert.equal((await notice(store.cancelled(b.o))).result,'held','after a driver accepted');
+ assert.ok(!sees(driver,b.id)&&!sees(other,b.id));assert.throws(()=>act(driver,b.id,'picked_up',1));assert.throws(()=>as(driver,'mt_driver_offer',{p_id:b.id,p_attempt:1,p_accept:true}));assert.equal(row(b.id).assigned_driver_id,null);
+ for(const x of ["status='assigned'",`status='assigned',assigned_driver_id='${driver}',driver_accepted_attempt=1`])assert.throws(()=>sql(`update public.mi_tierra_deliveries set ${x} where order_id='${b.id}'`),/hold/);
+ const c=await offered(),race=await Promise.allSettled([notice(store.cancelled(c.o)),sqlAsync(line('authenticated',driver,'mt_driver_offer',{p_id:c.id,p_attempt:1,p_accept:true}))]);assert.equal(race[0].value.result,'held');const d=row(c.id);assert.deepEqual([d.status,d.assigned_driver_id],['ready',null],'a claim at the same moment never survives the hold');
+ for(const x of [a,b,c]){act(cookie,x.id,'cancelled',1);assert.deepEqual(ledger(x.id),{})}});
 await proof('delivery with HOC Pay off: $10.50 fee and $5.00 tip to the driver, $1.00 to HOC, no food money',async()=>{
  for(const w of [driver,other])as(w,'mt_driver_set_available',{p_available:true});act(cookie,done.id,'accepted',0);act(cookie,done.id,'ready',0);act(cookie,done.id,'assigned',0);
  const seen=as(driver,'mt_driver_jobs').find(j=>j.id===done.id).delivery;assert.deepEqual([seen.driver_fee_cents,seen.tip_cents],[1050,500]);
