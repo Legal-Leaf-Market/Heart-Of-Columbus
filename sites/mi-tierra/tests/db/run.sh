@@ -27,3 +27,20 @@ done
 # Scheduled dispatch policy (switch stays off; tests roll back).
 "$@" -v ON_ERROR_STOP=1 < supabase/scheduled-dispatch.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/scheduled-dispatch.sql
+
+# Driver coverage evidence and dormant merchant dispatch modes (tests roll back).
+"$@" -v ON_ERROR_STOP=1 < supabase/driver-coverage-audit.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/driver-coverage-audit.sql
+"$@" -v ON_ERROR_STOP=1 < supabase/merchant-dispatch-modes.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/merchant-dispatch-staging.sql
+
+# HOC Pay. Its later proofs leave committed orders, so it stays last.
+"$@" -v ON_ERROR_STOP=1 < supabase/hoc-pricing.sql
+"$@" -v ON_ERROR_STOP=1 < supabase/hoc-pay.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/hoc-pay.sql
+# Real parallel sessions, which a single transaction proof cannot show.
+bash tests/db/hoc-pay-race.sh "$@"
+# The real payment flow against these real functions, with a simulated provider.
+node tests/db/hoc-pay-flow.mjs "$@"
+# Five merchants, two drivers and the whole paid order, across every lane.
+node tests/db/pilot-integration.mjs "$@"

@@ -1,0 +1,94 @@
+// Disposable database only, called by run.sh. Five merchants, each with its own staff and its own
+// simulated payment account, two drivers, one customer. Every person and account is invented.
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {makeStripeSandbox} from '../../netlify/lib/hoc-pay.mjs';
+import {makePayFlow} from '../../netlify/lib/hoc-pay-flow.mjs';
+import {handlePay} from '../../netlify/functions/hoc-pay.mjs';
+import {reconcileSettlementBatch} from '../../app/settlement-reconciliation.mjs';
+import {paymentAllocation} from '../../app/merchant-dispatch-policy.mjs';
+import {stripeSimulator} from '../fixtures/stripe-simulator.mjs';
+const [cmd,...base]=process.argv.slice(2);
+const sql=text=>{const r=spawnSync(cmd,[...base,'-v','ON_ERROR_STOP=1','-qAt'],{input:text,encoding:'utf8'});if(r.status)throw new Error(r.stderr.trim());return r.stdout.trim()};
+const lit=v=>v===null||v===undefined?'null':typeof v==='number'||typeof v==='boolean'?String(v):`'${(typeof v==='object'?JSON.stringify(v):String(v)).replaceAll("'","''")}'`;
+const call=(role,who,name,args)=>{const out=sql(`set request.jwt.claim.sub='${who||''}';set role ${role};select to_jsonb(public.${name}(${Object.entries(args).map(([k,v])=>`${k}=>${lit(v)}`).join(',')}));`);return out?JSON.parse(out):null};
+const store=async(name,args)=>call('service_role','',name,args),as=(who,name,args={})=>call('authenticated',who,name,args);
+const proof=async(name,fn)=>{try{await fn();console.log('PASS pilot: '+name)}catch(e){console.log('FAIL pilot: '+name);throw e}};
+let n=0;const uuid=()=>`90000000-0000-4000-8000-${String(++n).padStart(12,'0')}`;
+const SHOPS=['mi-tierra','cookie-paradise','apna-kitchen','zwanzigz-pizza-and-brewing','winnie-mochi-donut'].map((slug,i)=>({slug,staff:uuid(),account:`acct_pilot${i+1}`,tip:[0,300,500,1234,1][i]}));
+const [buyer,stranger,d1,d2,operator]=Array.from({length:5},uuid),at=(slug)=>SHOPS.find(s=>s.slug===slug);
+sql(`update mt_private.hoc_pay_gate set sandbox_enabled=true;update mt_private.hoc_pay_accounts set revoked_at=now() where revoked_at is null;update mt_private.driver_presence set available=false;
+insert into auth.users values('${buyer}','pilot-buyer@example.test',now()),('${stranger}','pilot-stranger@example.test',now()),('${d1}','pilot-d1@example.test',now()),('${d2}','pilot-d2@example.test',now()),('${operator}','pilot-operator@example.test',now()),${SHOPS.map((s,i)=>`('${s.staff}','pilot-staff${i}@example.test',now())`).join()};
+insert into mt_private.driver_invited(email) values('pilot-d1@example.test'),('pilot-d2@example.test');insert into mt_private.hoc_network_operators values('${operator}');
+insert into public.mi_tierra_staff(user_id,name) values('${SHOPS[0].staff}','Sample Staff');insert into mt_private.hoc_merchant_staff values ${SHOPS.slice(1).map(s=>`('${s.slug}','${s.staff}')`).join()};
+update mt_private.hoc_merchants set intake_enabled=false;update mt_private.hoc_merchants set pickup_address='Synthetic pickup '||slug where pickup_address is null;
+insert into mt_private.hoc_pay_profiles(user_id,name,phone) values('${buyer}','Sample Guest','+18125550188');`);
+const place=uuid();sql(`insert into mt_private.hoc_pay_addresses(id,user_id,label,address,city,zip) values('${place}','${buyer}','Home','12 Fictional Street','Columbus','47201')`);
+const sim=stripeSimulator({accounts:SHOPS.map(s=>s.account),tag:'pilot'}),flow=makePayFlow({store,stripe:makeStripeSandbox({secretKey:'rk_test_simulated',platformAccountId:sim.PLATFORM,fetchImpl:sim.fetchImpl})});
+const ENV={HOC_PAY_SANDBOX_ENABLED:'true',MT_SUPABASE_URL:'https://records.example.test',MT_SUPABASE_ANON_KEY:'anon',MT_SUPABASE_SERVICE_KEY:'service',HOC_PAY_STRIPE_TEST_KEY:'rk_test_simulated',HOC_PAY_STRIPE_TEST_PUBLISHABLE_KEY:'pk_test_simulated',HOC_PAY_STRIPE_PLATFORM:sim.PLATFORM,MT_GOOGLE_ROUTES_KEY:'simulated'};let meters=7644;
+const net=async(url,o)=>{const u=new URL(url);if(u.host==='routes.googleapis.com')return Response.json({routes:[{distanceMeters:meters}]});if(u.origin!==ENV.MT_SUPABASE_URL)return sim.fetchImpl(url,o);
+ if(u.pathname==='/auth/v1/user')return Response.json({id:{'Bearer mine':buyer,'Bearer theirs':stranger}[o.headers.authorization],email_confirmed_at:'2026-01-01'});
+ try{const v=await store(u.pathname.split('/').pop(),JSON.parse(o.body));return v===null?new Response(null,{status:204}):Response.json(v)}catch{return Response.json({},{status:400})}};
+const api=async(body,who='mine')=>{const r=await handlePay(new Request('https://hoc.example.test/api/hoc-pay',{method:'POST',headers:{origin:'https://hoc.example.test','content-type':'application/json',authorization:'Bearer '+who},body:JSON.stringify(body)}),{env:k=>ENV[k],fetchImpl:net});return {status:r.status,...await r.json()}};
+const quote=(slug,who)=>api({action:'quote',quoteId:uuid(),merchant:slug,addressId:place,cart:'sample-small'},who);
+const act=(who,o,event,attempt,reason=null)=>as(who,'mt_delivery_action',{p_id:o,p_event:event,p_attempt:attempt,p_reason:reason,p_confirm:true});
+const row=o=>JSON.parse(sql(`select to_jsonb(d)||jsonb_build_object('merchant_id',r.merchant_id) from public.mi_tierra_deliveries d join public.mi_tierra_orders r on r.id=d.order_id where d.order_id='${o}'`));
+const books=o=>JSON.parse(sql(`select coalesce(jsonb_object_agg(account,cents),'{}') from (select account,sum(cents) cents from mt_private.hoc_pay_entries e join mt_private.hoc_pay_journals j on j.id=e.journal_id where j.order_id='${o}' group by 1 having sum(cents)<>0) x`));
+await proof('each merchant connects its own account; other staff cannot',async()=>{
+ for(const [i,s] of SHOPS.entries()){await assert.rejects(store('hoc_pay_bind_merchant',{p_actor:SHOPS[(i+1)%5].staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account}),/unavailable/);await store('hoc_pay_bind_merchant',{p_actor:s.staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account})}
+});
+await proof('a connected merchant with intake off is not listed and gets no price',async()=>{assert.deepEqual(as(buyer,'hoc_pay_shops'),[]);for(const s of SHOPS)assert.equal((await quote(s.slug)).status,422)});
+// Disposable database only. Production intake stays off.
+sql(`update mt_private.hoc_merchants set intake_enabled=true where slug in (${SHOPS.map(s=>lit(s.slug)).join()})`);
+const consentId=uuid(),setup=await flow.startCard({userId:buyer,consentId,termsVersion:'sandbox-1'});sim.saveCard(setup.setupIntentId);await flow.finishCard({userId:buyer,consentId});
+await proof('five merchants: order, tip and exact split on that merchant account only',async()=>{
+ assert.equal(as(buyer,'hoc_pay_shops').length,5);
+ for(const s of SHOPS){const {quote:q}=await quote(s.slug);assert.equal(q.driver_fee_cents,1050);const total=q.total_cents+s.tip,b=await api({action:'checkout',quoteId:q.quote_id,tipCents:s.tip,totalCents:total});s.order=b.orderId;s.quoteId=q.quote_id;assert.equal(row(s.order).merchant_id,s.slug);
+  assert.throws(()=>{act(s.staff,s.order,'accepted',0);act(s.staff,s.order,'ready',0)},/./,'unpaid order cannot be made ready');
+  const p=await api({action:'pay',orderId:s.order,consentId,totalCents:total});assert.equal(p.accountId,s.account);s.pi=sim.made('payment_intent').at(-1);assert.deepEqual([s.pi.amount,s.pi.application_fee_amount,s.pi.metadata.hoc_merchant],[total,1150+s.tip,s.slug]);assert.equal(sim.calls.filter(c=>c.method==='POST'&&c.path==='/payment_intents').at(-1).account,s.account);
+  assert.equal(paymentAllocation({orderId:s.order,merchantId:s.slug,quoteVersion:'v2',dispatchMode:'HOC_POOL',productClass:'ordinary',inHouseOnly:false,deliveryFeeCents:1050,tipCents:s.tip,hocFeeCents:100}).applicationFeeCents,s.pi.application_fee_amount,'dispatch policy and payment agree');}
+});
+await proof('a payment on one merchant account never pays another merchant order',async()=>{
+ for(const [i,s] of SHOPS.entries()){sim.confirm(s.pi.id);const o=SHOPS[(i+1)%5],[a]=JSON.parse(sql(`select jsonb_agg(to_jsonb(a)) from mt_private.hoc_pay_attempts a where order_id='${s.order}'`));s.attempt=a;
+  await assert.rejects(store('hoc_pay_receipt',{p_attempt:a.id,p_account:o.account,p_intent:s.pi.id,p_charge:s.pi.latest_charge.id,p_total_cents:s.pi.amount,p_fee_cents:s.pi.application_fee_amount}),/does not match/);
+  await assert.rejects(store('hoc_pay_receipt',{p_attempt:a.id,p_account:s.account,p_intent:o.pi.id,p_charge:s.pi.latest_charge.id,p_total_cents:s.pi.amount,p_fee_cents:s.pi.application_fee_amount}),/does not match/);
+  assert.equal((await api({action:'check',orderId:s.order},'theirs')).status,'none');assert.equal(row(s.order).payment_status,'awaiting');
+  assert.equal((await api({action:'check',orderId:s.order})).status,'paid');const d=row(s.order);assert.deepEqual([d.payment_status,d.payment_provider,d.payment_total_cents,d.payment_delivery_cents],['confirmed','stripe',s.pi.amount,1150]);}
+ assert.equal(sql(`select count(distinct r.merchant_id)||'/'||count(*) from mt_private.hoc_payment_receipts r where order_id in (${SHOPS.map(s=>lit(s.order)).join()})`),'5/5');
+});
+await proof('staff see and move only their own merchant orders',async()=>{
+ for(const [i,s] of SHOPS.entries()){const o=SHOPS[(i+1)%5];assert.equal(sql(`set request.jwt.claim.sub='${s.staff}';set role authenticated;select count(*) from public.mi_tierra_orders where id in ('${s.order}','${o.order}')`),'1');assert.throws(()=>act(o.staff,s.order,'accepted',row(s.order).attempt));
+  if(row(s.order).status==='new')act(s.staff,s.order,'accepted',0);act(s.staff,s.order,'ready',0)}
+});
+await proof('two drivers: one claims, the other sees no customer and cannot act',async()=>{
+ as(d1,'mt_driver_set_available',{p_available:true});as(d2,'mt_driver_set_available',{p_available:true});
+ for(const [i,s] of SHOPS.entries()){s.driver=i%2?d2:d1;const rival=i%2?d1:d2;act(s.staff,s.order,'assigned',0);assert.equal(as(s.driver,'mt_driver_offer',{p_id:s.order,p_attempt:1,p_accept:true}),true);
+  assert.throws(()=>as(rival,'mt_driver_offer',{p_id:s.order,p_attempt:1,p_accept:true}),/changed/);assert.throws(()=>act(rival,s.order,'picked_up',1));assert.throws(()=>as(rival,'hoc_driver_attest_coverage',{p_kind:'service_driving_started',p_token:uuid(),p_order:s.order,p_attempt:1}),/claimed/);
+  assert.doesNotMatch(JSON.stringify(as(rival,'mt_driver_jobs').filter(j=>j.id===s.order)),/Sample Guest|Fictional|8125550188/);}
+ for(const f of ['hoc_recovery_queue'])for(const who of [d1,SHOPS[1].staff,buyer])assert.throws(()=>as(who,f),/operator/i);
+});
+await proof('recovery: operator returns an order, another driver finishes it, one payday only',async()=>{
+ const s=SHOPS[0];act(d1,s.order,'picked_up',1);assert.throws(()=>as(d1,'hoc_recover_to_counter',{p_id:s.order,p_attempt:1,p_driver:d1,p_status:'picked_up',p_reason:'driver_unavailable',p_confirm:true}),/operator/i);
+ as(operator,'hoc_recover_to_counter',{p_id:s.order,p_attempt:1,p_driver:d1,p_status:'picked_up',p_reason:'driver_unavailable',p_confirm:true});assert.throws(()=>act(d1,s.order,'handed_off',1));
+ act(s.staff,s.order,'rescheduled',1);as(d2,'mt_driver_offer',{p_id:s.order,p_attempt:2,p_accept:true});s.driver=d2;s.at=2;assert.equal(row(s.order).payment_status,'confirmed');
+});
+await proof('delivery: driver owed fee and tip, HOC keeps one dollar, per merchant',async()=>{
+ for(const s of SHOPS){const a=s.at||1;act(s.driver,s.order,'picked_up',a);act(s.driver,s.order,'handed_off',a);assert.deepEqual(books(s.order),{processor_balance:1150+s.tip,driver_payable:-1050,hoc_fee_revenue:-100,...(s.tip?{driver_tip_payable:-s.tip}:{})})}
+ const e=JSON.parse(sql(`select jsonb_agg(to_jsonb(e)) from mt_private.driver_earnings e where order_id in (${SHOPS.map(s=>lit(s.order)).join()})`));assert.equal(e.length,5);for(const x of e){const s=at(x.merchant_id);assert.deepEqual([x.order_id,x.driver_id,x.driver_cents,x.hoc_cents],[s.order,s.driver,1050,100])}
+ assert.throws(()=>as(d1,'hoc_driver_earnings_source',{p_start:e[0].day,p_end:e[0].day}),/operator/i);const mine=as(d1,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;assert.equal(mine.orders,SHOPS.filter(s=>s.driver===d1).length);
+});
+await proof('settlement evidence built from these records matches the ledger',async()=>{
+ const out=reconcileSettlementBatch(SHOPS.map(s=>{const d=row(s.order),c={orderId:s.order,merchantId:s.slug,currency:'USD'},f={driverFeeCents:d.driver_fee_cents,tipCents:s.attempt.tip_cents,hocFeeCents:d.hoc_fee_cents};
+  return {...c,quote:{currency:'USD',version:d.price_version,...f},collection:{...c,...f,quoteVersion:d.price_version,evidenceId:d.payment_attempt_id,adapter:'stripe_direct',status:'verified_paid'},delivery:{...c,driverId:s.driver,evidenceId:'handoff-'+s.order,status:'completed'},receipts:[{...c,allocationId:'fee-'+d.payment_attempt_id,evidenceId:s.pi.latest_charge.application_fee,status:'verified',kind:'stripe_fee_credit',cents:s.pi.application_fee_amount}]}}));
+ for(const r of out){const s=at(r.merchantId),b=books(s.order);assert.deepEqual([r.status,r.driverFeePayableCents,r.tipPayableCents,r.earnedPlatformFeeCents,r.unremittedAllocationCents,r.postingEligible],['completed',0-b.driver_payable,0-(b.driver_tip_payable??0),0-b.hoc_fee_revenue,0,false])}
+});
+await proof('tip refund at one merchant leaves the other four untouched',async()=>{
+ const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
+ assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
+});
+await proof('gates stay shut: scheduled tier, merchant drivers, dispatch modes and switches',async()=>{
+ const posts=sim.count('/payment_intents');for(const [m,k] of [[12071,'scheduled'],[16093,'scheduled'],[16094,'too_far']]){meters=m;for(const s of SHOPS)assert.equal((await quote(s.slug)).kind,k)}assert.equal(sim.count('/payment_intents'),posts);
+ assert.equal(sql(`select (select enabled from mt_private.hoc_schedule_config)||' '||(select scheduled_enabled from mt_private.hoc_pay_gate)||' '||(select bool_and(dispatch_mode='HOC_POOL') from mt_private.hoc_merchants)||' '||(select count(*) from mt_private.hoc_merchant_driver_membership)`),'false false true 0');
+ for(const q of [`update mt_private.hoc_merchants set dispatch_mode='MERCHANT_IN_HOUSE' where slug='mi-tierra'`,`update mt_private.hoc_pay_gate set scheduled_enabled=true`])assert.throws(()=>sql(q),/check constraint/);
+ meters=7644;const {quote:q}=await quote('apna-kitchen');sql(`update mt_private.hoc_merchants set intake_enabled=false where slug='apna-kitchen'`);assert.equal((await api({action:'checkout',quoteId:q.quote_id,tipCents:0,totalCents:q.total_cents})).kind,'expired','switch turned off between price and checkout');
+});
