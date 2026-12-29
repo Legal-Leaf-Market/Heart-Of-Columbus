@@ -3,7 +3,7 @@
 import {createStaffSession} from './staff-session.mjs';
 import {FAILURE_REASONS} from './delivery-core.mjs';
 import {money as usd,slotLabel} from './pickup-core.mjs';
-import {columbusDate,mileageTotals,odometerTenths,moveStop,driverPnl,reportStart,EXPENSE_CATEGORIES} from './driver-ops-core.mjs';
+import {payWithTip,columbusDate,mileageTotals,odometerTenths,moveStop,driverPnl,reportStart,EXPENSE_CATEGORIES} from './driver-ops-core.mjs';
 import {PICKUP_ADDRESS,deliveryAddress,navigationUrl,tripStage,tripNavigation,samplePosition,newGpsState,pauseGps,gpsTenths} from './driver-trip-core.mjs';
 import {createGpsSource} from './driver-gps-source.mjs';
 import {createVault} from './driver-vault.mjs';
@@ -172,7 +172,7 @@ function drawShift(){
  for(const [id,text] of [['#shift-label',label],['#shift-title',title],['#shift-copy',copy]])if($(id).textContent!==text)$(id).textContent=text;
  $('#availability-toggle').textContent=ops?.available?'Go offline':'Go online';
  $('#alerts-nudge').hidden=!ops?.available||alerts;
- $('#today-pay').textContent=todayPnl?money(todayPnl.earnings.driver_cents):WAIT;
+ $('#today-pay').textContent=todayPnl?money(payWithTip(todayPnl.earnings)):WAIT;
  $('#today-miles').textContent=todayPnl?(todayPnl.miles_tenths/10).toFixed(1):WAIT;
  $('#today-active').textContent=ops?String(active):WAIT;
 }
@@ -204,10 +204,12 @@ function drawJobs(){
  root.replaceChildren(...cards);
  if(focused)$('#shift-title').focus({preventScroll:true});
 }
+// One figure for the driver: delivery fee plus any tip already paid. Never promise a tip that is not there.
+const jobPay=d=>money(d.driver_fee_cents+(d.tip_cents??0)),payNote=d=>d.tip_cents>0?`${money(d.driver_fee_cents)} delivery + ${money(d.tip_cents)} tip`:'your delivery pay';
 function offerCard(row){
  const d=row.delivery,name=orderName(row);
  return h('article',{class:'order offer','aria-label':`New order from ${name}`},
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:money(d.driver_fee_cents)}),h('span',{text:'your pay, with tip'}))),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:jobPay(d)}),h('span',{text:payNote(d)}))),
   h('ol',{class:'legs'},
    h('li',{},h('span',{text:`Pick up ${slotLabel(Date.parse(row.pickup_time))}`}),pickupPlace(row)),
    h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),'Customer address after accepting')),
@@ -227,7 +229,7 @@ function orderCard(row){
  const full=!inRoute&&ops.batch.length>=3;
  return h('article',{class:'order','aria-label':`Order ${row.order_number}`,'data-stage':stage},
   h('ol',{class:'steps','aria-label':'Progress'},...steps.map((text,i)=>h('li',{class:i<step?'done':i===step?'now':undefined,'aria-current':i===step?'step':undefined,text}))),
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:money(d.driver_fee_cents)}))),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:jobPay(d)}),d.tip_cents>0?h('span',{text:payNote(d)}):null)),
   h('p',{class:'address',text:stage==='dropoff'?dropoff(d):pickupPlace(row)}),
   stage==='dropoff'&&d.notes?h('p',{class:'note',text:d.notes}):null,
   h('p',{class:'custody'+(stage==='return'?' warn':''),text:stage==='pickup'?`${name} has the order. Check the items before you take it.`:stage==='dropoff'?'You have the order.':`You still have the order. Bring it back to ${name}. It clears here when they confirm the return.`}),
@@ -249,7 +251,7 @@ async function collect(row){
  if(await ask({title:'You have the order?',body:`Order #${row.order_number} from ${orderName(row)}: ${itemText(row)}.`,ok:'Yes, I have it',cancel:'Not yet'}))act(row,'picked_up',`Next stop: ${row.customer_name}.`);
 }
 async function deliver(row){
- if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. This adds ${money(row.delivery.driver_fee_cents)} to today's pay.`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',`Delivered. ${money(row.delivery.driver_fee_cents)} added to today.`,{confirm:true});
+ if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. This adds ${jobPay(row.delivery)} to today's pay.`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',`Delivered. ${jobPay(row.delivery)} added to today.`,{confirm:true});
 }
 async function fail(row){
  const choices=Object.entries(FAILURE_REASONS).map(([value,label])=>h('label',{class:'choice'},h('input',{type:'radio',name:'reason',value}),h('span',{text:label})));
@@ -328,11 +330,11 @@ function drawEarnings(){
  const p=report();if(!changed('earnings',[p,pnl.earnings,pnl.merchants,dayPnl.expenses,day,period]))return;
  const vehicle=p.normalized===null?null:p.normalized-p.other,rate=p.ordersPerHour;
  $('#takehome').textContent=p.profit===null?'N/A':money(p.profit);
- $('#sum').replaceChildren(line('Pay earned, tips included',money(p.gross)),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(p.profit===null?[line('Check your vehicle cost settings','')]:[]));
+ $('#sum').replaceChildren(line(p.tips?'Pay earned, tips included':'Delivery pay earned',money(p.gross)),...(p.tips?[line('Tips in that total',money(p.tips))]:[]),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(p.profit===null?[line('Check your vehicle cost settings','')]:[]));
  $('#e-orders').textContent=p.orders;$('#e-miles').textContent=p.miles.toFixed(1);$('#e-hours').textContent=Number(p.hours.toFixed(2));$('#e-per-hour').textContent=money(p.profitPerHour);
  $('#pnl-cash').replaceChildren(line('Pay earned',money(p.gross)),...Object.entries(EXPENSE_CATEGORIES).filter(([key])=>p.buckets[key]).map(([key,label])=>line(label,less(p.buckets[key]))),line('Expenses you entered',less(p.actual)),line('Left after recorded expenses',money(p.cashMargin),'total'));
  $('#pnl-miles').replaceChildren(line('Pay earned',money(p.gross)),line('Fuel and repair reserve',less(vehicle)),line('Other expenses you entered',less(p.other)),line('Estimated take-home',money(p.profit),'total'),line('Per delivery',money(p.profitPerOrder)),line('Deliveries per hour',rate===null?'N/A':rate.toFixed(2)));
- $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(m.driver_cents))));
+ $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(payWithTip(m)))));
  $('#target-fee').textContent=money(p.requiredPerOrder);
  $('#expense-list').replaceChildren(...(dayPnl.expenses.length?dayPnl.expenses.map(x=>entry(EXPENSE_CATEGORIES[x.category]??'Expense',money(x.cents),`Remove ${money(x.cents)} expense`,()=>remove('expense','mt_driver_void_expense',x.id))):[h('p',{class:'empty',text:'No expenses entered.'})]));
 }
@@ -354,11 +356,11 @@ $('#add-expense').onclick=async()=>{
 const dollars=cents=>cents===null?'':(cents/100).toFixed(2);
 $('#export').onclick=()=>{
  if(!ready())return;const e=ops.earnings,t=mileageTotals(ops.mileage,e,settings());
- downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd'],[day,e.orders,dollars(e.driver_cents),t.miles.toFixed(1),dollars(t.cost),dollars(t.net)]]);
+ downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_with_tips_usd','tips_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd'],[day,e.orders,dollars(payWithTip(e)),dollars(e.tip_cents??0),t.miles.toFixed(1),dollars(t.cost),dollars(t.net)]]);
 };
 $('#pnl-export').onclick=()=>{
  if(!ready())return;const p=report();
- downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued',dollars(p.gross)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',dollars(p.cashMargin)],['Normalized vehicle + other cost',dollars(p.normalized)],['Normalized driver profit',dollars(p.profit)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(m.driver_cents)],[m.name+' orders',m.orders]]),['Profit per hour',dollars(p.profitPerHour)],['Required driver fee per order',dollars(p.requiredPerOrder)]]);
+ downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued, tips included',dollars(p.gross)],['Tips in that total',dollars(p.tips)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',dollars(p.cashMargin)],['Normalized vehicle + other cost',dollars(p.normalized)],['Normalized driver profit',dollars(p.profit)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(payWithTip(m))],[m.name+' orders',m.orders]]),['Profit per hour',dollars(p.profitPerHour)],['Required driver fee per order',dollars(p.requiredPerOrder)]]);
 };
 function scenario(){
  const [orders,fee,miles,extra,target]=['scenario-orders','scenario-fee','scenario-miles','scenario-overhead','target-pay'].map(id=>$('#'+id).valueAsNumber),{gas,mpg,reserve}=settings();

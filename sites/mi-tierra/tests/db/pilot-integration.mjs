@@ -79,12 +79,15 @@ await proof('recovery: operator returns an order, another driver finishes it, on
  act(s.staff,s.order,'rescheduled',1);as(d2,'mt_driver_offer',{p_id:s.order,p_attempt:2,p_accept:true});s.driver=d2;s.at=2;assert.equal(row(s.order).payment_status,'confirmed');
 });
 await proof('delivery: driver owed fee and tip, HOC keeps one dollar, per merchant',async()=>{
- for(const s of SHOPS){const a=s.at||1;act(s.driver,s.order,'picked_up',a);act(s.driver,s.order,'handed_off',a);assert.deepEqual(books(s.order),{processor_balance:1150+s.tip,driver_payable:-1050,hoc_fee_revenue:-100,...(s.tip?{driver_tip_payable:-s.tip}:{})})}
+ for(const s of SHOPS){const a=s.at||1,shown=as(s.driver,'mt_driver_jobs').find(j=>j.id===s.order).delivery;assert.deepEqual([shown.driver_fee_cents,shown.tip_cents],[1050,s.tip]);act(s.driver,s.order,'picked_up',a);act(s.driver,s.order,'handed_off',a);assert.deepEqual(books(s.order),{processor_balance:1150+s.tip,driver_payable:-1050,hoc_fee_revenue:-100,...(s.tip?{driver_tip_payable:-s.tip}:{})})}
  const e=JSON.parse(sql(`select jsonb_agg(to_jsonb(e)) from mt_private.driver_earnings e where order_id in (${SHOPS.map(s=>lit(s.order)).join()})`));assert.equal(e.length,5);for(const x of e){const s=at(x.merchant_id);assert.deepEqual([x.order_id,x.driver_id,x.driver_cents,x.hoc_cents],[s.order,s.driver,1050,100])}
  assert.throws(()=>as(d1,'hoc_driver_earnings_source',{p_start:e[0].day,p_end:e[0].day}),/operator/i);const mine=as(d1,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;assert.equal(mine.orders,SHOPS.filter(s=>s.driver===d1).length);
  // Each driver's own screen holds only their pay, and repeating a handoff never pays twice.
- const own=()=>DRIVERS.map(d=>{const x=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;return [x.orders,x.driver_cents]}),want=DRIVERS.map(d=>SHOPS.filter(s=>s.driver===d).length).map(k=>[k,k*1050]);assert.deepEqual(own(),want);
+ const own=()=>DRIVERS.map(d=>{const x=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;return [x.orders,x.driver_cents,x.tip_cents]}),want=DRIVERS.map(d=>SHOPS.filter(s=>s.driver===d)).map(k=>[k.length,k.length*1050,k.reduce((sum,s)=>sum+s.tip,0)]);assert.deepEqual(own(),want);
  for(const s of SHOPS){try{act(s.driver,s.order,'handed_off',s.at||1)}catch{}}assert.deepEqual(own(),want);
+ // The page's day view and per shop lines agree with the ledger, and drivers cannot call the helpers.
+ for(const [i,d] of DRIVERS.entries()){assert.equal(as(d,'mt_driver_operations',{p_day:e[0].day}).earnings.tip_cents,want[i][2]);for(const m of as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).merchants)assert.equal(m.tip_cents,at(m.merchant_id).tip)}
+ assert.equal(sql(`select bool_or(has_function_privilege(r,f,'execute')) from unnest(array['anon','authenticated','service_role']) r,unnest(array['mt_private.hoc_driver_tip_left(uuid)','mt_private.hoc_driver_tip_owed(uuid)']) f`),'f');
 });
 await proof('mileage and driving time belong to one driver and cannot be read or removed by another',async()=>{
  const day=sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),id=uuid();as(d1,'mt_driver_log_mileage',{p_id:id,p_day:day,p_start:1000,p_end:1200});as(d2,'mt_driver_void_mileage',{p_id:id});
@@ -107,7 +110,7 @@ await proof('draft driver type rules give the same money as the real ledger, onc
 });
 await proof('tip refund at one merchant leaves the other four untouched',async()=>{
  const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
- assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
+ assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');{const day=sql(`select day from mt_private.driver_earnings where order_id=${lit(s.order)}`);assert.equal(as(s.driver,'mt_driver_pnl',{p_start:day,p_end:day}).merchants.find(m=>m.merchant_id===s.slug).tip_cents,500,'the driver still sees it')}assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
 });
 await proof('a merchant that disconnects can come back; the other four never notice',async()=>{
  const s=SHOPS[1];await store('hoc_pay_unbind_account',{p_account:s.account});assert.equal((await quote(s.slug)).status,422);for(const o of SHOPS.filter(x=>x!==s))assert.equal((await quote(o.slug)).status,200);

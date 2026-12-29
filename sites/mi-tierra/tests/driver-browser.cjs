@@ -71,6 +71,18 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    const w=await open();await w.signIn('wrong');await w.page.getByText('Sign-in failed.').waitFor();assert.equal(w.state.calls.length,1);assert.equal(await w.page.inputValue('#password'),'');
    await w.context.close();ok('merchant accounts and wrong passwords are refused before any order query');
   }
+  { // The driver sees the tip in every total, and is never promised one that is not there.
+   const t=await open(),{page,sim,button,sheet,tab}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
+   sim.addOffer('mi-tierra',{tipCents:500});await t.poll();const pay=page.locator('.order .pay');await pay.waitFor();
+   const [fee]=(await sim.request('/rest/v1/rpc/mt_driver_jobs')).map(j=>j.delivery.driver_fee_cents),usd=c=>'$'+(c/100).toFixed(2),total=usd(fee+500);
+   assert.equal(await pay.innerText(),`${total}\n${usd(fee)} delivery + $5.00 tip`);await t.shot('tip-offer');
+   await button('Accept order').click();await button('I have the order').click();await sheet('Yes, I have it');assert.match(await pay.innerText(),new RegExp('^\\'+total));
+   await button('Delivered').click();assert.ok((await page.locator('#sheet').innerText()).includes(`adds ${total} to today`));await sheet('Yes, delivered');await page.locator('#today-pay',{hasText:total}).waitFor();
+   await tab('Earnings');await page.locator('#sum',{hasText:'Tips in that total'}).waitFor();assert.match(await page.locator('#sum').innerText(),new RegExp(`Pay earned, tips included\\s+\\${total}\\s+Tips in that total\\s+\\$5\\.00`));assert.equal(await page.locator('#takehome').innerText(),total);await t.shot('tip-earnings');
+   const [file]=await Promise.all([page.waitForEvent('download'),button('Daily CSV').click()]);assert.ok(readFileSync(await file.path(),'utf8').includes(`,1,${total.slice(1)},5.00,`));
+   await tab('Drive');sim.addOffer('mi-tierra');await t.poll();await pay.waitFor();assert.equal(await pay.innerText(),`${usd(fee)}\nyour delivery pay`);
+   clean(t);await t.context.close();ok('tips show in the offer, order, today and earnings; no tip, no promise');
+  }
   { // A full shift.
    const t=await open({init:scriptedGps}),{page,sim,button,sheet,tab}=t;await t.start();await t.shot('drive-offline');
    await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();await t.shot('drive-online');
