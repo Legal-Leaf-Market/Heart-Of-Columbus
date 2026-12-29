@@ -28,8 +28,10 @@ export function makePayFlow({store,stripe}){
    return {removed:true,pending};
   },
   // Returns what the browser needs to confirm on session in the merchant account.
-  async pay({userId,orderId,consentId}){
+  async pay({userId,orderId,consentId,totalCents}){
    const claimed=await store('hoc_pay_claim',{p_user:userId,p_order:orderId,p_consent:consentId});
+   // The amount on the customer's button must be the amount that will be charged.
+   if(claimed.total_cents!==totalCents){if(claimed.state==='created')await store('hoc_pay_request_cancel',{p_user:userId,p_attempt:claimed.attempt_id});throw new PayError('The total changed. Review the order again.','changed')}
    let a=await store('hoc_pay_begin',{p_user:userId,p_attempt:claimed.attempt_id});
    if(a.action==='review')throw new PayError('An earlier payment needs review','review');
    let p;
@@ -44,6 +46,21 @@ export function makePayFlow({store,stripe}){
    if(p.status==='succeeded'){await flow.confirm(a);return {status:'succeeded',attemptId:a.attempt_id}}
    if(p.status==='canceled'){await store('hoc_pay_canceled',{p_attempt:a.attempt_id,p_account:a.account,p_intent:a.intent});throw new PayError('Payment was canceled','rejected')}
    return {status:p.status,attemptId:a.attempt_id,accountId:a.account,clientSecret:p.clientSecret};
+  },
+  // What really happened, asked of the provider. The browser's own answer is never used.
+  async check({userId,orderId}){
+   let a=await store('hoc_pay_current',{p_user:userId,p_order:orderId});
+   if(!a)return {status:'none'};
+   if(a.state==='intent_ready'){
+    const p=await stripe.readIntent({attempt:a});
+    if(p.status==='succeeded'){try{a=await flow.confirm(a)}catch(e){if(e.kind==='retry')return {status:'processing'};throw e}}
+    else if(p.status==='canceled'){await store('hoc_pay_canceled',{p_attempt:a.attempt_id,p_account:a.account,p_intent:a.intent});return {status:'canceled'}}
+    // A refused card ends this attempt, so the next try is a new one with its own record.
+    else if(p.status==='requires_payment_method'){const done=await flow.settleCancel(a);if(done.state!=='canceled')return flow.check({userId,orderId});return {status:'declined'}}
+    else return {status:p.status==='processing'?'processing':'unfinished',attemptId:a.attempt_id};
+   }
+   if(a.state==='succeeded')return {status:a.hold?'held':'paid'};
+   return {status:a.state==='review'?'review':'unfinished',attemptId:a.attempt_id};
   },
   async cancel({userId,attemptId}){
    const a=await store('hoc_pay_request_cancel',{p_user:userId,p_attempt:attemptId});

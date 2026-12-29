@@ -498,7 +498,8 @@ end;$$;
 create function mt_private.hoc_pay_delivery_guard() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if new.status is distinct from old.status then
-  if new.status in ('ready','assigned','picked_up') and exists(select 1 from mt_private.hoc_pay_attempts where order_id=new.order_id and state='succeeded' and hold is not null) then raise exception 'Payment is on hold' using errcode='42501';end if;
+  -- Assigned back to ready means the item stayed at or returned to the counter.
+  if new.status in ('ready','assigned','picked_up') and not (old.status='assigned' and new.status='ready') and exists(select 1 from mt_private.hoc_pay_attempts where order_id=new.order_id and state='succeeded' and hold is not null) then raise exception 'Payment is on hold' using errcode='42501';end if;
   if new.status='cancelled' then
    update mt_private.hoc_pay_attempts set cancel_requested=true where order_id=new.order_id and state in ('created','provider_pending','intent_ready','review') and not cancel_requested;
    update mt_private.hoc_pay_attempts set hold='refund_due' where order_id=new.order_id and state='succeeded' and hold is distinct from 'refunded' and hold is distinct from 'dispute';
@@ -559,10 +560,79 @@ begin
  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'brand',brand,'last4',last4,'exp_month',exp_month,'exp_year',exp_year,'usable',mt_private.hoc_pay_consent_usable(user_id,id)) order by activated_at) from mt_private.hoc_pay_consents where user_id=auth.uid() and status='active'),'[]'::jsonb);
 end;$$;
 
+-- Customer owned profile and delivery addresses. Each function acts only on auth.uid().
+create table mt_private.hoc_pay_profiles(
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ name text not null check(name=btrim(name) and char_length(name) between 2 and 80),
+ phone text not null check(phone ~ '^\+1[2-9][0-9]{2}[2-9][0-9]{6}$'),
+ updated_at timestamptz not null default now()
+);
+create table mt_private.hoc_pay_addresses(
+ id uuid primary key,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ label text not null check(label=btrim(label) and char_length(label) between 1 and 40),
+ address text not null check(address=btrim(address) and char_length(address) between 3 and 120),
+ city text not null check(city=btrim(city) and char_length(city) between 2 and 60),
+ state text not null default 'IN' check(state='IN'),
+ zip text not null check(zip ~ '^[0-9]{5}$'),
+ notes text check(char_length(notes)<=300),
+ created_at timestamptz not null default now()
+);
+create index hoc_pay_addresses_user on mt_private.hoc_pay_addresses(user_id);
+create function mt_private.hoc_pay_is_customer() returns boolean language sql stable security definer set search_path='' as $$
+ select mt_private.hoc_pay_on() and exists(select 1 from auth.users where id=auth.uid() and email_confirmed_at is not null);
+$$;
+create function mt_private.hoc_pay_require_customer() returns uuid language plpgsql stable security definer set search_path='' as $$
+begin if not mt_private.hoc_pay_is_customer() then raise exception 'Sign in required' using errcode='42501';end if;return auth.uid();end;$$;
+create function mt_private.hoc_pay_my_profile() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=mt_private.hoc_pay_require_customer();
+begin
+ return jsonb_build_object('name',(select name from mt_private.hoc_pay_profiles where user_id=u),'phone',(select phone from mt_private.hoc_pay_profiles where user_id=u),
+  'addresses',coalesce((select jsonb_agg(jsonb_build_object('id',id,'label',label,'address',address,'city',city,'state',state,'zip',zip,'notes',notes) order by created_at,id) from mt_private.hoc_pay_addresses where user_id=u),'[]'::jsonb),
+  'terms',(select jsonb_build_object('version',version,'body',body) from mt_private.hoc_pay_terms where is_current));
+end;$$;
+create function mt_private.hoc_pay_save_profile(p_name text,p_phone text) returns boolean language plpgsql security definer set search_path='' as $$
+declare u uuid:=mt_private.hoc_pay_require_customer();
+begin
+ insert into mt_private.hoc_pay_profiles(user_id,name,phone) values(u,btrim(p_name),p_phone) on conflict(user_id) do update set name=excluded.name,phone=excluded.phone,updated_at=now();
+ return true;
+end;$$;
+create function mt_private.hoc_pay_save_address(p_id uuid,p_label text,p_address text,p_city text,p_zip text,p_notes text default null) returns boolean language plpgsql security definer set search_path='' as $$
+declare u uuid:=mt_private.hoc_pay_require_customer();
+begin
+ perform pg_advisory_xact_lock(hashtext('hoc-address:'||u));
+ update mt_private.hoc_pay_addresses set label=btrim(p_label),address=btrim(p_address),city=btrim(p_city),zip=p_zip,notes=nullif(btrim(p_notes),'') where id=p_id and user_id=u;
+ if not found then
+  if exists(select 1 from mt_private.hoc_pay_addresses where id=p_id) then raise exception 'Address unavailable' using errcode='42501';end if;
+  if (select count(*) from mt_private.hoc_pay_addresses where user_id=u)>=10 then raise exception 'Remove an address first';end if;
+  insert into mt_private.hoc_pay_addresses(id,user_id,label,address,city,zip,notes) values(p_id,u,btrim(p_label),btrim(p_address),btrim(p_city),p_zip,nullif(btrim(p_notes),''));
+ end if;
+ return true;
+end;$$;
+create function mt_private.hoc_pay_remove_address(p_id uuid) returns boolean language plpgsql security definer set search_path='' as $$
+declare u uuid:=mt_private.hoc_pay_require_customer();
+begin delete from mt_private.hoc_pay_addresses where id=p_id and user_id=u;return found;end;$$;
+-- What the customer reviews before paying. Provider references are left out.
+create function mt_private.hoc_pay_my_orders() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=mt_private.hoc_pay_require_customer();
+begin
+ return coalesce((select jsonb_agg(jsonb_build_object('order_id',q.order_id,'order_number',o.order_number,'merchant',m.name,'food_cents',q.food_cents,'tax_cents',q.tax_cents,'driver_fee_cents',q.driver_fee_cents,'hoc_fee_cents',q.hoc_fee_cents,'total_cents',q.total_cents,
+   'delivery_status',d.status,'payment_status',d.payment_status,'attempt_id',a.id,'attempt_state',a.state,'hold',a.hold,'refunded_cents',coalesce(a.refunded_cents,0)) order by q.created_at desc)
+  from mt_private.hoc_pay_quotes q join mt_private.hoc_merchants m on m.slug=q.merchant_id join public.mi_tierra_orders o on o.id=q.order_id join public.mi_tierra_deliveries d on d.order_id=q.order_id
+  left join mt_private.hoc_pay_attempts a on a.order_id=q.order_id and a.state<>'canceled' where q.user_id=u),'[]'::jsonb);
+end;$$;
+create function mt_private.hoc_pay_current(p_user uuid,p_order uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare a mt_private.hoc_pay_attempts;
+begin
+ perform mt_private.hoc_pay_require_on();
+ select * into a from mt_private.hoc_pay_attempts where user_id=p_user and order_id=p_order and state<>'canceled';
+ return case when a.id is null then null else mt_private.hoc_pay_attempt_json(a) end;
+end;$$;
+
 do $$
 declare t text;f record;
 begin
- foreach t in array array['hoc_pay_gate','hoc_pay_accounts','hoc_pay_customers','hoc_pay_terms','hoc_pay_consents','hoc_pay_quotes','hoc_pay_attempts','hoc_pay_events','hoc_pay_journals','hoc_pay_entries'] loop
+ foreach t in array array['hoc_pay_profiles','hoc_pay_addresses','hoc_pay_gate','hoc_pay_accounts','hoc_pay_customers','hoc_pay_terms','hoc_pay_consents','hoc_pay_quotes','hoc_pay_attempts','hoc_pay_events','hoc_pay_journals','hoc_pay_entries'] loop
   execute format('alter table mt_private.%I enable row level security',t);
   execute format('revoke all on mt_private.%I from public,anon,authenticated,service_role',t);
  end loop;
@@ -571,7 +641,7 @@ begin
  end loop;
 end;$$;
 
--- Thin public wrappers: server functions for service_role, four signed in functions.
+-- Thin public wrappers: server functions for service_role, the rest for signed in people.
 create function public.hoc_pay_bind_merchant(p_actor uuid,p_merchant text,p_platform text,p_account text) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_bind_merchant(p_actor,p_merchant,p_platform,p_account)$$;
 create function public.hoc_pay_unbind_account(p_account text) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_unbind_account(p_account)$$;
 create function public.hoc_pay_customer(p_user uuid,p_customer text default null) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_customer(p_user,p_customer)$$;
@@ -595,9 +665,16 @@ create function public.hoc_pay_sync(p_attempt uuid,p_account text,p_intent text,
 create function public.hoc_pay_release_hold(p_order uuid) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_release_hold(p_order)$$;
 create function public.hoc_pay_settle(p_merchant text,p_cents integer,p_reference text) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_settle(p_merchant,p_cents,p_reference)$$;
 create function public.hoc_pay_balances() returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_balances()$$;
+create function public.hoc_pay_current(p_user uuid,p_order uuid) returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_current(p_user,p_order)$$;
+create function public.hoc_pay_is_customer() returns boolean language sql security invoker set search_path='' as $$select mt_private.hoc_pay_is_customer()$$;
+create function public.hoc_pay_my_profile() returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_my_profile()$$;
+create function public.hoc_pay_my_orders() returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_my_orders()$$;
+create function public.hoc_pay_save_profile(p_name text,p_phone text) returns boolean language sql security invoker set search_path='' as $$select mt_private.hoc_pay_save_profile(p_name,p_phone)$$;
+create function public.hoc_pay_save_address(p_id uuid,p_label text,p_address text,p_city text,p_zip text,p_notes text default null) returns boolean language sql security invoker set search_path='' as $$select mt_private.hoc_pay_save_address(p_id,p_label,p_address,p_city,p_zip,p_notes)$$;
+create function public.hoc_pay_remove_address(p_id uuid) returns boolean language sql security invoker set search_path='' as $$select mt_private.hoc_pay_remove_address(p_id)$$;
 create function public.hoc_pay_my_cards() returns jsonb language sql security invoker set search_path='' as $$select mt_private.hoc_pay_my_cards()$$;
 do $$
-declare f record;signed_in text[]:=array['hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards'];r text;
+declare f record;signed_in text[]:=array['hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards','hoc_pay_is_customer','hoc_pay_my_profile','hoc_pay_my_orders','hoc_pay_save_profile','hoc_pay_save_address','hoc_pay_remove_address'];r text;
 begin
  for f in select p.oid::regprocedure sig,p.proname,n.nspname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where p.proname in (select x.proname from pg_proc x join pg_namespace y on y.oid=x.pronamespace where y.nspname='public' and x.proname like 'hoc\_pay\_%') and n.nspname in ('public','mt_private') loop

@@ -18,8 +18,8 @@ select test.expect_error($q$update mt_private.hoc_pay_gate set sandbox_enabled=t
 select test.expect_error($q$select * from mt_private.hoc_pay_attempts$q$,'server key has no direct table access');
 reset role;
 update mt_private.hoc_pay_gate set sandbox_enabled=true;
-select test.assert_true((select count(*)=10 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mt_private' and relkind='r' and relname like 'hoc\_pay\_%'),'row security on every payment table');
-select test.assert_true(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname like 'hoc\_pay\_%' and (has_function_privilege('anon',p.oid,'execute') or (has_function_privilege('authenticated',p.oid,'execute') and p.proname not in ('hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards')))),'browsers can reach only four signed in functions');
+select test.assert_true((select count(*)=12 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mt_private' and relkind='r' and relname like 'hoc\_pay\_%'),'row security on every payment table');
+select test.assert_true(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname like 'hoc\_pay\_%' and (has_function_privilege('anon',p.oid,'execute') or (has_function_privilege('authenticated',p.oid,'execute') and p.proname not in ('hoc_pay_release_hold','hoc_pay_settle','hoc_pay_balances','hoc_pay_my_cards','hoc_pay_is_customer','hoc_pay_my_profile','hoc_pay_my_orders','hoc_pay_save_profile','hoc_pay_save_address','hoc_pay_remove_address')))),'browsers can reach only the signed in functions');
 select test.assert_true(not exists(select 1 from information_schema.columns where table_schema='mt_private' and table_name like 'hoc\_pay\_%' and column_name ~ '(secret|cvc|pan|card_number|token)'),'no column for card numbers or secrets');
 
 set local role service_role;
@@ -181,6 +181,14 @@ select test.assert_true(public.hoc_pay_find('acct_mitierra1','pi_retry001')->>'h
 select test.assert_true(public.hoc_pay_sync(test.v('ct')::uuid,'acct_mitierra1','pi_retry001',now()+interval '3 seconds',0,0,'won')->>'hold'='refund_due','failed refund still owes the customer');
 reset role;
 
+-- A held order that was already offered can still go back to the counter.
+alter table public.mi_tierra_deliveries disable trigger user;
+update public.mi_tierra_deliveries set status='assigned' where order_id=test.v('c')::uuid;
+alter table public.mi_tierra_deliveries enable trigger user;
+update public.mi_tierra_deliveries set status='ready' where order_id=test.v('c')::uuid;
+select test.assert_true((select status='ready' from public.mi_tierra_deliveries where order_id=test.v('c')::uuid),'held order can return to the counter');
+select test.expect_error($q$update public.mi_tierra_deliveries set status='picked_up' where order_id=test.v('c')::uuid$q$,'held order cannot be collected');
+
 -- Automatic collection: delivered once, driver and HOC split, nothing for the weekly bill.
 set local role authenticated;
 select pg_temp.act(1,test.v('a'),'ready',0);
@@ -251,8 +259,23 @@ select public.hoc_pay_unbind_account('acct_mitierra1');
 select test.expect_error($q$select public.hoc_pay_begin(test.who(8),test.v('gt')::uuid)$q$,'disconnected merchant cannot be charged');
 reset role;
 -- Signed in views
+select set_config('test.hp.n',(select count(*) from mt_private.hoc_pay_quotes where user_id=test.who(8))::text,true);
 set local role authenticated;
+select set_config('request.jwt.claim.sub',test.who(6)::text,true);
+select test.assert_true(not public.hoc_pay_is_customer(),'unconfirmed email is not a customer');
+select test.expect_error($q$select public.hoc_pay_my_orders()$q$,'unconfirmed email sees no orders');
+select set_config('request.jwt.claim.sub',test.who(9)::text,true);
+select public.hoc_pay_save_profile(' Other Buyer ','+18125550199');
+select public.hoc_pay_save_address('90000000-0000-4000-8000-000000000001','Home','12 Fictional Street','Columbus','47201','Side door');
+select test.assert_true(public.hoc_pay_my_orders()='[]'::jsonb,'customer sees no order of another customer');
 select set_config('request.jwt.claim.sub',test.who(8)::text,true);
+select test.assert_true(public.hoc_pay_my_profile()->'addresses'='[]'::jsonb and public.hoc_pay_my_profile()->>'name' is null,'customer sees no profile of another customer');
+select test.expect_error($q$select public.hoc_pay_save_address('90000000-0000-4000-8000-000000000001','Mine','1 Changed Street','Columbus','47201')$q$,'another customer address cannot be edited');
+select test.assert_true(not public.hoc_pay_remove_address('90000000-0000-4000-8000-000000000001'),'another customer address cannot be removed');
+select test.expect_error($q$select public.hoc_pay_save_profile('B','5550199')$q$,'invalid profile denied');
+select public.hoc_pay_save_address(gen_random_uuid(),'Place '||n,'1 Fictional Street','Columbus','47201') from generate_series(1,10) n;
+select test.expect_error($q$select public.hoc_pay_save_address(gen_random_uuid(),'Extra','1 Fictional Street','Columbus','47201')$q$,'address limit');
+select test.assert_true((select bool_and(o->>'merchant' is not null) and count(*)=test.v('n')::int and count(*)>1 from jsonb_array_elements(public.hoc_pay_my_orders()) o) and public.hoc_pay_my_orders()::text !~ '(pi_|pm_|ch_|acct_|cus_)','customer reviews own named orders without provider references');
 select test.assert_true(jsonb_array_length(public.hoc_pay_my_cards())=2 and public.hoc_pay_my_cards()::text !~ '(pm_|cus_|seti_)','customer sees card labels only');
 select set_config('request.jwt.claim.sub',test.who(9)::text,true);
 select test.assert_true(jsonb_array_length(public.hoc_pay_my_cards())=1,'customer sees only their own cards');

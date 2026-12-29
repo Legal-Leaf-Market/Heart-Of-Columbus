@@ -48,6 +48,8 @@ export function stripeSimulator({accounts=['acct_flowtest1']}={}){
   confirm(intentId,{decline=false}={}){const {o:p,account}=db.get(intentId);if(p.status==='canceled')throw new Error('canceled');if(decline){p.status='requires_payment_method';p.last_payment_error={decline_code:'insufficient_funds'};return p}
    const c={id:id('ch'),object:'charge',livemode:false,payment_intent:p.id,paid:true,captured:true,status:'succeeded',currency:'usd',amount:p.amount,amount_captured:p.amount,amount_refunded:0,refunded:false,disputed:false,application_fee_amount:p.application_fee_amount};
    const f=put({id:id('fee'),object:'application_fee',livemode:false,account,charge:c.id,currency:'usd',amount:p.application_fee_amount,amount_refunded:0},PLATFORM);c.application_fee=f.id;p.status='succeeded';p.amount_received=p.amount;p.latest_charge=c;return p},
+  // The bank asked for its own verification step and the customer has not finished it.
+  challenge(intentId){db.get(intentId).o.status='requires_action'},
   refund(intentId,cents,feeCents=0){const c=db.get(intentId).o.latest_charge;c.amount_refunded+=cents;c.refunded=c.amount_refunded===c.amount;get(c.application_fee,PLATFORM).amount_refunded+=feeCents},
   dispute(intentId,status){const {o:p,account}=db.get(intentId);p.latest_charge.disputed=true;const old=[...db.values()].find(x=>x.o.object==='dispute'&&x.o.payment_intent===intentId);if(old)old.o.status=status;else put({id:id('dp'),object:'dispute',livemode:false,payment_intent:intentId,status},account)}
  };

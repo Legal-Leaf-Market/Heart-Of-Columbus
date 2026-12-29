@@ -19,10 +19,23 @@ HOC Pay is for independent, non-chain merchants of any kind in Columbus, Indiana
 | --- | --- |
 | `netlify/lib/hoc-pay.mjs` | Talks to the Stripe sandbox. Accepts only test keys, restricted `rk_test_` preferred. API version pinned. |
 | `netlify/lib/hoc-pay-flow.mjs` | Joins the database and the provider: save card, pay, cancel, remove card, reconcile, signed notices. |
+| `netlify/functions/hoc-pay.mjs` | Customer endpoint: save card, pay, check, cancel, remove card. Closed by default. |
+| `netlify/functions/hoc-pay-webhook.mjs` | Signed notices from connected merchant accounts. Closed by default. |
+| `hoc-pay.html`, `app/hoc-pay.mjs`, `app/hoc-pay-core.mjs`, `brand/hoc-pay.css` | Customer page: orders to pay, saved cards, profile and addresses. Labeled as a test. |
 | `supabase/hoc-pay.sql` | Private tables and least privilege functions. Apply after `universal-payments.sql`, and only to a sandbox database. |
 | `tests/db/hoc-pay.sql`, `hoc-pay-race.sh`, `hoc-pay-flow.mjs` | Disposable database proofs, including parallel sessions. |
 
-There is no public endpoint, no checkout page and no live key support. Nothing on the live site uses these files.
+There is no live key support and no link to the page from any other page. If this branch were deployed, the page would only say that HOC Pay is not open, until every setting below exists **and** the database gate is on.
+
+| Server setting | Value |
+| --- | --- |
+| `HOC_PAY_SANDBOX_ENABLED` | `true` |
+| `HOC_PAY_STRIPE_TEST_KEY` | HOC sandbox restricted key, `rk_test_` |
+| `HOC_PAY_STRIPE_TEST_PUBLISHABLE_KEY` | HOC sandbox `pk_test_` key |
+| `HOC_PAY_STRIPE_PLATFORM` | HOC sandbox platform account id |
+| `HOC_PAY_STRIPE_TEST_WEBHOOK_SECRET` | Signing secret for connected account events. Two, separated by a comma, while rotating. |
+
+The existing `MT_SUPABASE_*` settings must point to a sandbox project. The page's security header names the current project, so change it there too. Never put these keys in the repo.
 
 ### Rules the code enforces
 
@@ -30,8 +43,11 @@ There is no public endpoint, no checkout page and no live key support. Nothing o
 - **One payment per order.** The database holds one open attempt per order and commits it before the provider is asked. Provider retry keys are only kept for about a day, so they are a convenience and not the protection.
 - **Unknown results stop.** An attempt with no recorded payment after 23 hours is parked. It cannot be retried or replaced until the merchant account's payments have been listed and the attempt adopted or closed.
 - **Consent.** A card works only after its owner accepted the current terms version and the provider confirmed that exact setup. Consent covers charges made with the customer at checkout, nothing else. Removing a card revokes it in the database first, then cancels open payments, then detaches it at the provider.
+- **What the customer approves.** The page shows one named merchant, each amount and the exact total. The button sends that total back, and a different total stops the payment before the provider is asked.
+- **Bank verification.** The customer confirms in the provider's own window, in the merchant's account. The page ignores what the browser reports and asks the server, which reads the payment from the provider. A declined card closes that attempt. An unfinished bank step continues the same payment or cancels it.
+- **Who is asking.** The customer comes from the verified sign in, never from the request. Another customer's order, card, address or payment is refused.
 - **Receipts.** The payment must be the recorded one, not one with matching labels. Account, total, charge and the fee HOC actually received are read back and compared. The receipt records its attempt as its source and never names a staff member.
-- **Late or reversed money.** A real payment that the order can no longer use is recorded and held for refund, and the delivery gate stays closed. Any refund or dispute blocks ready, assigned and picked up. It does not block handoff, so a driver already carrying food can finish and be paid.
+- **Late or reversed money.** A real payment that the order can no longer use is recorded and held for refund, and the delivery gate stays closed. Any refund or dispute blocks ready, assigned and picked up. An order offered to a driver but not collected can still go back to the counter. It does not block handoff, so a driver already carrying food can finish and be paid.
 - **Manual payments still work.** Staff confirmation is unchanged. If staff confirm at the register while a card payment is open, the card payment is held for refund.
 
 ### HOC ledger
@@ -52,11 +68,13 @@ An order takes exactly one of the two delivered rows, so an automatically collec
 ### Open decisions and gaps
 
 - No run against the real Stripe sandbox has happened. Tests use a simulator, which cannot prove that Stripe accepts these requests.
-- Customer profile, addresses, wallet and checkout pages are not built. Order creation must write the quote for the signed in customer in the same step.
+- The page was tested with a stand-in for the provider's card fields. Real fields, real 3D Secure windows and the security header need the sandbox run.
+- Ordering is not built. Order creation must write the quote for the signed in customer in the same step, and use a saved address. Customer sign up, password reset and merchant onboarding are not built either.
+- The card terms text and a refund policy need owner approval. The page does not show a refund policy yet.
 - Tax must come from the merchant's own calculation. The quote stores a server value and does not calculate tax.
 - Refund policy is undecided: who bears the driver fee when a delivered order is refunded. The ledger currently books it as an HOC cost.
 - Stripe recommends Accounts v2 for new platforms. The readiness check reads the v1 account view, which also works for v2 accounts. Decide before onboarding is built.
-- With the multi-driver branch (#253): its migration applies after this one and both proofs pass together. Run its proof before `hoc-pay-race.sh` and `hoc-pay-flow.mjs`, because those two leave committed test orders behind.
+- With the multi-driver branch (#253): its migration applies after this one and both proofs pass together. `tests/db/run.sh` is changed on both branches: keep both blocks, multi-driver first, because `hoc-pay-race.sh` and `hoc-pay-flow.mjs` leave committed test orders behind.
 - The database proofs run on PostgreSQL 16 with a small copy of the Supabase roles, not on a Supabase project.
 
 ## Roadmap and acceptance gates
@@ -72,7 +90,7 @@ An order takes exactly one of the two delivered rows, so an automatically collec
 
 ## Developer proof
 
-Run `node --test tests/*.test.mjs` from `sites/mi-tierra`, and `tests/db/run.sh` with a psql command for a fresh disposable database. The existing homegrown CI job already runs both. Never point `run.sh` at a real project.
+Run `node --test tests/*.test.mjs` from `sites/mi-tierra`, and `tests/db/run.sh` with a psql command for a fresh disposable database. The existing homegrown CI job already runs both, and `tests/payment-browser.cjs` also runs the HOC Pay page test. Never point `run.sh` at a real project.
 
 ## Provider documentation
 

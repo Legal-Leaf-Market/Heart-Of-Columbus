@@ -41,4 +41,7 @@ const root=path.join(__dirname,'..'),types={'.html':'text/html','.mjs':'text/jav
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await context.close();console.log('PASS '+(dashboard?'Mi Tierra dashboard':'external merchant tablet')+' payment flow '+width+'px');
  }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
-})().catch(e=>{console.error(e);process.exitCode=1});
+})()
+// The trusted CI job runs this file, so the HOC Pay page test runs from here.
+.then(()=>require('./hoc-pay-browser.cjs')())
+.catch(e=>{console.error(e);process.exitCode=1});
