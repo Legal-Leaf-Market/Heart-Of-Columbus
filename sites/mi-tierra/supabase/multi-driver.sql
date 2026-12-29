@@ -175,4 +175,60 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.hoc_driver_earnings_source(date,date),mt_private.hoc_driver_earnings_source(date,date) from public,anon,authenticated,service_role;
 grant execute on function public.hoc_driver_earnings_source(date,date),mt_private.hoc_driver_earnings_source(date,date) to authenticated;
+
+-- Operator recovery is deliberately not a delivery-completion or custody-transfer override.
+-- The operator must verify the parcel is physically at the merchant counter.
+-- No new driver assignment, handoff, earnings, refund, or payment changes occur here.
+create function mt_private.hoc_recovery_queue() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if not mt_private.hoc_is_network_operator() then raise exception 'Network operator only' using errcode='42501'; end if;
+ return coalesce((select jsonb_agg(jsonb_build_object(
+  'order_id',d.order_id,'order_number',o.order_number,'merchant_name',m.name,
+  'driver_id',d.assigned_driver_id,'driver_name',i.display_name,'status',d.status,'attempt',d.attempt,
+  'driver_authorized',u.email_confirmed_at is not null and i.email is not null
+ ) order by d.updated_at,d.order_id)
+ from public.mi_tierra_deliveries d join public.mi_tierra_orders o on o.id=d.order_id
+ join mt_private.hoc_merchants m on m.slug=o.merchant_id
+ left join auth.users u on u.id=d.assigned_driver_id
+ left join mt_private.driver_invited i on lower(u.email)=i.email
+ where d.assigned_driver_id is not null and d.status in ('assigned','picked_up','failed')),'[]'::jsonb);
+end;$$;
+create function public.hoc_recovery_queue() returns jsonb
+language sql stable security invoker set search_path='' as $$ select mt_private.hoc_recovery_queue(); $$;
+
+create function mt_private.hoc_recover_to_counter(
+ p_id uuid,p_attempt integer,p_driver uuid,p_status text,p_reason text,p_confirm boolean
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare d public.mi_tierra_deliveries; next_state text; event_name text;
+begin
+ if not mt_private.hoc_is_network_operator() then raise exception 'Network operator only' using errcode='42501'; end if;
+ if p_confirm is distinct from true or p_id is null or p_attempt is null or p_driver is null
+ or p_status is null or p_status not in ('assigned','picked_up','failed')
+ or p_reason is null or p_reason not in ('driver_unavailable','driver_revoked','operator_verified_return')
+ then raise exception 'Confirm physical custody at the merchant counter and choose a recovery reason'; end if;
+ select * into d from public.mi_tierra_deliveries where order_id=p_id for update;
+ if not found or d.attempt is distinct from p_attempt or d.status is distinct from p_status
+ or d.assigned_driver_id is distinct from p_driver then raise exception 'Delivery changed; refresh recovery queue'; end if;
+ -- Serialize with driver claim/pickup/handoff and recheck after the row lock.
+ -- For pre-pickup recovery, ready is subject to the existing paid-delivery trigger.
+ -- For custody recovery, returned means the merchant has physically received the item.
+ next_state:=case when d.status='assigned' then 'ready' else 'returned' end;
+ event_name:=case when d.status='assigned' then 'operator_released_at_counter' else 'operator_confirmed_return' end;
+ update public.mi_tierra_deliveries set status=next_state,assigned_driver_id=null,
+  driver_accepted_at=null,driver_accepted_attempt=null,updated_at=now(),
+  events=events||jsonb_build_array(jsonb_build_object('event',event_name,'attempt',d.attempt,
+   'at',now(),'actor',auth.uid(),'previous_driver',p_driver,'previous_status',d.status,'reason',p_reason,'counter_confirmed',true))
+ where order_id=p_id;
+ -- Batch reads already exclude jobs no longer assigned; avoid touching the driver's concurrent batch row here.
+ return jsonb_build_object('status',next_state,'attempt',d.attempt);
+end;$$;
+create function public.hoc_recover_to_counter(p_id uuid,p_attempt integer,p_driver uuid,p_status text,p_reason text,p_confirm boolean)
+returns jsonb language sql security invoker set search_path='' as $$
+ select mt_private.hoc_recover_to_counter(p_id,p_attempt,p_driver,p_status,p_reason,p_confirm);
+$$;
+revoke all on function public.hoc_recovery_queue(),mt_private.hoc_recovery_queue(),
+ public.hoc_recover_to_counter(uuid,integer,uuid,text,text,boolean),mt_private.hoc_recover_to_counter(uuid,integer,uuid,text,text,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.hoc_recovery_queue(),mt_private.hoc_recovery_queue(),
+ public.hoc_recover_to_counter(uuid,integer,uuid,text,text,boolean),mt_private.hoc_recover_to_counter(uuid,integer,uuid,text,text,boolean) to authenticated;
 commit;
