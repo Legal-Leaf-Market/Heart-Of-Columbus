@@ -58,9 +58,9 @@ async function main(){
    await page.getByRole('button',{name:'Record cost'}).click();await page.getByText('Refresh the report before continuing.',{exact:false}).waitFor();
    await page.getByRole('button',{name:'Refresh report'}).click();await page.getByRole('heading',{name:'Recorded HOC costs'}).waitFor();
    await page.getByRole('button',{name:'Record cost'}).click();
-   await page.waitForFunction(()=>document.querySelector('.metric:last-child strong')?.textContent==='$1.75');
+   await page.locator('.metric:last-child strong').filter({hasText:/^\$1\.75$/}).waitFor();
    const writes=calls.filter(c=>c.path.endsWith('/hoc_network_add_cost'));assert.equal(writes.length,2);assert.equal(writes[0].body.p_id,writes[1].body.p_id);assert.equal(costs.length,1);
-   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Void',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.metric:last-child strong')?.textContent==='$3.00');
+   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Void',exact:true}).click();await page.locator('.metric:last-child strong').filter({hasText:/^\$3\.00$/}).waitFor();
    allowed=false;await page.getByRole('button',{name:'Refresh report'}).click();await page.locator('#login').waitFor();
    assert.equal(await page.locator('#report').isVisible(),false);assert.equal(await page.locator('#merchants').textContent(),'');assert.deepEqual(errors,[]);
    await context.close();console.log('PASS: operator permission, report, cost retry, void, revocation and layout at '+width+'px');
@@ -68,3 +68,4 @@ async function main(){
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
+
