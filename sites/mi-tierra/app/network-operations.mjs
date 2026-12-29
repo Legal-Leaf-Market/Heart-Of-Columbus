@@ -1,0 +1,65 @@
+import {createStaffSession} from './staff-session.mjs';
+import {summarizeNetwork,centsFromInput,columbusToday} from './network-operations-core.mjs';
+const $=s=>document.querySelector(s),status=$('#status'),period=$('#period'),cost=$('#cost'),today=columbusToday();
+const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
+const make=(parent,tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;parent.append(e);return e};
+let session=null,busy=false,pending=null,reportReady=false;
+period.elements.start.value=today.slice(0,8)+'01';period.elements.end.value=today;cost.elements.day.value=today;
+for(const field of [period.elements.start,period.elements.end,cost.elements.day])field.max=today;
+function clearReport(){reportReady=false;$('#report').hidden=true;$('#totals').replaceChildren();$('#merchants').replaceChildren();$('#costs').replaceChildren();}
+function lock(message){clearReport();pending=null;$('#cost-merchant').replaceChildren(new Option('Shared network',''));cost.reset();cost.elements.day.value=today;$('#workspace').hidden=true;$('#login').hidden=false;status.textContent=message;}
+function rpc(name,args){return session.request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
+function render(raw){
+ const {merchants,totals:t}=summarizeNetwork(raw),metrics=$('#totals'),cards=$('#merchants'),costs=$('#costs'),select=$('#cost-merchant');
+ metrics.replaceChildren();cards.replaceChildren();costs.replaceChildren();
+ for(const [label,value] of [['Completed deliveries',String(t.orders)],['Active deliveries',String(t.active_orders)],['Driver compensation',usd(t.driver_cents)],['HOC earned fees',usd(t.hoc_cents)],['Direct HOC costs',usd(t.direct_cost_cents)],['Shared HOC costs',usd(t.shared_cost_cents)],['Network contribution',usd(t.contribution_cents)]]){
+  const card=make(metrics,'article','','metric');make(card,'span',label);make(card,'strong',value);
+ }
+ const selected=select.value;select.replaceChildren(new Option('Shared network',''));
+ const names=new Map();
+ for(const m of merchants){
+  names.set(m.merchant_id,m.name);select.append(new Option(m.name,m.merchant_id));
+  const article=make(cards,'article','','network-card');make(article,'h3',m.name);
+  make(article,'p',m.merchant_id==='mi-tierra'?'Legacy storefront':m.intake_enabled?'Merchant intake flag on':'Intake disabled');
+  const dl=make(article,'dl','');
+  for(const [label,value] of [['Pickup configured',m.pickup_configured?'Yes':'Missing'],['Verified staff',m.verified_staff===null?'Legacy access':String(m.verified_staff)],['Active deliveries',m.active_orders],['Completed deliveries',m.orders],['Driver compensation',usd(m.driver_cents)],['HOC earned fees',usd(m.hoc_cents)],['Direct costs',usd(m.cost_cents)],['Contribution before shared costs',usd(m.contribution_cents)]]){
+   make(dl,'dt',label);make(dl,'dd',String(value));
+  }
+  const link=make(article,'a','Open merchant tablet');link.href=m.merchant_id==='mi-tierra'?'dashboard.html':'merchant-tablet.html?merchant='+encodeURIComponent(m.merchant_id);
+ }
+ if([...select.options].some(o=>o.value===selected))select.value=selected;
+ if(!raw.costs.length)make(costs,'p','No recorded HOC costs in this period.');
+ for(const row of raw.costs){
+  const line=make(costs,'div','','cost-row');make(line,'span',[row.day,names.get(row.merchant_id)||'Shared network',row.category,usd(row.cents)].join(' · '));
+  const button=make(line,'button','Void','secondary');button.type='button';button.onclick=()=>voidCost(row.id);
+ }
+ reportReady=true;$('#report').hidden=false;
+}
+async function refresh(){
+ const start=period.elements.start.value,end=period.elements.end.value;
+ const merchantSelection=cost.elements.merchant.value;
+ clearReport();if(!start||!end||start>end||end>today)throw Error('Choose a valid reporting period.');
+ const raw=await rpc('hoc_network_report',{p_start:start,p_end:end});if(start!==period.elements.start.value||end!==period.elements.end.value)throw Error('Reporting period changed.');render(raw);
+ if([...cost.elements.merchant.options].some(o=>o.value===merchantSelection))cost.elements.merchant.value=merchantSelection;
+ status.textContent='Updated '+new Date().toLocaleTimeString();
+}
+async function run(work){
+ if(busy||!session?.active)return;busy=true;
+ try{await work()}catch(e){if(session.active){clearReport();status.textContent=e.message+' Refresh the report before continuing.'}}finally{busy=false}
+}
+period.onsubmit=e=>{e.preventDefault();void run(refresh)};
+period.oninput=()=>{clearReport();status.textContent='Refresh for the selected period.'};
+cost.onsubmit=e=>{e.preventDefault();if(!reportReady)return;void run(async()=>{
+ const f=Object.fromEntries(new FormData(cost)),data={p_merchant:f.merchant||null,p_day:f.day,p_category:f.category,p_cents:centsFromInput(f.amount)};
+ if(data.p_day<period.elements.start.value||data.p_day>period.elements.end.value)throw Error('Choose a cost date within the displayed reporting period.');
+ const key=JSON.stringify(data);if(!pending||pending.key!==key)pending={key,id:crypto.randomUUID()};
+ if(await rpc('hoc_network_add_cost',{p_id:pending.id,...data})!==true)throw Error('Cost was not confirmed.');
+ // Keep the retry ID if the write result is uncertain. Clear only on confirmed success.
+ pending=null;cost.elements.amount.value='';await refresh();
+})};
+async function voidCost(id){if(!reportReady||busy||!confirm('Void this cost entry? It will remain in the audit history.'))return;await run(async()=>{await rpc('hoc_network_void_cost',{p_id:id});await refresh()})}
+$('#login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const f=new FormData(e.target);e.target.reset();try{await session.signIn(f.get('email'),f.get('password'));$('#login').hidden=true;$('#workspace').hidden=false;await refresh()}catch{if(session?.active){clearReport();status.textContent='Report unavailable. Refresh or sign out.'}else lock('Sign-in failed or operator access is not approved.')}finally{busy=false}};
+$('#signout').onclick=()=>{session.signOut();lock('Signed out.')};
+try{const cfg=await(await fetch('/api/driver-config',{cache:'no-store'})).json();if(!cfg.enabled)throw Error();session=createStaffSession({...cfg,role:'network-operator',onLock:lock});$('#login').hidden=false;status.textContent='Sign in with an approved HOC network operator account.'}catch{status.textContent='Network operations unavailable.'}
+// Recheck permissions and refresh data periodically; never retain a stale financial report when disconnected.
+setInterval(()=>{if(session?.active&&!busy&&reportReady&&!cost.elements.amount.value)void run(refresh)},60000);

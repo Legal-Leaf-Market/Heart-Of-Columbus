@@ -103,3 +103,20 @@
   for = "/app/driver-vault.mjs"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/network-operations.html"
+  [headers.values]
+    Cache-Control = "no-store"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://jpsxgpnpopuczwqqfwft.supabase.co; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=(), payment=()"
+
+[[headers]]
+  for = "/app/network-operations.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/network-operations-core.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"

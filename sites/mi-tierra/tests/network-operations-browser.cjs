@@ -1,0 +1,70 @@
+// Mocked network operator acceptance; no live accounts, orders or costs.
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path');
+const {readFileSync,existsSync}=require('node:fs'),{execFileSync}=require('node:child_process');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..'),toml=readFileSync(path.join(root,'netlify.toml'),'utf8');
+const csp=toml.match(/for = "\/network-operations\.html"[\s\S]*?Content-Security-Policy = "([^"]+)"/)[1],db=csp.match(/https:\/\/[\w.]+/)[0];
+const types={'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.woff2':'font/woff2'};
+async function main(){
+ execFileSync(process.execPath,['build.mjs'],{cwd:root});
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url,'http://x').pathname,file=path.join(root,'dist',name);
+  if(!file.startsWith(path.join(root,'dist')+path.sep)||!existsSync(file)){res.writeHead(404).end();return}
+  res.writeHead(200,{'content-type':types[path.extname(name)]||'application/octet-stream',...(name==='/network-operations.html'?{'content-security-policy':csp}:{})}).end(readFileSync(file));
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ let browser;
+ try{
+  browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:undefined);
+  for(const width of [390,1280]){
+   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
+   const page=await context.newPage(),errors=[],calls=[],costs=[];
+   let allowed=false,failWrite=false;
+   page.on('pageerror',err=>errors.push(err.message));
+   page.on('console',msg=>{if(msg.type()==='error'&&msg.text().includes('Content Security Policy'))errors.push(msg.text())});
+   await context.route('**/*',async route=>{
+    const u=new URL(route.request().url()),body=route.request().postDataJSON?.()??{};
+    const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(value)});
+    if(u.pathname==='/api/driver-config')return json({enabled:true,supabaseUrl:db,anonKey:'synthetic'});
+    if(u.origin===origin)return route.continue();
+    if(u.origin!==db)return route.abort();
+    if(route.request().method()==='OPTIONS')return json({});
+    calls.push({path:u.pathname,body});
+    if(u.pathname==='/auth/v1/token')return json({access_token:'access',refresh_token:'refresh',expires_in:3600});
+    if(u.pathname==='/auth/v1/logout')return json({});
+    if(u.pathname.endsWith('/hoc_is_network_operator'))return json(allowed);
+    if(!allowed)return json({},403);
+    if(u.pathname.endsWith('/hoc_network_report'))return json({merchants:[
+     {merchant_id:'mi-tierra',name:'Mi Tierra',orders:1,active_orders:1,driver_cents:500,hoc_cents:100,cost_cents:0,intake_enabled:false,pickup_configured:true,verified_staff:null},
+     {merchant_id:'cookie-paradise',name:'Cookie Paradise',orders:2,active_orders:0,driver_cents:1500,hoc_cents:200,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0},
+     {merchant_id:'apna-kitchen',name:'Apna Kitchen',orders:0,active_orders:0,driver_cents:0,hoc_cents:0,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0}
+    ],costs});
+    if(u.pathname.endsWith('/hoc_network_add_cost')){
+     if(!costs.some(c=>c.id===body.p_id))costs.push({id:body.p_id,merchant_id:body.p_merchant,day:body.p_day,category:body.p_category,cents:body.p_cents});
+     if(failWrite){failWrite=false;return json({},502)}return json(true);
+    }
+    if(u.pathname.endsWith('/hoc_network_void_cost')){const i=costs.findIndex(c=>c.id===body.p_id);if(i>=0)costs.splice(i,1);return json(i>=0)}
+    throw Error(u.pathname);
+   });
+   await page.goto(origin+'/network-operations.html');
+   await page.locator('#login').waitFor();
+   const signIn=async()=>{await page.getByLabel('Email').fill('operator@example.test');await page.getByLabel('Password').fill('synthetic-password');await page.getByRole('button',{name:'Sign in',exact:true}).click()};
+   await signIn();await page.getByText('Sign-in failed or operator access is not approved.').waitFor();
+   assert.ok(!calls.some(c=>c.path.endsWith('/hoc_network_report')));
+   allowed=true;await signIn();await page.getByRole('heading',{name:'Cookie Paradise'}).waitFor();
+   assert.equal(await page.locator('.metric').last().innerText(),'Network contribution\n$3.00');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.getByLabel('Amount ($)').fill('1.25');failWrite=true;
+   await page.getByRole('button',{name:'Record cost'}).click();await page.getByText('Refresh the report before continuing.',{exact:false}).waitFor();
+   await page.getByRole('button',{name:'Refresh report'}).click();await page.getByRole('heading',{name:'Recorded HOC costs'}).waitFor();
+   await page.getByRole('button',{name:'Record cost'}).click();
+   await page.waitForFunction(()=>document.querySelector('.metric:last-child strong')?.textContent==='$1.75');
+   const writes=calls.filter(c=>c.path.endsWith('/hoc_network_add_cost'));assert.equal(writes.length,2);assert.equal(writes[0].body.p_id,writes[1].body.p_id);assert.equal(costs.length,1);
+   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Void',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.metric:last-child strong')?.textContent==='$3.00');
+   allowed=false;await page.getByRole('button',{name:'Refresh report'}).click();await page.locator('#login').waitFor();
+   assert.equal(await page.locator('#report').isVisible(),false);assert.equal(await page.locator('#merchants').textContent(),'');assert.deepEqual(errors,[]);
+   await context.close();console.log('PASS: operator permission, report, cost retry, void, revocation and layout at '+width+'px');
+  }
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

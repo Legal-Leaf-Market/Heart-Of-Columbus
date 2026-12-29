@@ -10,3 +10,6 @@ done
 "$@" -v ON_ERROR_STOP=1 < tests/db/legacy.sql
 "$@" -v ON_ERROR_STOP=1 < supabase/multi-merchant.sql
 "$@" -v ON_ERROR_STOP=1 < tests/db/network.sql
+
+"$@" -v ON_ERROR_STOP=1 < supabase/network-operations.sql
+"$@" -v ON_ERROR_STOP=1 < tests/db/network-operations.sql
