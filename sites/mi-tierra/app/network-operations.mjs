@@ -1,15 +1,15 @@
 import {createStaffSession} from './staff-session.mjs';
-import {summarizeNetwork,centsFromInput,columbusToday} from './network-operations-core.mjs';
+import {summarizeNetwork,centsFromInput,columbusToday,reconcileDriverSource} from './network-operations-core.mjs';
 const $=s=>document.querySelector(s),status=$('#status'),period=$('#period'),cost=$('#cost'),today=columbusToday();
 const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
 const make=(parent,tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;parent.append(e);return e};
-let session=null,busy=false,pending=null,reportReady=false;
+let session=null,busy=false,pending=null,reportReady=false,earningsSource=null;
 period.elements.start.value=today.slice(0,8)+'01';period.elements.end.value=today;cost.elements.day.value=today;
 for(const field of [period.elements.start,period.elements.end,cost.elements.day])field.max=today;
-function clearReport(){reportReady=false;$('#report').hidden=true;$('#totals').replaceChildren();$('#merchants').replaceChildren();$('#costs').replaceChildren();}
+function clearReport(){reportReady=false;earningsSource=null;$('#driver-earnings').replaceChildren();$('#export-earnings').disabled=true;$('#report').hidden=true;$('#totals').replaceChildren();$('#merchants').replaceChildren();$('#costs').replaceChildren();}
 function lock(message){clearReport();pending=null;$('#cost-merchant').replaceChildren(new Option('Shared network',''));cost.reset();cost.elements.day.value=today;$('#workspace').hidden=true;$('#login').hidden=false;status.textContent=message;}
 function rpc(name,args){return session.request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
-function render(raw){
+function render(raw,source){
  const {merchants,totals:t}=summarizeNetwork(raw),metrics=$('#totals'),cards=$('#merchants'),costs=$('#costs'),select=$('#cost-merchant');
  metrics.replaceChildren();cards.replaceChildren();costs.replaceChildren();
  for(const [label,value] of [['Completed deliveries',String(t.orders)],['Active deliveries',String(t.active_orders)],['Driver compensation',usd(t.driver_cents)],['HOC earned fees',usd(t.hoc_cents)],['Direct HOC costs',usd(t.direct_cost_cents)],['Shared HOC costs',usd(t.shared_cost_cents)],['Network contribution',usd(t.contribution_cents)]]){
@@ -33,13 +33,22 @@ function render(raw){
   const line=make(costs,'div','','cost-row');make(line,'span',[row.day,names.get(row.merchant_id)||'Shared network',row.category,usd(row.cents)].join(' · '));
   const button=make(line,'button','Void','secondary');button.type='button';button.onclick=()=>voidCost(row.id);
  }
+ const drivers=$('#driver-earnings');drivers.replaceChildren();
+ for(const d of source.drivers){
+  const card=make(drivers,'div','','cost-row');make(card,'span',(d.display_name||'Driver '+d.driver_id.slice(0,8))+' · '+d.orders+' deliveries');make(card,'strong',usd(d.earned_cents));
+ }
+ if(!source.drivers.length)make(drivers,'p','No completed driver earnings in this period.');
+ earningsSource=source;$('#export-earnings').disabled=false;
  reportReady=true;$('#report').hidden=false;
 }
 async function refresh(){
  const start=period.elements.start.value,end=period.elements.end.value;
  const merchantSelection=cost.elements.merchant.value;
  clearReport();if(!start||!end||start>end||end>today)throw Error('Choose a valid reporting period.');
- const raw=await rpc('hoc_network_report',{p_start:start,p_end:end});if(start!==period.elements.start.value||end!==period.elements.end.value)throw Error('Reporting period changed.');render(raw);
+ const args={p_start:start,p_end:end};
+ const [raw,source]=await Promise.all([rpc('hoc_network_report',args),rpc('hoc_driver_earnings_source',args)]);
+ if(!session.active||start!==period.elements.start.value||end!==period.elements.end.value)throw Error('Reporting period changed.');
+ render(raw,reconcileDriverSource(raw,source));
  if([...cost.elements.merchant.options].some(o=>o.value===merchantSelection))cost.elements.merchant.value=merchantSelection;
  status.textContent='Updated '+new Date().toLocaleTimeString();
 }
@@ -47,6 +56,12 @@ async function run(work){
  if(busy||!session?.active)return;busy=true;
  try{await work()}catch(e){if(session.active){clearReport();status.textContent=e.message+' Refresh the report before continuing.'}}finally{busy=false}
 }
+$('#export-earnings').onclick=()=>{
+ if(!session?.active||!reportReady||!earningsSource)return;
+ const data={...earningsSource,periodStart:period.elements.start.value,periodEnd:period.elements.end.value};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='hoc-books-source-'+data.periodEnd+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 period.onsubmit=e=>{e.preventDefault();void run(refresh)};
 period.oninput=()=>{clearReport();status.textContent='Refresh for the selected period.'};
 cost.onsubmit=e=>{e.preventDefault();if(!reportReady)return;void run(async()=>{
