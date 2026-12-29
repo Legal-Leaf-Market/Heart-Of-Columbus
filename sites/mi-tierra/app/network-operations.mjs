@@ -6,7 +6,7 @@ const make=(parent,tag,value,cls)=>{const e=document.createElement(tag);e.textCo
 let session=null,busy=false,pending=null,reportReady=false,earningsSource=null;
 period.elements.start.value=today.slice(0,8)+'01';period.elements.end.value=today;cost.elements.day.value=today;
 for(const field of [period.elements.start,period.elements.end,cost.elements.day])field.max=today;
-function clearReport(){reportReady=false;earningsSource=null;$('#driver-earnings').replaceChildren();$('#export-earnings').disabled=true;$('#report').hidden=true;$('#totals').replaceChildren();$('#merchants').replaceChildren();$('#costs').replaceChildren();}
+function clearReport(){reportReady=false;earningsSource=null;$('#driver-earnings').replaceChildren();$('#recovery-queue').replaceChildren();$('#export-earnings').disabled=true;$('#report').hidden=true;$('#totals').replaceChildren();$('#merchants').replaceChildren();$('#costs').replaceChildren();}
 function lock(message){clearReport();pending=null;$('#cost-merchant').replaceChildren(new Option('Shared network',''));cost.reset();cost.elements.day.value=today;$('#workspace').hidden=true;$('#login').hidden=false;status.textContent=message;}
 function rpc(name,args){return session.request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
 function render(raw,source){
@@ -41,14 +41,40 @@ function render(raw,source){
  earningsSource=source;$('#export-earnings').disabled=false;
  reportReady=true;$('#report').hidden=false;
 }
+function renderRecovery(rows){
+ if(!Array.isArray(rows))throw Error('Recovery queue unavailable.');
+ const queue=$('#recovery-queue');queue.replaceChildren();
+ if(!rows.length){make(queue,'p','No claimed deliveries requiring review.');return}
+ for(const row of rows){
+  if(!row.order_id||!row.driver_id||!Number.isInteger(row.attempt)||!['assigned','picked_up','failed'].includes(row.status))throw Error('Invalid recovery record.');
+  const card=make(queue,'article','','network-card');
+  make(card,'h3',row.merchant_name+' · Order #'+row.order_number);
+  make(card,'p',(row.driver_name||'Driver '+row.driver_id.slice(0,8))+' · '+row.status.replaceAll('_',' ')+' · '+(row.driver_authorized?'Authorized':'Access revoked'));
+  const label=make(card,'label','Recovery reason');
+  const reason=make(label,'select','');reason.append(new Option('Choose reason',''),new Option('Driver unavailable','driver_unavailable'),new Option('Driver access revoked','driver_revoked'),new Option('Operator verified return','operator_verified_return'));reason.required=true;
+  const action=row.status==='assigned'?'Release at counter':'Confirm physical return';
+  const button=make(card,'button',action,'secondary');button.type='button';button.disabled=true;reason.onchange=()=>{button.disabled=!reason.value};
+  button.onclick=()=>{
+   if(!reportReady||busy||!reason.value||!session?.active)return;
+   const confirmation=row.status==='assigned'?'I verified with the merchant that this order has never left the counter. Release the old claim?':'I verified with the merchant that this order has physically returned to the counter. Release the old custody?';
+   if(!confirm(confirmation+' This does not mark it delivered or pay a driver.'))return;
+   void run(async()=>{
+    const result=await rpc('hoc_recover_to_counter',{p_id:row.order_id,p_attempt:row.attempt,p_driver:row.driver_id,p_status:row.status,p_reason:reason.value,p_confirm:true});
+    if(result?.status!==(row.status==='assigned'?'ready':'returned')||result?.attempt!==row.attempt)throw Error('Recovery result not confirmed.');
+    await refresh();
+   });
+  };
+ }
+}
 async function refresh(){
  const start=period.elements.start.value,end=period.elements.end.value;
  const merchantSelection=cost.elements.merchant.value;
  clearReport();if(!start||!end||start>end||end>today)throw Error('Choose a valid reporting period.');
  const args={p_start:start,p_end:end};
- const [raw,source]=await Promise.all([rpc('hoc_network_report',args),rpc('hoc_driver_earnings_source',args)]);
+ const [raw,source,recovery]=await Promise.all([rpc('hoc_network_report',args),rpc('hoc_driver_earnings_source',args),rpc('hoc_recovery_queue',{})]);
  if(!session.active||start!==period.elements.start.value||end!==period.elements.end.value)throw Error('Reporting period changed.');
  render(raw,reconcileDriverSource(raw,source));
+ renderRecovery(recovery);
  if([...cost.elements.merchant.options].some(o=>o.value===merchantSelection))cost.elements.merchant.value=merchantSelection;
  status.textContent='Updated '+new Date().toLocaleTimeString();
 }
