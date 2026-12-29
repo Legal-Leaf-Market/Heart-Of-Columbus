@@ -64,7 +64,8 @@ await proof('new price and a tip: one charge, fees and tip to HOC, booked apart'
  assert.deepEqual([pi.amount_received,pi.metadata.hoc_tip_cents,fee.amount,a.fee_cents,a.tip_cents],[4860,'500',1650,1150,500]);tipped=o;
 });
 await proof('tip refunded alone, once, with the fees untouched',async()=>{const a=await store('hoc_pay_find',{p_account:MERCHANT,p_intent:last(tipped).intent_ref});const r=await flow.refundTip(a);assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);await flow.refundTip(a);
- assert.equal((await stripe('/refunds?payment_intent='+a.intent,{account:MERCHANT})).data.length,1)});
+ assert.equal((await stripe('/refunds?payment_intent='+a.intent,{account:MERCHANT})).data.length,1);
+ const pi=await stripe(`/payment_intents/${a.intent}?expand[]=latest_charge`,{account:MERCHANT}),fee=pi.latest_charge.application_fee,back=(await stripe(`/application_fees/${fee}/refunds`)).data;assert.deepEqual([pi.latest_charge.amount_refunded,back.length,back[0].amount,back[0].metadata.hoc_component,(await stripe('/application_fees/'+fee)).amount_refunded],[500,1,500,'tip',500])});
 await proof('declined card closes the attempt and a new one can pay',async()=>{
  const bad=await saveCard('pm_card_chargeCustomerFail'),o=order();await pay(o,bad);assert.equal((await confirm(o)).error?.code,'card_declined');const old=last(o).intent_ref;await settle(o,'declined');
  assert.equal((await stripe('/payment_intents/'+old,{account:MERCHANT})).status,'canceled');await pay(o,card);await confirm(o);await settle(o,'paid');
