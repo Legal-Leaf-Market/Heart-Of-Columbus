@@ -7,6 +7,7 @@ import {makePayFlow} from '../../netlify/lib/hoc-pay-flow.mjs';
 import {handlePay} from '../../netlify/functions/hoc-pay.mjs';
 import {reconcileSettlementBatch} from '../../app/settlement-reconciliation.mjs';
 import {paymentAllocation} from '../../app/merchant-dispatch-policy.mjs';
+import {milestone,scorecard} from '../../app/weekly-scorecard.mjs';
 import {stripeSimulator} from '../fixtures/stripe-simulator.mjs';
 const [cmd,...base]=process.argv.slice(2);
 const sql=text=>{const r=spawnSync(cmd,[...base,'-v','ON_ERROR_STOP=1','-qAt'],{input:text,encoding:'utf8'});if(r.status)throw new Error(r.stderr.trim());return r.stdout.trim()};
@@ -33,6 +34,8 @@ const api=async(body,who='mine')=>{const r=await handlePay(new Request('https://
 const quote=(slug,who)=>api({action:'quote',quoteId:uuid(),merchant:slug,addressId:place,cart:'sample-small'},who);
 const act=(who,o,event,attempt,reason=null)=>as(who,'mt_delivery_action',{p_id:o,p_event:event,p_attempt:attempt,p_reason:reason,p_confirm:true});
 const row=o=>JSON.parse(sql(`select to_jsonb(d)||jsonb_build_object('merchant_id',r.merchant_id) from public.mi_tierra_deliveries d join public.mi_tierra_orders r on r.id=d.order_id where d.order_id='${o}'`));
+const monday=sql(`select date_trunc('week',now() at time zone 'America/Indiana/Indianapolis')::date`),week=(p_sandbox=false)=>as(operator,'hoc_weekly_scorecard',{p_monday:monday,p_sandbox});
+const grew=(a,b,k)=>b[k]-a[k],before={real:week(),test:week(true)};
 const books=o=>JSON.parse(sql(`select coalesce(jsonb_object_agg(account,cents),'{}') from (select account,sum(cents) cents from mt_private.hoc_pay_entries e join mt_private.hoc_pay_journals j on j.id=e.journal_id where j.order_id='${o}' group by 1 having sum(cents)<>0) x`));
 await proof('each merchant connects its own account; other staff cannot',async()=>{
  for(const [i,s] of SHOPS.entries()){await assert.rejects(store('hoc_pay_bind_merchant',{p_actor:SHOPS[(i+1)%5].staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account}),/unavailable/);await store('hoc_pay_bind_merchant',{p_actor:s.staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account})}
@@ -98,6 +101,27 @@ await proof('a merchant that disconnects can come back; the other four never not
  const s=SHOPS[1];await store('hoc_pay_unbind_account',{p_account:s.account});assert.equal((await quote(s.slug)).status,422);for(const o of SHOPS.filter(x=>x!==s))assert.equal((await quote(o.slug)).status,200);
  await assert.rejects(store('hoc_pay_bind_merchant',{p_actor:SHOPS[2].staff,p_merchant:SHOPS[2].slug,p_platform:sim.PLATFORM,p_account:s.account}));await store('hoc_pay_bind_merchant',{p_actor:s.staff,p_merchant:s.slug,p_platform:sim.PLATFORM,p_account:s.account});assert.equal((await quote(s.slug)).status,200);
  assert.ok(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}),'earlier payment still found');
+});
+await proof('weekly scorecard: sandbox orders are never counted as real ones',async()=>{
+ const t=week(true),r=week();assert.deepEqual(['paid_orders','hoc_fee_charged_cents','hoc_fee_earned_cents','delivered_of_paid','driver_fee_earned_cents'].map(k=>grew(before.test,t,k)),[5,500,500,5,5250]);assert.equal(grew(before.test,t,'customer_refunds_cents'),500);assert.equal(grew(before.test,t,'hoc_refunds_cents'),500);
+ for(const k of ['paid_orders','hoc_fee_earned_cents','delivered_of_paid'])assert.equal(grew(before.real,r,k),0,k);assert.equal(t.hoc_processing_cents,null);for(const s of SHOPS)assert.ok(t.merchants.find(m=>m.merchant_id===s.slug).paid_orders>=1);
+});
+await proof('weekly scorecard: a register paid order is real, and the owner share is exact',async()=>{
+ const s=SHOPS[0],now=week(),request=uuid(),placed=sql(`set role service_role;select public.mt_place_delivery(jsonb_build_object('request_id','${request}','customer_name','Sample Guest','customer_phone','+18125550188','subtotal_cents',3000,'pickup_time',now(),'order_items',jsonb_build_array(jsonb_build_object('id','test','name','Sample food','qty',1))),jsonb_build_object('address','12 Fictional Street','city','Columbus','state','IN','zip','47201','distance_meters',4000,'driver_fee_cents',666,'hoc_fee_cents',100));reset role;select id from public.mi_tierra_orders where request_id='${request}'`).split('\n').at(-1);
+ assert.equal(grew(now,week(),'paid_orders'),0,'an unpaid order is not counted');for(const k of [1,2])as(s.staff,'hoc_payment_action',{p_id:placed,p_action:'confirm',p_provider:'pos',p_reference:'SAMPLE-REGISTER-1',p_total_cents:3976,p_delivery_cents:766});
+ let w=week();assert.deepEqual(['paid_orders','hoc_fee_charged_cents','still_open','delivered_of_paid','refunds_not_tracked_orders'].map(k=>grew(now,w,k)),[1,100,1,0,1],'confirming twice counts once');
+ act(s.staff,placed,'accepted',0);act(s.staff,placed,'ready',0);act(s.staff,placed,'assigned',0);as(d2,'mt_driver_offer',{p_id:placed,p_attempt:1,p_accept:true});act(d2,placed,'picked_up',1);act(d2,placed,'handed_off',1);
+ w=week();assert.deepEqual(['still_open','delivered_of_paid','hoc_fee_earned_cents'].map(k=>grew(now,w,k)),[0,1,100]);assert.equal(scorecard(w).ownerShare,null,'unknown until the owner is marked');
+ sql(`insert into mt_private.hoc_driver_codes values('${d1}','01',true),('${d2}','02',false),('${d3}','03',false)`);assert.throws(()=>sql(`update mt_private.hoc_driver_codes set is_owner=true where code='02'`),/one_owner/);
+ const t=week(true),mine=t.drivers.find(d=>d.code==='01');assert.equal(mine.deliveries,SHOPS.filter(x=>x.driver===d1).length);assert.equal(mine.minutes,null,'no hours entered is not zero hours');
+ as(d1,'mt_driver_set_minutes',{p_day:sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),p_minutes:90});assert.equal(week(true).drivers.find(d=>d.code==='01').minutes,90);
+ const out=scorecard(week());assert.ok(out.missing.some(m=>/refund/.test(m))&&out.missing.some(m=>/Processing/.test(m)));assert.equal(milestone([out]).met,false);
+ sql(`delete from public.mi_tierra_orders where id='${placed}'`);assert.equal(week().paid_orders,w.paid_orders,'the 30 day customer cleanup does not erase the count');
+});
+await proof('weekly scorecard: operator only, whole weeks only, no names or addresses',async()=>{
+ for(const who of [d1,SHOPS[1].staff,buyer])assert.throws(()=>as(who,'hoc_weekly_scorecard',{p_monday:monday,p_sandbox:false}),/operator/i);assert.throws(()=>call('anon','','hoc_weekly_scorecard',{p_monday:monday,p_sandbox:false}),/permission denied/);
+ for(const d of [null,'2027-01-05','2099-01-05'])assert.throws(()=>as(operator,'hoc_weekly_scorecard',{p_monday:d,p_sandbox:false}),/Monday/);
+ assert.doesNotMatch(JSON.stringify([week(),week(true)]),/example\.test|Sample|Fictional|812555|[0-9a-f]{8}-[0-9a-f]{4}-/);
 });
 await proof('gates stay shut: scheduled tier, merchant drivers, dispatch modes and switches',async()=>{
  const posts=sim.count('/payment_intents');for(const [m,k] of [[12071,'scheduled'],[16093,'scheduled'],[16094,'too_far']]){meters=m;for(const s of SHOPS)assert.equal((await quote(s.slug)).kind,k)}assert.equal(sim.count('/payment_intents'),posts);
