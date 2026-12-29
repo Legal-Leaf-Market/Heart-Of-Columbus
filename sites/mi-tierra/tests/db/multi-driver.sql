@@ -1,5 +1,11 @@
 \set ON_ERROR_STOP on
 begin;
+-- The base suite intentionally retains a historical earning for Jake. Keep
+-- that evidence and assert increments, rather than erasing it or assuming zero.
+select set_config('test.today',(now() at time zone 'America/Indiana/Indianapolis')::date::text,true);
+select set_config('test.jake_before',(select coalesce(sum(driver_cents),0)::text from mt_private.driver_earnings where day=current_setting('test.today')::date and driver_id='00000000-0000-4000-8000-000000000004'),true);
+select set_config('test.driver_before',(select coalesce(sum(driver_cents),0)::text from mt_private.driver_earnings where day=current_setting('test.today')::date),true);
+select set_config('test.hoc_before',(select coalesce(sum(hoc_cents),0)::text from mt_private.driver_earnings where day=current_setting('test.today')::date),true);
 insert into auth.users values ('00000000-0000-4000-8000-000000000007','apna@example.test',now()),('00000000-0000-4000-8000-000000000008','mochi@example.test',now());
 insert into auth.users values ('00000000-0000-4000-8000-000000000009','second-driver@example.test',now()),('00000000-0000-4000-8000-000000000010','operator@example.test',now());
 insert into mt_private.driver_invited(email) values ('second-driver@example.test');
@@ -67,7 +73,6 @@ select public.mt_delivery_action(current_setting('test.pay.mochi')::uuid,'ready'
 select public.mt_delivery_action(current_setting('test.pay.mochi')::uuid,'assigned',0);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
 
-select set_config('test.today',(now() at time zone 'America/Indiana/Indianapolis')::date::text,true);
 select test.assert_true(jsonb_array_length(public.mt_driver_jobs())=5,'online Jake sees five paid offers');
 select test.assert_true(not(public.mt_driver_jobs()::text like '%Fictional Street%'),'unclaimed offers hide customer address');
 select test.assert_true(not(public.mt_driver_jobs()::text like '%Sample guest%'),'unclaimed offers hide customer identity');
@@ -95,7 +100,7 @@ select test.expect_error($q$select public.hoc_driver_earnings_source(current_set
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
 select public.mt_delivery_action(current_setting('test.pay.mi')::uuid,'picked_up',1);
 select public.mt_delivery_action(current_setting('test.pay.mi')::uuid,'handed_off',1,null,true);
-select test.assert_true((public.mt_driver_pnl(current_setting('test.today')::date,current_setting('test.today')::date)->'earnings'->>'driver_cents')::int=750,'Jake sees only own earned cents');
+select test.assert_true((public.mt_driver_pnl(current_setting('test.today')::date,current_setting('test.today')::date)->'earnings'->>'driver_cents')::int=current_setting('test.jake_before')::int+750,'Jake sees only own earned cents including retained history');
 select public.mt_driver_offer(current_setting('test.pay.pizza')::uuid,1,false);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000009',true);
 select test.assert_true(jsonb_array_length(public.mt_driver_jobs())=3,'decline by Jake does not cancel other driver offers');
@@ -103,8 +108,9 @@ select public.mt_driver_offer(current_setting('test.pay.pizza')::uuid,1,true);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
 select set_config('test.source',public.hoc_driver_earnings_source(current_setting('test.today')::date,current_setting('test.today')::date)::text,true);
 select test.assert_true(jsonb_array_length(current_setting('test.source')::jsonb->'drivers')=2,'operator earns report by driver');
-select test.assert_true((select sum((x->>'driverEarnedCents')::int)=1500 and sum((x->>'hocEarnedCents')::int)=200 from jsonb_array_elements(current_setting('test.source')::jsonb->'sources') x),'Crossroads source separates driver and HOC amounts');
+select test.assert_true((select sum((x->>'driverEarnedCents')::int)=current_setting('test.driver_before')::int+1500 and sum((x->>'hocEarnedCents')::int)=current_setting('test.hoc_before')::int+200 from jsonb_array_elements(current_setting('test.source')::jsonb->'sources') x),'Crossroads source separates driver and HOC amounts');
 select test.assert_true(not(current_setting('test.source') like '%Fictional Street%'),'finance source no customer addresses');
+select test.assert_true((select count(*)=2 and sum((x->>'driverEarnedCents')::int)=1500 and sum((x->>'hocEarnedCents')::int)=200 from jsonb_array_elements(current_setting('test.source')::jsonb->'sources') x where x->>'sourceId' in (current_setting('test.pay.mi'),current_setting('test.pay.cookie'))),'new source rows reconcile independently of history');
 reset role;
 select test.assert_true((select count(*)=2 from mt_private.driver_earnings where order_id in (current_setting('test.pay.mi')::uuid,current_setting('test.pay.cookie')::uuid)),'exactly one earning row per delivered job');
 delete from auth.users where id='00000000-0000-4000-8000-000000000009';
