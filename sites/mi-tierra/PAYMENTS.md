@@ -55,7 +55,9 @@ Apply `supabase/test-money.sql` after `merchant-paid-proof.sql`. It turns nothin
 - Entries from before the upgrade, or from an older app that does not ask, are stored as `unclassified`. They are never guessed, and they are not in the real or the test total. Any figure that needs them shows as Unknown until the driver removes them and enters them again.
 - The driver is owed the delivery fee and the tip. HOC earns only its fee. A $10.50 delivery with a $5.00 tip and the $1.00 HOC fee is $15.50 for the driver, $1.00 for HOC and $16.50 owed by the merchant or collected by card.
 - A refund never lowers what a driver has earned. Money HOC gives back after it was earned, or a refunded fee the driver is still owed, is listed as its own HOC cost. A tip refunded before the driver has the order is not owed.
-- **Known gap:** when staff confirm a payment while HOC Pay is off, the driver's pay is recorded but the ledger has no entry for what the merchant owes. The report counts these as "Deliveries not in the ledger". Settle them by hand from that count until a posting rule is agreed.
+- Every completed delivery is recorded in the ledger, whether or not HOC Pay is on. When staff confirmed the payment, the shop owes the delivery fee and the HOC fee from that moment. The operator report shows each shop's balance as "Shop owes now, driver pay included". This records a debt. It does not take or move money.
+- Deliveries from before the upgrade are not filled in. The report counts them as "Deliveries not in the ledger", and a person must settle those by hand.
+- Recording a shop's weekly payment still needs HOC Pay to be on, or signed payment proof for that shop. That stays closed until the weekly terms are signed.
 - `hoc_pay_settle` and `hoc_pay_balances` use real money unless `p_test` is true. Each side can only pay off its own balance.
 - Existing rows are sorted once, inside one transaction. If any old row would change in any way, if a settlement could belong to either side, or if a journal has no proof of its side, the upgrade stops and changes nothing.
 - An old settlement reference stays with the side it was sorted to.

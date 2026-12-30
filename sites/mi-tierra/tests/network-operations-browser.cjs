@@ -36,7 +36,7 @@ async function main(){
     if(u.pathname.endsWith('/hoc_is_network_operator'))return json(allowed);
     if(!allowed)return json({},403);
     if(u.pathname.endsWith('/hoc_network_report'))return json({merchants:[
-     {merchant_id:'mi-tierra',name:'Mi Tierra',orders:1,active_orders:1,driver_cents:500,hoc_cents:100,cost_cents:0,off_ledger_orders:1,intake_enabled:false,pickup_configured:true,verified_staff:null},
+     {merchant_id:'mi-tierra',name:'Mi Tierra',orders:1,active_orders:1,driver_cents:500,hoc_cents:100,cost_cents:0,off_ledger_orders:1,owes_now_cents:766,intake_enabled:false,pickup_configured:true,verified_staff:null},
      {merchant_id:'cookie-paradise',name:'Cookie Paradise',orders:2,active_orders:0,driver_cents:1500,tip_cents:500,hoc_cents:200,test_orders:3,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0},
      {merchant_id:'apna-kitchen',name:'Apna Kitchen',orders:0,active_orders:0,driver_cents:0,hoc_cents:0,cost_cents:0,intake_enabled:false,pickup_configured:false,verified_staff:0}
     ].map(m=>({...m,cost_cents:costs.filter(c=>c.merchant_id===m.merchant_id&&c.mode==='real').reduce((t,c)=>t+c.cents,0),unclassified_cost_cents:0})),costs});
@@ -65,7 +65,7 @@ async function main(){
    allowed=true;await signIn();await page.getByRole('heading',{name:'Cookie Paradise'}).waitFor();
    assert.equal(await page.locator('.metric').last().innerText(),'Network contribution\n$3.00');
    assert.match(await page.locator('.network-card',{hasText:'Cookie Paradise'}).innerText(),/Test deliveries, not counted\s+3/);assert.doesNotMatch(await page.locator('#merchants .network-card',{hasText:'Mi Tierra'}).first().innerText(),/Test deliveries/);
-   assert.match(await page.locator('#driver-earnings').innerText(),/Second driver[\s\S]*\$15\.00 fees \+ \$5\.00 tips\s+\$20\.00/);assert.match(await page.locator('#totals').innerText(),/Owed to drivers, tips included\s+\$25\.00[\s\S]*Tips in that total\s+\$5\.00/);assert.match(await page.locator('#merchants').innerText(),/Deliveries not in the ledger\s+1/);
+   assert.match(await page.locator('#driver-earnings').innerText(),/Second driver[\s\S]*\$15\.00 fees \+ \$5\.00 tips\s+\$20\.00/);assert.match(await page.locator('#totals').innerText(),/Owed to drivers, tips included\s+\$25\.00[\s\S]*Tips in that total\s+\$5\.00/);assert.match(await page.locator('#merchants').innerText(),/Shop owes now, driver pay included\s+\$7\.66\s+Deliveries not in the ledger\s+1/);
    const recovery=page.getByRole('button',{name:'Confirm physical return'});
    assert.equal(await recovery.isDisabled(),true);
    await page.getByLabel('Recovery reason').selectOption('driver_revoked');
