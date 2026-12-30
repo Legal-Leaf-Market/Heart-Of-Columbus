@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileDriverSource,summarizeNetwork} from '../app/network-operations-core.mjs';
+import {checkShopAccount,reconcileDriverSource,summarizeNetwork} from '../app/network-operations-core.mjs';
 
 const fixture=()=>({
  report:{merchants:[{merchant_id:'mi-tierra',orders:2,active_orders:0,driver_cents:1525,tip_cents:500,hoc_cents:200,cost_cents:20,off_ledger_orders:1}],costs:[{merchant_id:null,cents:30}]},
@@ -43,4 +43,9 @@ test('do not infer cash settlement, and fail on missing driver summaries',()=>{
  assert.throws(()=>reconcileDriverSource(report,source),/Missing earnings dimension/);
  source.basis='paid';
  assert.throws(()=>reconcileDriverSource(report,source),/Invalid earnings source/);
+});
+test('a shop account that does not add up, or is another shop, is never shown',()=>{
+ const ok=()=>({merchant:'a',delivered_cents:1650,paid_cents:650,owes_now_cents:1000,not_in_ledger:0,weeks:[{owed_cents:1650}],deliveries:[{driver_fee_cents:1050,tip_cents:500,hoc_fee_cents:100,owed_cents:1650}],payments:[{cents:650,voided:false},{cents:900,voided:true}]});
+ assert.equal(checkShopAccount(ok(),'a').owes_now_cents,1000);assert.throws(()=>checkShopAccount(ok(),'b'),/unavailable/);
+ for(const bad of [x=>{x.owes_now_cents=999},x=>{x.weeks=[]},x=>{x.payments[1].voided=false},x=>{x.deliveries[0].tip_cents=0}]){const x=ok();bad(x);assert.throws(()=>checkShopAccount(x,'a'),/add up/)}
 });

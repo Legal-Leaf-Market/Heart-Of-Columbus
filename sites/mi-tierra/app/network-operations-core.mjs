@@ -56,3 +56,12 @@ export function reconcileDriverSource(raw, source){
  if(byDriver.size||byMerchant.size)throw Error('Missing earnings dimension.');
  return source;
 }
+// One shop's account must add up before it is shown.
+export function checkShopAccount(raw,merchant){
+ const cent=n=>Number.isSafeInteger(n)&&n>=0;
+ if(raw?.merchant!==merchant||![raw.weeks,raw.deliveries,raw.payments].every(Array.isArray)||![raw.delivered_cents,raw.paid_cents,raw.owes_now_cents,raw.not_in_ledger].every(cent))throw Error('Shop account unavailable.');
+ const sum=(rows,k)=>rows.reduce((t,r)=>t+r[k],0);
+ if(raw.delivered_cents-raw.paid_cents!==raw.owes_now_cents||sum(raw.weeks,'owed_cents')!==raw.delivered_cents||sum(raw.payments.filter(p=>!p.voided),'cents')!==raw.paid_cents
+  ||raw.deliveries.some(d=>d.driver_fee_cents+d.tip_cents+d.hoc_fee_cents!==d.owed_cents))throw Error('Shop account does not add up.');
+ return raw;
+}

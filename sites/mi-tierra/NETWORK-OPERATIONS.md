@@ -65,7 +65,12 @@ deletion retention still need a separate design. Do not use this as a final fina
    separately with synthetic data before real paid pilot. Then confirm each production
    approval independently. Do not change Android release metadata during this work.
 
+## Shop payments to HOC
+Choose a shop to see what it owes for completed deliveries, week by week from Monday, and to record a payment it has already made. See PAYMENTS.md for the rules. It does not use HOC Pay and does not switch it on.
+
 ## Production preflight
+RELEASE.md has the ordered steps, the checks and the way back.
+
 Before applying either SQL migration, check which migrations and tenant columns already exist. Review current functions and triggers for compatibility with any migrations beyond the repository baseline, then prove the combined schema on a disposable clone. A merged source file does not establish that the schema is installed.
 
 Run the mocked operator UI check with `node tests/network-operations-browser.cjs` (Playwright and Chromium required; optionally set `CHROMIUM_PATH`). It never calls a real database.
