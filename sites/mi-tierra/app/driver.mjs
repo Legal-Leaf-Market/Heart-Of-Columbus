@@ -209,7 +209,7 @@ const jobPay=d=>money(d.driver_fee_cents+(d.tip_cents??0)),payNote=d=>d.tip_cent
 function offerCard(row){
  const d=row.delivery,name=orderName(row);
  return h('article',{class:'order offer','aria-label':`New order from ${name}`},
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:jobPay(d)}),h('span',{text:payNote(d)}))),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:d.test?'TEST ORDER, NO REAL PAY':'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:jobPay(d)}),h('span',{text:payNote(d)}))),
   h('ol',{class:'legs'},
    h('li',{},h('span',{text:`Pick up ${slotLabel(Date.parse(row.pickup_time))}`}),pickupPlace(row)),
    h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),'Customer address after accepting')),
@@ -229,7 +229,7 @@ function orderCard(row){
  const full=!inRoute&&ops.batch.length>=3;
  return h('article',{class:'order','aria-label':`Order ${row.order_number}`,'data-stage':stage},
   h('ol',{class:'steps','aria-label':'Progress'},...steps.map((text,i)=>h('li',{class:i<step?'done':i===step?'now':undefined,'aria-current':i===step?'step':undefined,text}))),
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:jobPay(d)}),d.tip_cents>0?h('span',{text:payNote(d)}):null)),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`${d.test?'TEST, NO REAL PAY · ':''}Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:jobPay(d)}),d.tip_cents>0?h('span',{text:payNote(d)}):null)),
   h('p',{class:'address',text:stage==='dropoff'?dropoff(d):pickupPlace(row)}),
   stage==='dropoff'&&d.notes?h('p',{class:'note',text:d.notes}):null,
   h('p',{class:'custody'+(stage==='return'?' warn':''),text:stage==='pickup'?`${name} has the order. Check the items before you take it.`:stage==='dropoff'?'You have the order.':`You still have the order. Bring it back to ${name}. It clears here when they confirm the return.`}),
@@ -251,7 +251,7 @@ async function collect(row){
  if(await ask({title:'You have the order?',body:`Order #${row.order_number} from ${orderName(row)}: ${itemText(row)}.`,ok:'Yes, I have it',cancel:'Not yet'}))act(row,'picked_up',`Next stop: ${row.customer_name}.`);
 }
 async function deliver(row){
- if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. This adds ${jobPay(row.delivery)} to today's pay.`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',`Delivered. ${jobPay(row.delivery)} added to today.`,{confirm:true});
+ if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. ${row.delivery.test?'This is a test order. It adds no real pay.':`This adds ${jobPay(row.delivery)} to today's pay.`}`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',row.delivery.test?'Delivered. Test order, no real pay.':`Delivered. ${jobPay(row.delivery)} added to today.`,{confirm:true});
 }
 async function fail(row){
  const choices=Object.entries(FAILURE_REASONS).map(([value,label])=>h('label',{class:'choice'},h('input',{type:'radio',name:'reason',value}),h('span',{text:label})));
@@ -327,10 +327,10 @@ function drawEarnings(){
  for(const id of ['add-hours','add-expense'])$('#'+id).dataset.off=ok?'':'1';
  for(const id of ['export','pnl-export'])$('#'+id).disabled=!ok;
  if(!ok){delete drawn.earnings;for(const id of ['takehome','e-orders','e-miles','e-hours','e-per-hour','target-fee'])$('#'+id).textContent=WAIT;for(const id of ['sum','pnl-cash','pnl-miles','pnl-merchants','expense-list'])$('#'+id).replaceChildren();return}
- const p=report();if(!changed('earnings',[p,pnl.earnings,pnl.merchants,dayPnl.expenses,day,period]))return;
+ const p=report();if(!changed('earnings',[p,pnl.earnings,pnl.test_earnings,pnl.merchants,dayPnl.expenses,day,period]))return;
  const vehicle=p.normalized===null?null:p.normalized-p.other,rate=p.ordersPerHour;
  $('#takehome').textContent=p.profit===null?'N/A':money(p.profit);
- $('#sum').replaceChildren(line(p.tips?'Pay earned, tips included':'Delivery pay earned',money(p.gross)),...(p.tips?[line('Tips in that total',money(p.tips))]:[]),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(p.profit===null?[line('Check your vehicle cost settings','')]:[]));
+ $('#sum').replaceChildren(line(p.tips?'Pay earned, tips included':'Delivery pay earned',money(p.gross)),...(p.tips?[line('Tips in that total',money(p.tips))]:[]),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(pnl.test_earnings?.orders?[line(`Test deliveries, not real pay (${pnl.test_earnings.orders})`,money(payWithTip(pnl.test_earnings)))]:[]),...(p.profit===null?[line('Check your vehicle cost settings','')]:[]));
  $('#e-orders').textContent=p.orders;$('#e-miles').textContent=p.miles.toFixed(1);$('#e-hours').textContent=Number(p.hours.toFixed(2));$('#e-per-hour').textContent=money(p.profitPerHour);
  $('#pnl-cash').replaceChildren(line('Pay earned',money(p.gross)),...Object.entries(EXPENSE_CATEGORIES).filter(([key])=>p.buckets[key]).map(([key,label])=>line(label,less(p.buckets[key]))),line('Expenses you entered',less(p.actual)),line('Left after recorded expenses',money(p.cashMargin),'total'));
  $('#pnl-miles').replaceChildren(line('Pay earned',money(p.gross)),line('Fuel and repair reserve',less(vehicle)),line('Other expenses you entered',less(p.other)),line('Estimated take-home',money(p.profit),'total'),line('Per delivery',money(p.profitPerOrder)),line('Deliveries per hour',rate===null?'N/A':rate.toFixed(2)));

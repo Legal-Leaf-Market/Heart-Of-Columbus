@@ -83,6 +83,14 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    await tab('Drive');sim.addOffer('mi-tierra');await t.poll();await pay.waitFor();assert.equal(await pay.innerText(),`${usd(fee)}\nyour delivery pay`);
    clean(t);await t.context.close();ok('tips show in the offer, order, today and earnings; no tip, no promise');
   }
+  { // A test order is labelled at every step and never joins real pay.
+   const t=await open(),{page,sim,button,sheet,tab}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
+   sim.addOffer('mi-tierra',{tipCents:500,test:true});await t.poll();const label=page.locator('.order .kicker');await label.waitFor();assert.match(await label.innerText(),/TEST ORDER, NO REAL PAY/i);await t.shot('test-offer');
+   await button('Accept order').click();await button('I have the order').click();await sheet('Yes, I have it');assert.match(await label.innerText(),/TEST, NO REAL PAY/i);
+   await button('Delivered').click();const text=await page.locator('#sheet').innerText();assert.match(text,/This is a test order\. It adds no real pay\./);assert.doesNotMatch(text,/to today/);await sheet('Yes, delivered');await label.waitFor({state:'detached'});assert.equal(await page.locator('#today-pay').innerText(),'$0.00');
+   await tab('Earnings');await page.locator('#sum',{hasText:'Test deliveries, not real pay (1)'}).waitFor();assert.equal(await page.locator('#e-orders').innerText(),'0');assert.equal(await page.locator('#takehome').innerText(),'$0.00');await t.shot('test-earnings');
+   clean(t);await t.context.close();ok('test orders are labelled at every step and never count as pay');
+  }
   { // A full shift.
    const t=await open({init:scriptedGps}),{page,sim,button,sheet,tab}=t;await t.start();await t.shot('drive-offline');
    await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();await t.shot('drive-online');

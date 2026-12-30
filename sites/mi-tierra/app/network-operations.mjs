@@ -22,7 +22,7 @@ function render(raw,source){
   const article=make(cards,'article','','network-card');make(article,'h3',m.name);
   make(article,'p',m.merchant_id==='mi-tierra'?'Legacy storefront':m.intake_enabled?'Merchant intake flag on':'Intake disabled');
   const dl=make(article,'dl','');
-  for(const [label,value] of [['Pickup configured',m.pickup_configured?'Yes':'Missing'],['Verified staff',m.verified_staff===null?'Legacy access':String(m.verified_staff)],['Active deliveries',m.active_orders],['Completed deliveries',m.orders],['Driver compensation',usd(m.driver_cents)],['HOC earned fees',usd(m.hoc_cents)],['Direct costs',usd(m.cost_cents)],['Contribution before shared costs',usd(m.contribution_cents)]]){
+  for(const [label,value] of [['Pickup configured',m.pickup_configured?'Yes':'Missing'],['Verified staff',m.verified_staff===null?'Legacy access':String(m.verified_staff)],['Active deliveries',m.active_orders],['Completed deliveries',m.orders],...(m.test_orders?[['Test deliveries, not counted',m.test_orders]]:[]),['Driver compensation',usd(m.driver_cents)],['HOC earned fees',usd(m.hoc_cents)],['Direct costs',usd(m.cost_cents)],['Contribution before shared costs',usd(m.contribution_cents)]]){
    make(dl,'dt',label);make(dl,'dd',String(value));
   }
   const link=make(article,'a','Open merchant tablet');link.href=m.merchant_id==='mi-tierra'?'dashboard.html':'merchant-tablet.html?merchant='+encodeURIComponent(m.merchant_id);

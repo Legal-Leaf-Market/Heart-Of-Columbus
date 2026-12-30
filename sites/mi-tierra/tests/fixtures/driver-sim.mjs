@@ -13,13 +13,13 @@ export function createTrainingSession({now=()=>new Date(),uuid=()=>crypto.random
  const day=()=>columbusDate(now()),copy=v=>structuredClone(v),requireOk=(v,msg)=>{if(!v)throw Error(msg||'Training action unavailable.')},active=r=>['assigned','picked_up','failed'].includes(r.delivery.status);
  const total=es=>({orders:es.length,driver_cents:es.reduce((sum,e)=>sum+e.driver_cents,0),tip_cents:es.reduce((sum,e)=>sum+(e.tip_cents??0),0),hoc_cents:es.reduce((sum,e)=>sum+e.hoc_cents,0)});
  const period=(start,end)=>{
-   const inRange=x=>x.day>=start&&x.day<=end,es=earnings.filter(inRange),merchants=Object.entries(TRAINING_MERCHANTS).map(([merchant_id,m])=>({merchant_id,name:m.name,...total(es.filter(e=>e.merchant_id===merchant_id))})).filter(x=>x.orders);
-   return {earnings:total(es),merchants,miles_tenths:mileage.filter(x=>!x.voided&&inRange(x)).reduce((sum,x)=>sum+x.end_tenths-x.start_tenths,0),minutes:Object.entries(hours).filter(([d])=>d>=start&&d<=end).reduce((sum,[,v])=>sum+v,0),expenses:expenses.filter(x=>!x.voided&&inRange(x))};
+   const inRange=x=>x.day>=start&&x.day<=end,es=earnings.filter(x=>inRange(x)&&!x.test),merchants=Object.entries(TRAINING_MERCHANTS).map(([merchant_id,m])=>({merchant_id,name:m.name,...total(es.filter(e=>e.merchant_id===merchant_id))})).filter(x=>x.orders);
+   return {earnings:total(es),test_earnings:total(earnings.filter(x=>inRange(x)&&x.test)),merchants,miles_tenths:mileage.filter(x=>!x.voided&&inRange(x)).reduce((sum,x)=>sum+x.end_tenths-x.start_tenths,0),minutes:Object.entries(hours).filter(([d])=>d>=start&&d<=end).reduce((sum,[,v])=>sum+v,0),expenses:expenses.filter(x=>!x.voided&&inRange(x))};
  };
- function addOffer(slug,{tipCents=0}={}){
+ function addOffer(slug,{tipCents=0,test=false}={}){
   requireOk(available,'Go online before simulating a dispatch.');requireOk(Object.hasOwn(TRAINING_MERCHANTS,slug),'Choose a sample merchant.');requireOk(rows.filter(active).length<10,'Finish some sample jobs first.');
   const m=TRAINING_MERCHANTS[slug],q=quoteDelivery(m.meters),id=uuid();
-  rows.push({id,order_number:'SIM-'+String(++seq).padStart(3,'0'),merchant_id:slug,merchant_name:m.name,pickup_address:m.name+' · fictional pickup',customer_name:'Training customer',customer_phone:'',pickup_time:now().toISOString(),order_items:[{id:'sample',name:m.item,qty:1}],subtotal_cents:2000,delivery:{address:'Fictional drop-off '+seq,city:'Columbus',state:'IN',zip:'47201',notes:'Practice only. Do not navigate or contact anyone.',distance_meters:q.distanceMeters,tip_cents:tipCents,driver_fee_cents:q.driverFeeCents,hoc_fee_cents:q.hocFeeCents,status:'assigned',attempt:1,driver_accepted:false}});
+  rows.push({id,order_number:'SIM-'+String(++seq).padStart(3,'0'),merchant_id:slug,merchant_name:m.name,pickup_address:m.name+' · fictional pickup',customer_name:'Training customer',customer_phone:'',pickup_time:now().toISOString(),order_items:[{id:'sample',name:m.item,qty:1}],subtotal_cents:2000,delivery:{address:'Fictional drop-off '+seq,city:'Columbus',state:'IN',zip:'47201',notes:'Practice only. Do not navigate or contact anyone.',distance_meters:q.distanceMeters,tip_cents:tipCents,driver_fee_cents:q.driverFeeCents,hoc_fee_cents:q.hocFeeCents,test,status:'assigned',attempt:1,driver_accepted:false}});
   return id;
  }
  function returnToCounter(id){const r=rows.find(x=>x.id===id);requireOk(r?.delivery.status==='failed','Return only a failed delivery.');r.delivery.status='returned';batch=batch.filter(x=>x!==id);}
@@ -28,7 +28,7 @@ export function createTrainingSession({now=()=>new Date(),uuid=()=>crypto.random
    requireOk(path.startsWith('/rest/v1/rpc/'),'Training calls must be local RPC simulations.');const method=path.split('/').at(-1),a=JSON.parse(body),r=rows.find(x=>x.id===a.p_id);
    switch(method){
     case 'mt_driver_jobs':return copy(rows.filter(active));
-    case 'mt_driver_operations':return copy({available,batch:batch.filter(id=>rows.some(x=>x.id===id&&x.delivery.driver_accepted&&['assigned','picked_up'].includes(x.delivery.status))),earnings:period(a.p_day,a.p_day).earnings,mileage:mileage.filter(x=>x.day===a.p_day&&!x.voided)});
+    case 'mt_driver_operations':return copy({available,batch:batch.filter(id=>rows.some(x=>x.id===id&&x.delivery.driver_accepted&&['assigned','picked_up'].includes(x.delivery.status))),earnings:period(a.p_day,a.p_day).earnings,test_earnings:period(a.p_day,a.p_day).test_earnings,mileage:mileage.filter(x=>x.day===a.p_day&&!x.voided)});
     case 'mt_driver_pnl':return copy(period(a.p_start,a.p_end));
     case 'mt_driver_heartbeat':return available;
     case 'mt_driver_set_available':requireOk(typeof a.p_available==='boolean');return available=a.p_available;
@@ -36,7 +36,7 @@ export function createTrainingSession({now=()=>new Date(),uuid=()=>crypto.random
     case 'mt_delivery_action':{
       requireOk(r&&r.delivery.attempt===a.p_attempt);const d=r.delivery;
       if(a.p_event==='picked_up'){requireOk(d.status==='assigned'&&d.driver_accepted,'Accept before collecting.');d.status='picked_up'}
-      else if(a.p_event==='handed_off'){requireOk(d.status==='picked_up'&&a.p_confirm,'Confirm custody and handoff.');d.status='handed_off';earnings.push({day:day(),merchant_id:r.merchant_id,driver_cents:d.driver_fee_cents,tip_cents:d.tip_cents,hoc_cents:d.hoc_fee_cents});batch=batch.filter(x=>x!==r.id)}
+      else if(a.p_event==='handed_off'){requireOk(d.status==='picked_up'&&a.p_confirm,'Confirm custody and handoff.');d.status='handed_off';earnings.push({test:d.test,day:day(),merchant_id:r.merchant_id,driver_cents:d.driver_fee_cents,tip_cents:d.tip_cents,hoc_cents:d.hoc_fee_cents});batch=batch.filter(x=>x!==r.id)}
       else if(a.p_event==='failed'){requireOk(d.status==='picked_up'&&Object.hasOwn(FAILURE_REASONS,a.p_reason));d.status='failed';batch=batch.filter(x=>x!==r.id)}
       else throw Error('Driver action unavailable.');return {status:d.status,attempt:d.attempt};
     }

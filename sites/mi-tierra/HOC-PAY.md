@@ -98,7 +98,7 @@ Only HOC money is recorded. Merchant sales and tax money never enters it.
 | Tip refunded before delivery | deferred tip | processor balance |
 | Tip refunded after delivery | tip refund cost | processor balance |
 
-An order takes exactly one of the two delivered rows, so an automatically collected fee is never billed again weekly. This ledger is separate from the existing driver profit screens. Do not add the two together.
+An order takes exactly one of the two delivered rows, so an automatically collected fee is never billed again weekly. Every journal is stored as test or real, see [PAYMENTS.md](PAYMENTS.md). This ledger is separate from the existing driver profit screens. Do not add the two together.
 
 ### Open decisions and gaps
 

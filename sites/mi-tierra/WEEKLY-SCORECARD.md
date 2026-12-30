@@ -17,7 +17,7 @@
 | HOC refunds | The HOC Pay ledger |
 | Processing cost | Entered by the operator from real statements |
 
-- **Sandbox orders never count as real orders.** They have their own report.
+- **Sandbox orders never count as real orders.** They have their own report. After `test-money.sql` the report reads the side stored with each payment.
 - **Unknown stays unknown.** Missing hours, miles, processing costs or refunds are listed as missing, never shown as zero.
 - Orders paid at a merchant's register have no refund record here, and the scorecard says so.
 - Read each week's outcome before the 30 day customer cleanup. After that, an undelivered order shows as unknown.

@@ -40,6 +40,18 @@ Topics: `orders/paid`, `order_transactions/create`, `orders/cancelled`, `refunds
 
 Tax: the merchant decides what is taxed in its own store. Staff enter the total tax the store works out, and the paid order must show the same total. HOC gives no tax advice.
 
-Never turn this on in the production database for testing. Test receipts are left out of the weekly report but still post to the ledger and driver earnings. Real and test records must be separated before any pilot.
+Never turn this on in the production database for testing. Test records are kept apart from real ones, as described below.
 
 Still open before any real use: a test order from a Shopify development store to confirm the field names and topics, chargebacks, and signed refund and settlement terms. The 120 minutes is a proposed default.
+
+## Test money and real money
+
+Apply `supabase/test-money.sql` after `merchant-paid-proof.sql`. It turns nothing on.
+
+- Every payment receipt, driver earning and ledger journal is stored as test or real. The database decides from the payment proof, never from the caller, and it cannot be changed later.
+- A pretend card payment or a test Shopify notice makes the order a test. A payment confirmed by staff is real. After a test payment, staff cannot confirm the same order as really paid. Make a new order.
+- Driver pay, the operator report, the weekly scorecard and the books export count real orders only. Test deliveries are listed beside them with their own totals. Miles and hours are not split.
+- `hoc_pay_settle` and `hoc_pay_balances` use real money unless `p_test` is true. Each side can only pay off its own balance.
+- Existing rows are sorted once, inside one transaction. If a count or an amount would change, if a settlement could belong to either side, or if a journal has no proof of its side, the upgrade stops and changes nothing.
+- An old settlement reference stays with the side it was sorted to.
+- To undo it, restore the backup taken before the upgrade. Going back to the older functions alone would mix the totals again.
