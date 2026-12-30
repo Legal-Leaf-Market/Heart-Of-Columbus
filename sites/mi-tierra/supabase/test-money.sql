@@ -290,8 +290,41 @@ begin
  ||mt_private.hoc_driver_work(auth.uid(),p_start,p_end,'real');
 end;$$;
 
--- What one delivery did in the ledger. Null when it was never posted there, because the payment
--- was confirmed by staff while HOC Pay was off.
+-- From merchant-paid-proof.sql. Every delivery now posts, whether or not HOC Pay is on. It records
+-- what is owed for finished work. It takes no payment and moves no money. Without it, a shop's debt
+-- was missing when staff confirmed the payment, and a driver's tip was missing when HOC Pay was
+-- turned off between a card payment and its delivery.
+-- Deliveries from before this file are not filled in. The report keeps counting them.
+create or replace function mt_private.hoc_pay_delivered() returns trigger language plpgsql security definer set search_path='' as $$
+declare d public.mi_tierra_deliveries;a mt_private.hoc_pay_attempts;tip integer;fee integer:=new.driver_cents+new.hoc_cents;
+begin
+ select * into d from public.mi_tierra_deliveries where order_id=new.order_id;
+ -- Paid to the merchant and proved by signed notices: the merchant owes HOC the fees and the tip.
+ if d.payment_proof_id is not null then
+  select k.tip_cents into strict tip from mt_private.hoc_checkouts k where k.order_id=new.order_id;
+  perform mt_private.hoc_pay_post('delivered:'||new.order_id,new.merchant_id,new.order_id,'delivered_weekly',
+   jsonb_build_object('merchant_receivable',fee+tip,'driver_payable',-new.driver_cents,'driver_tip_payable',-tip,'hoc_fee_revenue',-new.hoc_cents));
+  return new;
+ end if;
+ -- Paid to the merchant and confirmed by its staff: the merchant owes HOC the fees.
+ if d.payment_attempt_id is null and d.payment_status='confirmed' then
+  perform mt_private.hoc_pay_post('delivered:'||new.order_id,new.merchant_id,new.order_id,'delivered_weekly',
+   jsonb_build_object('merchant_receivable',fee,'driver_payable',-new.driver_cents,'hoc_fee_revenue',-new.hoc_cents));
+  return new;
+ end if;
+ if d.payment_attempt_id is not null then
+  select * into strict a from mt_private.hoc_pay_attempts where id=d.payment_attempt_id for update;
+  if fee<>a.fee_cents then raise exception 'Delivery fee does not match payment';end if;
+  perform mt_private.hoc_pay_post('delivered:'||new.order_id,new.merchant_id,new.order_id,'delivered_automatic',
+   jsonb_build_object('deferred_delivery',fee-a.fee_refunded_cents,'fee_refund_cost',a.fee_refunded_cents,'driver_payable',-new.driver_cents,'hoc_fee_revenue',-new.hoc_cents,
+    -- The driver is owed the tip the customer left standing when the order was handed over.
+    'deferred_tip',a.tip_cents-a.tip_refunded_cents,'driver_tip_payable',a.tip_refunded_cents-a.tip_cents));
+ end if;
+ return new;
+end;$$;
+revoke all on function mt_private.hoc_pay_delivered() from public,anon,authenticated,service_role;
+-- What one delivery did in the ledger. Null when it was delivered before
+-- this file and never posted.
 create function mt_private.hoc_delivery_ledger(p_order uuid) returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_object_agg(e.account,e.cents) from mt_private.hoc_pay_journals j join mt_private.hoc_pay_entries e on e.journal_id=j.id where j.source_key='delivered:'||p_order;
 $$;
@@ -344,6 +377,9 @@ begin
   ), refunds as (
    select j.merchant_id,sum(e.cents) cents from mt_private.hoc_pay_journals j join mt_private.hoc_pay_entries e on e.journal_id=j.id and e.account in ('fee_refund_cost','tip_refund_cost')
    where not j.test and (j.created_at at time zone 'America/Indiana/Indianapolis')::date between p_start and p_end group by 1
+  ), owes as (
+   -- What each merchant owes now, over all time, less recorded settlements.
+   select j.merchant_id,sum(e.cents) cents from mt_private.hoc_pay_journals j join mt_private.hoc_pay_entries e on e.journal_id=j.id and e.account='merchant_receivable' where not j.test group by 1
   ), active as (
    select o.merchant_id,count(*) active_orders from public.mi_tierra_orders o
    join public.mi_tierra_deliveries d on d.order_id=o.id
@@ -355,10 +391,10 @@ begin
      (select count(*) from mt_private.hoc_merchant_staff s join auth.users u on u.id=s.user_id
       where s.merchant_id=m.slug and u.email_confirmed_at is not null) end,
    'active_orders',coalesce(a.active_orders,0),'orders',coalesce(e.orders,0),'test_orders',coalesce(e.test_orders,0),
-   'driver_cents',coalesce(e.driver_cents,0),'tip_cents',coalesce(e.tip_cents,0),'off_ledger_orders',coalesce(e.off_ledger,0),'refund_cost_cents',coalesce(f.cents,0),'unclassified_cost_cents',coalesce(c.unclassified_cents,0),'hoc_cents',coalesce(e.hoc_cents,0),
+   'driver_cents',coalesce(e.driver_cents,0),'tip_cents',coalesce(e.tip_cents,0),'off_ledger_orders',coalesce(e.off_ledger,0),'owes_now_cents',coalesce(w.cents,0),'refund_cost_cents',coalesce(f.cents,0),'unclassified_cost_cents',coalesce(c.unclassified_cents,0),'hoc_cents',coalesce(e.hoc_cents,0),
    'cost_cents',coalesce(c.cost_cents,0)) order by m.slug)
    from mt_private.hoc_merchants m left join earnings e on e.merchant_id=m.slug
-   left join costs c on c.merchant_id=m.slug left join refunds f on f.merchant_id=m.slug left join active a on a.merchant_id=m.slug
+   left join costs c on c.merchant_id=m.slug left join refunds f on f.merchant_id=m.slug left join owes w on w.merchant_id=m.slug left join active a on a.merchant_id=m.slug
  ),'[]'::jsonb),
  'costs',coalesce((select jsonb_agg(jsonb_build_object('id',id,'merchant_id',merchant_id,'day',day,'category',category,'cents',cents,'mode',mode) order by day desc,created_at desc,id)
  from mt_private.hoc_network_costs where day between p_start and p_end and voided_at is null),'[]'::jsonb));
