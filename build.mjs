@@ -198,11 +198,15 @@ for (const slug of DRAFTS) {
   const src = new URL(`sites/${slug}/`, root);
   const dest = new URL(`preview/${slug}/`, out);
   await mkdir(dest, { recursive: true });
-  for (const f of (await readdir(src)).filter((f) => f.endsWith('.html'))) {
-    const html = await readFile(new URL(f, src), 'utf8');
+  // A draft's own second page in a folder, linked from its home page.
+  const inner = ['wedding-catering/index.html'].filter((f) => existsSync(new URL(f, src)));
+  for (const f of [...(await readdir(src)).filter((f) => f.endsWith('.html')), ...inner]) {
+    // Forms work on the draft's own site only. Here Netlify must not register them.
+    const html = (await readFile(new URL(f, src), 'utf8')).replace(/ (?:data-netlify(?:-honeypot)?|netlify(?:-honeypot)?)(?:="[^"]*")?(?=[ >])/g, '');
     if (!html.includes(ROBOTS_META)) { console.error(`Draft sites/${slug}/${f} has no noindex meta`); process.exit(1); }
     const hits = dashes(html);
     if (hits.length) { console.error(`Visible dash in sites/${slug}/${f}: "${hits[0]}"`); process.exit(1); }
+    await mkdir(new URL('./', new URL(f, dest)), { recursive: true });
     await writeFile(new URL(f, dest), html.replaceAll('__HOC_ATTR_VERSION__', assets['attribution.js']));
   }
   // Graphics the draft points at: img/ (owner photos), brand/ (logos, icons,

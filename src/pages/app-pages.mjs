@@ -516,7 +516,7 @@ export function appPages({ assets }) {
     { path: 'news/sw.js', html: retiredWorker('news') },
     { path: 'order/sw.js', html: retiredWorker('order') },
     { path: 'apps/collection/index.html', html: appPage({
-      assets, key: 'collection', body: `<section class="focus-wrap focus-content">
+      assets, key: 'collection', title: 'Columbus apps', body: `<section class="focus-wrap focus-content">
       <h1>Your Columbus apps</h1><p>Choose Install app to keep this collection on your home screen.</p>
       <div class="focus-results">${APP_LINKS.map(([key, label, description]) => `<article class="focus-card">
         <img src="${iconPath(apps[key], 180)}" width="48" height="48" alt="">
