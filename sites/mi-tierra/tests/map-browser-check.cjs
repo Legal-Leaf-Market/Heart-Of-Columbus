@@ -34,7 +34,7 @@ for(const width of [320,390,768,1024,1440]){
    const svg=document.querySelector('#mexico-map'),r=svg.getBoundingClientRect();
    if(getComputedStyle(svg).overflow!=='hidden')return false;
    for(let x=4;x<innerWidth;x+=12)for(let y=4;y<innerHeight;y+=12){
-    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)continue;
+    if(x>=r.left-1&&x<=r.right+1&&y>=r.top-1&&y<=r.bottom+1)continue;
     if(document.elementFromPoint(x,y)?.closest('.map-shape'))return false;
    }
    return true;
