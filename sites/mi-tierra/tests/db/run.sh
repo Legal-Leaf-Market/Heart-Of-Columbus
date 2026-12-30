@@ -64,3 +64,5 @@ node tests/db/merchant-paid.mjs "$@"
 node tests/db/shop-payments.mjs "$@"
 # The database release in RELEASE.md, from what main has today, with its checks and its rollback.
 node tests/db/release-rehearsal.mjs "$@"
+# The rollback against broad default permissions, on a small synthetic database.
+node tests/db/release-grants.mjs "$@"
