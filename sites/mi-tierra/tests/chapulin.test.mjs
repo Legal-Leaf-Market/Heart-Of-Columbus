@@ -92,3 +92,15 @@ test('asking what is on offer is a menu or culture question, not a dietary one',
  for(const [q,lang] of [['¿Qué tiene la torta cubana?','es'],['¿Hay leche en la horchata?','es'],['¿Qué lleva la torta?','es'],["What's in the horchata?",'en'],['How much is a fish taco and does it have cheese?','en'],['¿Cuánto cuesta la torta y lleva huevo?','es']])
   assert.match(ask(q,{lang}).text,/cannot confirm ingredients|No puedo confirmar ingredientes/,q);
 });
+test('ingredient questions get the safety answer in ordinary Spanish and English, with or without a state',()=>{
+ for(const q of ['¿Los tacos tienen queso?','¿Tienen queso los tacos?','¿Las tortas tienen huevo?','¿Los frijoles tienen manteca?','¿Los tamales tienen puerco?','¿Tienen tacos sin queso?','¿La horchata es con leche?','¿Cuánto cuestan los tacos y tienen queso?','¿Usan manteca?','¿Qué tiene de ingredientes la torta?','¿Con qué está hecha la torta?','¿Qué tiene el mole de Oaxaca?','¿Qué lleva el mole de Puebla?'])
+  assert.match(ask(q,{lang:'es'}).text,/No puedo confirmar ingredientes/,q);
+ for(const q of ['Any milk in the horchata?','Can I get tacos without cheese?','What ingredients are in the torta?','What does the torta have in it?','What comes in the torta?','What is in the Oaxaca torta?'])
+  assert.match(ask(q).text,/cannot confirm ingredients/,q);
+});
+test('ordinary menu, market and culture questions are not turned into dietary ones',()=>{
+ for(const q of ['¿Tienen tacos de pescado?','¿Tienen mariscos?','¿Qué mariscos tienen?','¿Cuánto cuesta un taco de pescado?','Soy nuevo, ¿qué me recomiendas?','¿Qué tiene Oaxaca de especial?','¿Tienen horchata?','¿Venden ingredientes en el mercado?'])
+  assert.doesNotMatch(ask(q,{lang:'es'}).text,/No puedo confirmar ingredientes/,q);
+ for(const q of ['Do you have fish tacos?','How much is a shrimp taco?','How much is a quesadilla with cheese?','What is in Oaxaca?','What comes from Jalisco?','Do you sell ingredients at the market?','Is there seafood?'])
+  assert.doesNotMatch(ask(q).text,/cannot confirm ingredients/,q);
+});

@@ -35,12 +35,20 @@ function menuFor(q,context={}){
 // Any dietary question must reach the "cannot confirm" answer. Bare "soy" is Spanish for "I am", and seafood is also a menu category, so those need context.
 const dietaryTerms=['allergy','allergies','allergic','allergen','allergens','alergia','alergias','alergico','alergica','alergicos','alergicas','alergeno','alergenos','intolerant','intolerance','intolerante','intolerantes','intolerancia','gluten','celiac','celiaco','celiaca','dairy','lactose','lactosa','lacteo','lacteos','nut','nuts','peanut','peanuts','almond','almonds','walnut','walnuts','pecan','pecans','cashew','cashews','nuez','nueces','cacahuate','cacahuates','cacahuete','cacahuetes','mani','almendra','almendras','shellfish','crustacean','crustaceans','crustaceo','crustaceos','sesame','sesamo','ajonjoli','soya','soja','soy free','soy sauce','egg free','milk free','wheat free','sin leche','sin huevo','sin trigo','vegan','vegano','vegana','vegetarian','vegetariano','vegetariana','halal','kosher','cross contamination','contaminacion cruzada','contain','contains','contiene','contienen','ingredient list','ingredient lists','lista de ingredientes'];
 const foodInDish=['milk','leche','cheese','queso','egg','eggs','huevo','huevos','wheat','trigo','soy','lard','manteca','pork','cerdo','puerco','seafood','mariscos','fish','pescado','shrimp','camaron','camarones'];
+// These are mostly asked about for allergies or diet. Pork, fish and seafood are also things to order, so they need a dish before the verb.
+const sensitive=['milk','leche','cheese','queso','egg','eggs','huevo','huevos','wheat','trigo','soy','lard','manteca'];
+const namesDish=q=>!!(groupFor(q)||menuFor(q)||any(q,['mole','moles','salsa','salsas','frijoles','beans','arroz','rice','tamal','tamales','pozole']));
 function isDietary(q){
  if(any(q,dietaryTerms))return true;
+ const plain=q.replace(/\bsoy\b(?! (?:sauce|free|in|en|milk))/g,' ');
+ if(any(plain,sensitive)&&/\b(?:tiene|tienen|usa|usan|sin|without|any|(?<!how much )(?:is|are|es|son)\b.*\b(?:with|con))\b/.test(plain))return true;
+ const after=q.match(/\b(?:el|la|los|las|este|esta|estos|estas|y)\b.*?\b(?:tiene|tienen)\b(.*)/)?.[1];
+ if(after&&any(after,foodInDish))return true;
+ if(namesDish(q)&&(any(q,['ingredient','ingredients','ingrediente','ingredientes'])||/\bwhat (?:does|do)\b.*\bhave in\b|\bwhat (?:comes|goes) (?:in|on)\b|\bcon que (?:esta|estan|se)\b/.test(q))&&!any(q,['market','grocery','groceries','mercado']))return true;
  // Ingredient questions take precedence even in a question that also asks for a price.
  if(/\b(?:does|do)\b(?! you\b).*\b(?:have|include|contain|use)\b|\b(?:is|are) there\b.*\bin\b|\b(?:made|prepared|cooked) (?:with|from|in)\b|\b(?:hech[oa]s?|preparad[oa]s?) (?:con|de|en)\b|\b(?:lleva|llevan)\b|\bhay\b.*\ben\b/.test(q)&&any(q,foodInDish))return true;
- // "Qué tienen?" and "Hay mariscos?" ask what is on offer, so "tiene" needs a named dish after it, and a state is never a dish.
- if(/\b(?:what(?: s| is| are)? (?:in|inside)|what (?:is|are) .+ made (?:of|from|with)|que (?:lleva|llevan|contiene|contienen)|que (?:tiene|tienen) (?:el|la|los|las|un|una)|de que (?:esta|estan) hech[oa]s?)\b/.test(q)&&!any(q,['market','grocery','groceries','mercado','menu'])&&!stateFor(q))return true;
+ // "Qué tienen?" and "Hay mariscos?" ask what is on offer, so "tiene" needs a named dish after it. A state alone is never a dish.
+ if(/\b(?:what(?: s| is| are)? (?:in|inside)|what (?:is|are) .+ made (?:of|from|with)|que (?:lleva|llevan|contiene|contienen)|que (?:tiene|tienen) (?:el|la|los|las|un|una)|de que (?:esta|estan) hech[oa]s?)\b/.test(q)&&!any(q,['market','grocery','groceries','mercado'])&&(namesDish(q)||!any(q,['menu'])&&!stateFor(q)))return true;
  if(any(q,['ingredients in','ingredients of','ingredientes tiene','ingredientes tienen','ingredientes lleva','ingredientes llevan','ingredientes de']))return true;
  if(any(q,['market','grocery','groceries','mercado','how much','cost','price','cuanto','cuesta','precio']))return false;
  return /\b(?:does|lleva|llevan|tiene)\b|\b(?:is|are) there\b.* in\b|\bhay\b.* en\b/.test(q)&&any(q,foodInDish);
