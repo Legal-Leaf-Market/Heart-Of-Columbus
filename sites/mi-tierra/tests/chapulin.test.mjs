@@ -40,3 +40,31 @@ test('follows a requested quantity through a later price question',()=>{
  assert.match(next.text,/\$2.69 × 2 = \$5.38/);
  assert.match(ask('How much is one taco al pastor?',{context:r.context}).text,/\$2.69/);
 });
+test('every dietary question gets the cannot confirm answer, in both languages',()=>{
+ for(const q of ['Is there dairy in the horchata?','Do the steak tacos contain nuts?','Does the fish taco have shellfish?','Is the al pastor taco lactose free?','Does the torta have cheese?','What are the ingredients in the horchata?','I am intolerant to milk','Is there egg in the torta?','I have a peanut allergy'])
+  assert.match(ask(q).text,/cannot confirm ingredients/,q);
+ for(const q of ['¿La horchata tiene leche?','¿Los tacos de asada contienen nueces?','¿Tiene lácteos la quesadilla?','¿El taco de pescado contiene mariscos?','Soy alérgico a los mariscos','Soy intolerante a la lactosa','¿La torta lleva huevo?'])
+  assert.match(ask(q,{lang:'es'}).text,/No puedo confirmar ingredientes/,q);
+});
+test('ordinary menu and market questions are not mistaken for dietary ones',()=>{
+ for(const [q,lang] of [['Do you have fish tacos?','en'],['¿Tienen mariscos?','es'],['Seafood','en'],['Mexican ingredients at the market','en'],['Soy nuevo, ¿qué me recomiendas?','es'],['How much is a taco al pastor?','en']])
+  assert.doesNotMatch(ask(q,{lang}).text,/cannot confirm ingredients|No puedo confirmar/,q);
+});
+test('price questions about fish or cheese dishes still get a price',()=>{
+ assert.match(ask('How much does a fish taco cost?').text,/\$2\.69/);
+ assert.match(ask('How much does the burro queso fundido cost?').text,/\$8\.99/);
+ assert.match(ask('How much is the fish taco, and does it contain nuts?').text,/cannot confirm ingredients/);
+});
+test('Spanish "son" (are) does not turn a food question into a music answer',()=>{
+ for(const q of ['¿Cuáles son los platillos de Oaxaca?','¿Qué comidas son típicas de Jalisco?','¿Cuáles son las comidas de Veracruz?']){
+  const t=ask(q,{lang:'es'}).text;assert.match(t,/En la mesa/,q);assert.doesNotMatch(t,/En la música/,q);
+ }
+ const music=ask('Háblame del son jarocho de Veracruz',{lang:'es'}).text;assert.match(music,/En la música/);assert.doesNotMatch(music,/En la mesa/);
+ const both=ask('Comida y música de Oaxaca',{lang:'es'}).text;assert.match(both,/En la mesa/);assert.match(both,/En la música/);
+});
+test('quantities above twelve are priced as asked, never silently capped',()=>{
+ assert.match(ask('How much are 15 steak tacos?').text,/× 15 = \$40\.35/);
+ assert.match(ask('How much are ten steak tacos?').text,/× 10 = \$26\.90/);
+ assert.match(ask('How do I order 15 steak tacos in Spanish?').text,/15 tacos de asada/);
+ assert.doesNotMatch(ask('Is the steak taco 2.69?').text,/×/);
+});
