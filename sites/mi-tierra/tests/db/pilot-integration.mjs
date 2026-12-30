@@ -81,17 +81,17 @@ await proof('recovery: operator returns an order, another driver finishes it, on
 await proof('delivery: driver owed fee and tip, HOC keeps one dollar, per merchant',async()=>{
  for(const s of SHOPS){const a=s.at||1,shown=as(s.driver,'mt_driver_jobs').find(j=>j.id===s.order).delivery;assert.deepEqual([shown.driver_fee_cents,shown.tip_cents],[1050,s.tip]);act(s.driver,s.order,'picked_up',a);act(s.driver,s.order,'handed_off',a);assert.deepEqual(books(s.order),{processor_balance:1150+s.tip,driver_payable:-1050,hoc_fee_revenue:-100,...(s.tip?{driver_tip_payable:-s.tip}:{})})}
  const e=JSON.parse(sql(`select jsonb_agg(to_jsonb(e)) from mt_private.driver_earnings e where order_id in (${SHOPS.map(s=>lit(s.order)).join()})`));assert.equal(e.length,5);for(const x of e){const s=at(x.merchant_id);assert.deepEqual([x.order_id,x.driver_id,x.driver_cents,x.hoc_cents],[s.order,s.driver,1050,100])}
- assert.throws(()=>as(d1,'hoc_driver_earnings_source',{p_start:e[0].day,p_end:e[0].day}),/operator/i);const mine=as(d1,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;assert.equal(mine.orders,SHOPS.filter(s=>s.driver===d1).length);
+ assert.throws(()=>as(d1,'hoc_driver_earnings_source',{p_start:e[0].day,p_end:e[0].day}),/operator/i);const mine=as(d1,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).test.earnings;assert.equal(mine.orders,SHOPS.filter(s=>s.driver===d1).length);
  // Each driver's own screen holds only their pay, and repeating a handoff never pays twice.
- const own=()=>DRIVERS.map(d=>{const x=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).earnings;return [x.orders,x.driver_cents,x.tip_cents]}),want=DRIVERS.map(d=>SHOPS.filter(s=>s.driver===d)).map(k=>[k.length,k.length*1050,k.reduce((sum,s)=>sum+s.tip,0)]);assert.deepEqual(own(),want);
+ const own=()=>DRIVERS.map(d=>{const x=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).test.earnings;return [x.orders,x.driver_cents,x.tip_cents]}),want=DRIVERS.map(d=>SHOPS.filter(s=>s.driver===d)).map(k=>[k.length,k.length*1050,k.reduce((sum,s)=>sum+s.tip,0)]);assert.deepEqual(own(),want);
  for(const s of SHOPS){try{act(s.driver,s.order,'handed_off',s.at||1)}catch{}}assert.deepEqual(own(),want);
  // The page's day view and per shop lines agree with the ledger, and drivers cannot call the helpers.
- for(const [i,d] of DRIVERS.entries()){assert.equal(as(d,'mt_driver_operations',{p_day:e[0].day}).earnings.tip_cents,want[i][2]);for(const m of as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day}).merchants)assert.equal(m.tip_cents,at(m.merchant_id).tip)}
+ for(const [i,d] of DRIVERS.entries()){assert.equal(as(d,'mt_driver_operations',{p_day:e[0].day}).test_earnings.tip_cents,want[i][2]);const p=as(d,'mt_driver_pnl',{p_start:e[0].day,p_end:e[0].day});assert.deepEqual([p.merchants,p.earnings.orders,p.earnings.driver_cents,p.earnings.tip_cents],[[],0,0,0],'test deliveries are never real pay')}
  assert.equal(sql(`select bool_or(has_function_privilege(r,f,'execute')) from unnest(array['anon','authenticated','service_role']) r,unnest(array['mt_private.hoc_driver_tip_left(uuid)','mt_private.hoc_driver_tip_owed(uuid)']) f`),'f');
 });
 await proof('mileage and driving time belong to one driver and cannot be read or removed by another',async()=>{
- const day=sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),id=uuid();as(d1,'mt_driver_log_mileage',{p_id:id,p_day:day,p_start:1000,p_end:1200});as(d2,'mt_driver_void_mileage',{p_id:id});
- const miles=d=>as(d,'mt_driver_pnl',{p_start:day,p_end:day}).miles_tenths;assert.deepEqual([miles(d2),miles(d3)],[0,0]);assert.ok(miles(d1)>=200);assert.throws(()=>as(d1,'mt_driver_log_mileage',{p_id:uuid(),p_day:day,p_start:1100,p_end:1300}),/overlap/);
+ const day=sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),id=uuid();as(d1,'mt_driver_log_mileage',{p_id:id,p_day:day,p_start:1000,p_end:1200,p_mode:'test'});as(d2,'mt_driver_void_mileage',{p_id:id});
+ const miles=d=>as(d,'mt_driver_pnl',{p_start:day,p_end:day}).test.miles_tenths;assert.equal(as(d1,'mt_driver_pnl',{p_start:day,p_end:day}).miles_tenths,0);assert.deepEqual([miles(d2),miles(d3)],[0,0]);assert.ok(miles(d1)>=200);assert.throws(()=>as(d1,'mt_driver_log_mileage',{p_id:uuid(),p_day:day,p_start:1100,p_end:1300}),/overlap/);
 });
 await proof('settlement evidence built from these records matches the ledger',async()=>{
  const out=reconcileSettlementBatch(SHOPS.map(s=>{const d=row(s.order),c={orderId:s.order,merchantId:s.slug,currency:'USD'},f={driverFeeCents:d.driver_fee_cents,tipCents:s.attempt.tip_cents,hocFeeCents:d.hoc_fee_cents};
@@ -110,7 +110,7 @@ await proof('draft driver type rules give the same money as the real ledger, onc
 });
 await proof('tip refund at one merchant leaves the other four untouched',async()=>{
  const s=SHOPS[2],before=SHOPS.filter(x=>x!==s).map(x=>books(x.order));const r=await flow.refundTip(await store('hoc_pay_find',{p_account:s.account,p_intent:s.pi.id}));assert.deepEqual([r.refunded_cents,r.fee_refunded_cents,r.tip_refunded_cents],[500,0,500]);
- assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');{const day=sql(`select day from mt_private.driver_earnings where order_id=${lit(s.order)}`);assert.equal(as(s.driver,'mt_driver_pnl',{p_start:day,p_end:day}).merchants.find(m=>m.merchant_id===s.slug).tip_cents,500,'the driver still sees it')}assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
+ assert.equal(books(s.order).driver_tip_payable,-500,'a delivered tip is still owed');{const day=sql(`select day from mt_private.driver_earnings where order_id=${lit(s.order)}`);assert.equal(as(s.driver,'mt_driver_pnl',{p_start:day,p_end:day}).test.earnings.tip_cents,SHOPS.filter(x=>x.driver===s.driver).reduce((t,x)=>t+x.tip,0),'the driver still sees it')}assert.deepEqual(SHOPS.filter(x=>x!==s).map(x=>books(x.order)),before);assert.equal(sim.made('refund').length,1);
 });
 await proof('a merchant that disconnects can come back; the other four never notice',async()=>{
  const s=SHOPS[1];await store('hoc_pay_unbind_account',{p_account:s.account});assert.equal((await quote(s.slug)).status,422);for(const o of SHOPS.filter(x=>x!==s))assert.equal((await quote(o.slug)).status,200);
@@ -129,7 +129,7 @@ await proof('weekly scorecard: a register paid order is real, and the owner shar
  w=week();assert.deepEqual(['still_open','delivered_of_paid','hoc_fee_earned_cents'].map(k=>grew(now,w,k)),[0,1,100]);assert.equal(scorecard(w).ownerShare,null,'unknown until the owner is marked');
  sql(`insert into mt_private.hoc_driver_codes values('${d1}','01',true),('${d2}','02',false),('${d3}','03',false)`);assert.throws(()=>sql(`update mt_private.hoc_driver_codes set is_owner=true where code='02'`),/one_owner/);
  const t=week(true),mine=t.drivers.find(d=>d.code==='01');assert.equal(mine.deliveries,SHOPS.filter(x=>x.driver===d1).length);assert.equal(mine.minutes,null,'no hours entered is not zero hours');
- as(d1,'mt_driver_set_minutes',{p_day:sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),p_minutes:90});assert.equal(week(true).drivers.find(d=>d.code==='01').minutes,90);
+ as(d1,'mt_driver_set_minutes',{p_day:sql(`select (now() at time zone 'America/Indiana/Indianapolis')::date`),p_minutes:90,p_mode:'test'});assert.equal(week(true).drivers.find(d=>d.code==='01').minutes,90);
  const out=scorecard(week());assert.ok(out.missing.some(m=>/refund/.test(m))&&out.missing.some(m=>/Processing/.test(m)));assert.equal(milestone([out]).met,false);
  sql(`delete from public.mi_tierra_orders where id='${placed}'`);assert.equal(week().paid_orders,w.paid_orders,'the 30 day customer cleanup does not erase the count');
 });

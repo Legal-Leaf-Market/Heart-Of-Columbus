@@ -47,6 +47,9 @@ done
 "$@" -v ON_ERROR_STOP=1 < tests/db/merchant-price-v2.sql
 # Signed payment proof for one merchant tablet at a time. Off for every merchant.
 "$@" -v ON_ERROR_STOP=1 < supabase/merchant-paid-proof.sql
+# Test money apart from real money. First on copies that already hold both kinds, then here.
+node tests/db/test-money.mjs "$@"
+"$@" -v ON_ERROR_STOP=1 < supabase/test-money.sql
 # Real parallel sessions, which a single transaction proof cannot show.
 bash tests/db/hoc-pay-race.sh "$@"
 # The real payment flow against these real functions, with a simulated provider.

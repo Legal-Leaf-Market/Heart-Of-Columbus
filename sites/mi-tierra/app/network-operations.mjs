@@ -12,7 +12,7 @@ function rpc(name,args){return session.request('/rest/v1/rpc/'+name,{method:'POS
 function render(raw,source){
  const {merchants,totals:t}=summarizeNetwork(raw),metrics=$('#totals'),cards=$('#merchants'),costs=$('#costs'),select=$('#cost-merchant');
  metrics.replaceChildren();cards.replaceChildren();costs.replaceChildren();
- for(const [label,value] of [['Completed deliveries',String(t.orders)],['Active deliveries',String(t.active_orders)],['Driver compensation',usd(t.driver_cents)],['HOC earned fees',usd(t.hoc_cents)],['Direct HOC costs',usd(t.direct_cost_cents)],['Shared HOC costs',usd(t.shared_cost_cents)],['Network contribution',usd(t.contribution_cents)]]){
+ for(const [label,value] of [['Completed deliveries',String(t.orders)],['Active deliveries',String(t.active_orders)],['Owed to drivers, tips included',usd(t.driver_cents+t.tip_cents)],['Tips in that total',usd(t.tip_cents)],['HOC earned fees',usd(t.hoc_cents)],['Refunds HOC covered',usd(t.refund_cost_cents)],['Direct HOC costs',usd(t.direct_cost_cents)],['Shared HOC costs',usd(t.shared_cost_cents)],...(t.unclassified_cost_cents?[['Costs not marked real or test',usd(t.unclassified_cost_cents)]]:[]),['Network contribution',t.contribution_cents===null?'Unknown':usd(t.contribution_cents)]]){
   const card=make(metrics,'article','','metric');make(card,'span',label);make(card,'strong',value);
  }
  const selected=select.value;select.replaceChildren(new Option('Shared network',''));
@@ -22,7 +22,7 @@ function render(raw,source){
   const article=make(cards,'article','','network-card');make(article,'h3',m.name);
   make(article,'p',m.merchant_id==='mi-tierra'?'Legacy storefront':m.intake_enabled?'Merchant intake flag on':'Intake disabled');
   const dl=make(article,'dl','');
-  for(const [label,value] of [['Pickup configured',m.pickup_configured?'Yes':'Missing'],['Verified staff',m.verified_staff===null?'Legacy access':String(m.verified_staff)],['Active deliveries',m.active_orders],['Completed deliveries',m.orders],['Driver compensation',usd(m.driver_cents)],['HOC earned fees',usd(m.hoc_cents)],['Direct costs',usd(m.cost_cents)],['Contribution before shared costs',usd(m.contribution_cents)]]){
+  for(const [label,value] of [['Pickup configured',m.pickup_configured?'Yes':'Missing'],['Verified staff',m.verified_staff===null?'Legacy access':String(m.verified_staff)],['Active deliveries',m.active_orders],['Completed deliveries',m.orders],...(m.test_orders?[['Test deliveries, not counted',m.test_orders]]:[]),['Driver fees',usd(m.driver_cents)],['Driver tips',usd(m.tip_cents)],['HOC earned fees',usd(m.hoc_cents)],...(m.refund_cost_cents?[['Refunds HOC covered',usd(m.refund_cost_cents)]]:[]),...(m.off_ledger_orders?[['Deliveries not in the ledger',m.off_ledger_orders]]:[]),['Direct costs',usd(m.cost_cents)],...(m.unclassified_cost_cents?[['Costs not marked',usd(m.unclassified_cost_cents)]]:[]),['Contribution before shared costs',m.contribution_cents===null?'Unknown':usd(m.contribution_cents)]]){
    make(dl,'dt',label);make(dl,'dd',String(value));
   }
   const link=make(article,'a','Open merchant tablet');link.href=m.merchant_id==='mi-tierra'?'dashboard.html':'merchant-tablet.html?merchant='+encodeURIComponent(m.merchant_id);
@@ -30,12 +30,12 @@ function render(raw,source){
  if([...select.options].some(o=>o.value===selected))select.value=selected;
  if(!raw.costs.length)make(costs,'p','No recorded HOC costs in this period.');
  for(const row of raw.costs){
-  const line=make(costs,'div','','cost-row');make(line,'span',[row.day,names.get(row.merchant_id)||'Shared network',row.category,usd(row.cents)].join(' · '));
+  const line=make(costs,'div','','cost-row');make(line,'span',[row.day,names.get(row.merchant_id)||'Shared network',row.category,usd(row.cents),{real:'Real',test:'Test, not counted'}[row.mode]??'Not marked. Void it and enter it again.'].join(' · '));
   const button=make(line,'button','Void','secondary');button.type='button';button.onclick=()=>voidCost(row.id);
  }
  const drivers=$('#driver-earnings');drivers.replaceChildren();
  for(const d of source.drivers){
-  const card=make(drivers,'div','','cost-row');make(card,'span',(d.display_name||'Driver '+d.driver_id.slice(0,8))+' · '+d.orders+' deliveries');make(card,'strong',usd(d.earned_cents));
+  const card=make(drivers,'div','','cost-row');make(card,'span',(d.display_name||'Driver '+d.driver_id.slice(0,8))+' · '+d.orders+' deliveries · '+usd(d.fee_cents)+' fees + '+usd(d.tip_cents)+' tips');make(card,'strong',usd(d.earned_cents));
  }
  if(!source.drivers.length)make(drivers,'p','No completed driver earnings in this period.');
  earningsSource=source;$('#export-earnings').disabled=false;
@@ -91,7 +91,8 @@ $('#export-earnings').onclick=()=>{
 period.onsubmit=e=>{e.preventDefault();void run(refresh)};
 period.oninput=()=>{clearReport();status.textContent='Refresh for the selected period.'};
 cost.onsubmit=e=>{e.preventDefault();if(!reportReady)return;void run(async()=>{
- const f=Object.fromEntries(new FormData(cost)),data={p_merchant:f.merchant||null,p_day:f.day,p_category:f.category,p_cents:centsFromInput(f.amount)};
+ const f=Object.fromEntries(new FormData(cost)),data={p_merchant:f.merchant||null,p_day:f.day,p_category:f.category,p_cents:centsFromInput(f.amount),p_mode:f.mode};
+ if(!['real','test'].includes(data.p_mode))throw Error('Choose real or test for this cost.');
  if(data.p_day<period.elements.start.value||data.p_day>period.elements.end.value)throw Error('Choose a cost date within the displayed reporting period.');
  const key=JSON.stringify(data);if(!pending||pending.key!==key)pending={key,id:crypto.randomUUID()};
  if(await rpc('hoc_network_add_cost',{p_id:pending.id,...data})!==true)throw Error('Cost was not confirmed.');

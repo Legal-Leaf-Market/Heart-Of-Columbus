@@ -11,13 +11,16 @@ export function routeUrl(jobs){if(!jobs.length)return null;const address=x=>[x.d
 export function moveStop(ids,index,delta){const dest=index+delta;if(dest<0||dest>=ids.length)return [...ids];const next=[...ids];[next[index],next[dest]]=[next[dest],next[index]];return next}
 // Cash-basis expense view and normalized economic view: never double-count posted fuel/maintenance and mileage reserves.
 export const EXPENSE_CATEGORIES={fuel:'Fuel',maintenance:'Maintenance / repairs',insurance:'Delivery insurance',parking:'Parking / tolls',processing:'Payment processing',other:'Other overhead'};
+// Entries saved before the app asked "real or test" are in p.unclassified. Any figure that would
+// need them is null, shown as Unknown. Test work is never in p itself.
 export function driverPnl(p,{gas=3.5,mpg=17,reserve=.2,target=20}={}){
  const buckets=Object.fromEntries(Object.keys(EXPENSE_CATEGORIES).map(k=>[k,0]));
  for(const x of p.expenses)if(Object.hasOwn(buckets,x.category))buckets[x.category]+=x.cents;
  const actual=Object.values(buckets).reduce((a,b)=>a+b,0),tips=p.earnings.tip_cents??0,gross=payWithTip(p.earnings),miles=p.miles_tenths/10,hours=p.minutes/60,orders=p.earnings.orders;
  const est=mileageTotals([{start_tenths:0,end_tenths:p.miles_tenths}],p.earnings,{gas,mpg,reserve}).cost;
+ const u=p.unclassified,unmarked={miles:!!u?.miles_tenths,hours:!!u?.minutes,expenses:!!u?.expenses?.length},noTime=unmarked.hours||hours<=0;
  const other=actual-buckets.fuel-buckets.maintenance;
- const normalized=est===null?null:est+other,profit=normalized===null?null:gross-normalized;
- return {buckets,actual,gross,tips,miles,hours,orders,other,normalized,profit,cashMargin:gross-actual,profitPerHour:profit===null||hours<=0?null:Math.round(profit/hours),profitPerOrder:profit===null||orders<=0?null:Math.round(profit/orders),ordersPerHour:hours>0?orders/hours:null,requiredPerOrder:normalized===null||hours<=0||orders<=0||!Number.isFinite(target)||target<0?null:Math.ceil((normalized+target*100*hours)/orders)};
+ const normalized=est===null||unmarked.miles||unmarked.expenses?null:est+other,profit=normalized===null?null:gross-normalized;
+ return {buckets,actual,gross,tips,miles,hours,orders,other,normalized,profit,unmarked,cashMargin:unmarked.expenses?null:gross-actual,profitPerHour:profit===null||noTime?null:Math.round(profit/hours),profitPerOrder:profit===null||orders<=0?null:Math.round(profit/orders),ordersPerHour:noTime?null:orders/hours,requiredPerOrder:normalized===null||noTime||orders<=0||!Number.isFinite(target)||target<0?null:Math.ceil((normalized+target*100*hours)/orders)};
 }
 export function reportStart(day,period){if(period==='day')return day;const d=new Date(day+'T12:00:00Z');if(period==='week')d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));else d.setUTCDate(1);return d.toISOString().slice(0,10)}

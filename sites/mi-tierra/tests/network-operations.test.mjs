@@ -8,9 +8,14 @@ test('network totals use HOC fees, not restaurant food revenue or driver compens
   {merchant_id:'cookie-paradise',orders:3,active_orders:2,driver_cents:2500,hoc_cents:300,cost_cents:90},
   {merchant_id:'apna-kitchen',orders:0,active_orders:0,driver_cents:0,hoc_cents:0,cost_cents:0}
  ],costs:[{merchant_id:null,cents:250},{merchant_id:'mi-tierra',cents:40},{merchant_id:'cookie-paradise',cents:90}]});
- assert.deepEqual(result.totals,{orders:5,active_orders:3,driver_cents:4000,hoc_cents:500,direct_cost_cents:130,shared_cost_cents:250,contribution_cents:120});
+ assert.deepEqual(result.totals,{orders:5,active_orders:3,driver_cents:4000,tip_cents:0,hoc_cents:500,refund_cost_cents:0,direct_cost_cents:130,shared_cost_cents:250,unclassified_cost_cents:0,contribution_cents:120});
  assert.equal(result.merchants[1].contribution_cents,210);
  assert.equal(result.merchants[2].contribution_cents,0);
+});
+test('refunds HOC covered lower the contribution, test costs do not, and unmarked costs make it unknown',()=>{
+ const m=x=>({merchant_id:'a',orders:1,active_orders:0,driver_cents:1050,tip_cents:500,hoc_cents:100,cost_cents:0,...x}),t=(x,costs=[])=>summarizeNetwork({merchants:[m(x)],costs}).totals;
+ assert.equal(t({refund_cost_cents:1150}).contribution_cents,-1050);assert.equal(t({},[{merchant_id:null,cents:900,mode:'test'}]).contribution_cents,100);
+ assert.equal(t({},[{merchant_id:null,cents:1,mode:'unclassified'}]).contribution_cents,null);assert.equal(t({unclassified_cost_cents:1}).contribution_cents,null);
 });
 test('negative contribution is not hidden and empty network does not invent revenue',()=>{
  assert.equal(summarizeNetwork({merchants:[],costs:[{merchant_id:null,cents:300}]}).totals.contribution_cents,-300);
