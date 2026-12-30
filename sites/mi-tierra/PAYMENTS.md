@@ -57,7 +57,11 @@ Apply `supabase/test-money.sql` after `merchant-paid-proof.sql`. It turns nothin
 - A refund never lowers what a driver has earned. Money HOC gives back after it was earned, or a refunded fee the driver is still owed, is listed as its own HOC cost. A tip refunded before the driver has the order is not owed.
 - Every completed delivery is recorded in the ledger, whether or not HOC Pay is on. When staff confirmed the payment, the shop owes the delivery fee and the HOC fee from that moment. The operator report shows each shop's balance as "Shop owes now, driver pay included". This records a debt. It does not take or move money.
 - Deliveries from before the upgrade are not filled in. The report counts them as "Deliveries not in the ledger", and a person must settle those by hand.
-- Recording a shop's weekly payment still needs HOC Pay to be on, or signed payment proof for that shop. That stays closed until the weekly terms are signed.
+- The operator page has a "Shop payments to HOC" section for one shop at a time: what it owes, by week and by delivery, and the payments recorded. It works while HOC Pay is off, for network operators only, and covers real completed deliveries only. It records money the shop has already paid by check, cash or transfer. It charges nobody. Apply `supabase/shop-payments.sql` after `test-money.sql`.
+- A payment can be part of the balance but never more than it. The same entry sent twice counts once, and a reference can be used once per shop. A mistake is voided, which makes the shop owe it again, and both entries stay on record. Card and bank account numbers are refused.
+- The older `hoc_pay_settle` and `hoc_pay_balances` keep their own locks and stay closed while HOC Pay is off. The same reference cannot be recorded through both.
+- Card orders never add to what a shop owes, even if HOC Pay is switched off after the customer paid. Staff cannot also confirm a card order by hand.
+- Not decided yet: what a shop owes when it refunds a delivery that was already completed. Nothing changes the balance by itself.
 - `hoc_pay_settle` and `hoc_pay_balances` use real money unless `p_test` is true. Each side can only pay off its own balance.
 - Existing rows are sorted once, inside one transaction. If any old row would change in any way, if a settlement could belong to either side, or if a journal has no proof of its side, the upgrade stops and changes nothing.
 - An old settlement reference stays with the side it was sorted to.

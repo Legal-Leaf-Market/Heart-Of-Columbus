@@ -202,5 +202,12 @@ await proof('real and test together: fee, tip, HOC fee, refunds and settlement a
  const w=c.as(operator,'hoc_weekly_scorecard',{p_monday:monday,p_sandbox:false});const all=see(monday).totals;assert.deepEqual([w.driver_tip_earned_cents,w.driver_fee_earned_cents],[all.tip_cents,all.driver_cents]);
  // The shop's real debt is settled alone. The pretend debt is untouched.
  const test=c.due(SHOP,true);assert.equal(c.due(SHOP),1650);const owed=()=>see().report.merchants.find(m=>m.merchant_id===SHOP).owes_now_cents;assert.equal(owed(),1650,'the pretend debt is not in it');assert.equal(c.settle(SHOP,1650,'REAL-WEEK').due_cents,0);assert.equal(owed(),0);assert.equal(c.due(SHOP,true),test);assert.ok(test>0);
+ // The operator's shop account, added on top. Same ledger, real side only, and no card money in it.
+ c.sql(readFileSync(new URL('../../supabase/shop-payments.sql',import.meta.url),'utf8'));const acct=m=>c.as(operator,'hoc_shop_account',{p_merchant:m}),mi=acct(MI),ck=acct(SHOP);
+ assert.equal(mi.owes_now_cents,debt());assert.ok(mi.deliveries.some(d=>d.order_id===off));for(const id of [stuck.id,late.id,early.id,noTip.id])assert.ok(!mi.deliveries.some(d=>d.order_id===id),'card orders are never a shop debt');
+ assert.throws(()=>c.as(mt,'hoc_payment_action',{p_id:stuck.id,p_action:'confirm',p_provider:'square',p_reference:'BY-HAND',p_total_cents:9999,p_delivery_cents:1150}),/unavailable/,'staff cannot also confirm a card order by hand');
+ assert.deepEqual([ck.owes_now_cents,ck.delivered_cents,ck.paid_cents,ck.deliveries.map(d=>[d.order_id,d.driver_fee_cents,d.tip_cents,d.hoc_fee_cents,d.owed_cents])],[0,1650,1650,[[shopReal,1050,500,100,1650]]]);assert.deepEqual(ck.payments.map(x=>[x.reference,x.can_void]),[['REAL-WEEK',false]]);
+ // The same money cannot go in twice, once through each door.
+ const more=await c.tablet(true,false);c.offer(cookie,more);c.finish(more);const put=(ref,cents)=>c.as(operator,'hoc_shop_payment_record',{p_id:uuid(),p_merchant:SHOP,p_cents:cents,p_reference:ref,p_received:day});assert.throws(()=>put('real-week',100),/already recorded/);
+ assert.equal(put('Check 7',650).owes_now_cents,1000);for(const ref of ['Check 7','check 7'])assert.throws(()=>c.settle(SHOP,650,ref),/already used/);assert.equal(c.due(SHOP),1000);assert.equal(c.due(SHOP,true),test);
 });
-

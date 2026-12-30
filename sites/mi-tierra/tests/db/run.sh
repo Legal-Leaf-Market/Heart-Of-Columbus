@@ -50,6 +50,8 @@ done
 # Test money apart from real money. First on copies that already hold both kinds, then here.
 node tests/db/test-money.mjs "$@"
 "$@" -v ON_ERROR_STOP=1 < supabase/test-money.sql
+# The operator sees and records what each shop has paid. Works with HOC Pay off.
+"$@" -v ON_ERROR_STOP=1 < supabase/shop-payments.sql
 # Real parallel sessions, which a single transaction proof cannot show.
 bash tests/db/hoc-pay-race.sh "$@"
 # The real payment flow against these real functions, with a simulated provider.
@@ -58,3 +60,7 @@ node tests/db/hoc-pay-flow.mjs "$@"
 node tests/db/pilot-integration.mjs "$@"
 # One merchant paid through its own Shopify: signed notices in, exact ledger out. HOC Pay is off.
 node tests/db/merchant-paid.mjs "$@"
+# A shop that confirms payments itself: what it owes and what it paid. HOC Pay is off.
+node tests/db/shop-payments.mjs "$@"
+# The database release in RELEASE.md, from what main has today, with its checks and its rollback.
+node tests/db/release-rehearsal.mjs "$@"
