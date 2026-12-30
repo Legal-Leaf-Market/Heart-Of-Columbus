@@ -2,8 +2,8 @@
 export const CULTURE = Object.freeze([
   {
     "name": "Baja California",
-    "region": "Pacific Northwest",
-    "regionEs": "Noroeste del Pacífico",
+    "region": "Northwest Mexico",
+    "regionEs": "Noroeste de México",
     "dish": "Tacos de pescado, tostadas de mariscos",
     "food": "Fish tacos and seafood tostadas",
     "foodEs": "Tacos de pescado y tostadas con mariscos.",
@@ -13,8 +13,8 @@ export const CULTURE = Object.freeze([
   },
   {
     "name": "Baja California Sur",
-    "region": "Pacific Northwest",
-    "regionEs": "Noroeste del Pacífico",
+    "region": "Northwest Mexico",
+    "regionEs": "Noroeste de México",
     "dish": "Ceviche, albóndigas de pescado",
     "food": "Ceviche and fish meatballs",
     "foodEs": "Ceviche y albóndigas hechas con pescado.",
@@ -24,8 +24,8 @@ export const CULTURE = Object.freeze([
   },
   {
     "name": "Sonora",
-    "region": "Pacific Northwest",
-    "regionEs": "Noroeste del Pacífico",
+    "region": "Northwest Mexico",
+    "regionEs": "Noroeste de México",
     "dish": "Carne asada, chimichangas",
     "food": "Grilled beef and fried flour-tortilla burritos",
     "foodEs": "Carne de res a las brasas y burritos fritos de harina.",
@@ -35,8 +35,8 @@ export const CULTURE = Object.freeze([
   },
   {
     "name": "Sinaloa",
-    "region": "Pacific Northwest",
-    "regionEs": "Noroeste del Pacífico",
+    "region": "Northwest Mexico",
+    "regionEs": "Noroeste de México",
     "dish": "Chilorio, aguachile",
     "food": "Chile-seasoned pork and lime-chile shrimp",
     "foodEs": "Cerdo adobado y camarones con limón y chile.",
