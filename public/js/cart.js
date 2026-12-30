@@ -26,7 +26,6 @@
   var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
   var read = function () { return load(KEY, []); };
   var write = function (v) { save(KEY, v); paint(); };
-  var REF = 'heartofcolumbus';
   var WOO_STEP_MS = 4000;
 
   var bare = function (o) { return String(o || '').replace(/\/+$/, ''); };
@@ -34,18 +33,8 @@
   // Order tracking (docs/order-tracking.md): every handoff carries our UTM
   // tag and a visit id. Shopify also keeps the id on the order as a cart
   // attribute (hoc_click); WooCommerce records the UTM fields itself.
-  function visitId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function utm(campaign, click) { return 'utm_source=' + REF + '&utm_medium=referral&utm_campaign=' + campaign + (click ? '&utm_content=' + click : ''); }
-  function tag(u, campaign, click) { return u + (u.indexOf('?') === -1 ? '?' : '&') + utm(campaign, click); }
-  function beacon(slug, kind, extra) {
-    try { if (navigator.sendBeacon) navigator.sendBeacon('/api/handoff', JSON.stringify(Object.assign({ slug: slug, kind: kind }, extra || {}))); } catch (x) { /* best effort */ }
-  }
-  function shopifyUrl(origin, lines, pickup, click) {
-    origin = bare(origin);
-    var parts = lines.filter(function (l) { return l.available !== false && l.variantId; }).map(function (l) { return encodeURIComponent(l.variantId) + ':' + l.qty; });
-    var q = (pickup ? 'note=' + encodeURIComponent('Pickup, please. Sent from Heart of Columbus.') + '&' : '') + 'ref=' + REF + (click ? '&attributes%5Bhoc_click%5D=' + click + '&' + utm('cart', click) : '');
-    return (parts.length ? origin + '/cart/' + parts.join(',') : origin + '/cart') + '?' + q;
-  }
+  var attribution = window.HoCAttribution;
+  var visitId = attribution.visitId, tag = attribution.tag, beacon = attribution.beacon, shopifyUrl = attribution.shopifyUrl;
   // Kawaii Katz's /cart: one i=<productId>~<variantId>~<qty> per line
   // (src/commerce-core.mjs kawaiiKatzCartUrl is the server twin; a test keeps them alike).
   function kawaiiKatzUrl(origin, lines) {

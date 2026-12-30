@@ -47,22 +47,36 @@
 /* Illustrated menu: a compact photo card for each dish, with unchanged ordering controls. */
 .menu-photo-note{font-size:.78rem;color:var(--soft);margin:-5px 0 12px}.board{display:grid;gap:9px;background:transparent;border:0;overflow:visible}.board li,.board li:last-child{grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--white);min-width:0;box-shadow:0 2px 0 rgba(25,55,41,.045)}.menu-photo{width:100%;aspect-ratio:1;display:block;border-radius:7px;background-color:#e6d7c6;background-repeat:no-repeat;overflow:hidden}.dish-details{min-width:0;overflow-wrap:anywhere}.board .qty{min-width:0}.board .what{font-size:.85rem;line-height:1.35;margin:3px 0}.board .menu-price{font-size:.88rem}
 @media(max-width:540px){.board li,.board li:last-child{grid-template-columns:82px minmax(0,1fr);gap:6px 11px;padding:9px}.board .menu-photo{grid-row:1 / span 2;align-self:start}.board .qty{grid-column:2;justify-self:start}.board .dish-details{grid-column:2}.board b{font-size:1rem}.board .qty button{min-width:42px;min-height:42px}.board .what{font-size:.8rem}}
+/* Storefront refresh: energetic mercado typography, food-first navigation and original mascot guide. */
+@font-face{font-family:Lilita;src:url(brand/lilita-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+:root{--paper:#fff7e7;--white:#fffdf7;--ink:#203c2b;--green:#20523b;--dark:#173d2b;--terra:#a53b22;--gold:#ffc65a;--line:#ddccb2;--soft:#585e4c;--display:Lilita,Georgia,serif}
+.top .wrap{min-height:74px;gap:20px}.top nav{gap:18px}.top nav a{font-weight:700}.mark{font:400 2.2rem/.9 var(--display);letter-spacing:-.02em}.mark small{letter-spacing:.11em}.logo-mascot{width:62px;height:62px}.btn{border-radius:999px;border-width:2px;font-weight:750}.hero{background:var(--paper);color:var(--ink);position:relative;border-bottom:1px solid var(--line)}.hero .wrap{padding-block:34px 30px;gap:36px;grid-template-columns:1fr 1fr}.say{padding:12px 0 24px}.hero .eyebrow{color:var(--terra);margin-bottom:12px}.hero h1{font:400 clamp(3.1rem,6.1vw,5.8rem)/.91 var(--display);letter-spacing:-.024em;text-wrap:initial}.hero h1 span+span{color:var(--terra);font-style:normal}.say p:not(.eyebrow){color:var(--ink);font-size:1.03rem;margin-top:16px;max-width:31em}.hero .btn{background:var(--green);border-color:var(--green);color:white}.hero .btn.line{background:transparent;border-color:var(--green);color:var(--green)}.hero .btn:hover{background:var(--terra);border-color:var(--terra);color:white}.hero .status b{color:var(--green)}.hero .status.shut b{color:var(--terra)}.hero .acts{margin-top:20px}.hero-photo{background:var(--gold);border:2px solid var(--ink);border-radius:22px;padding:10px;box-shadow:7px 7px 0 var(--ink);isolation:isolate}.hero-photo img.hero-food{aspect-ratio:1.22;width:100%;border:0;border-radius:13px;object-fit:cover}.hero-photo .image-note{color:var(--ink);opacity:1;text-align:left;margin:0;padding:6px 4px 0}.hero-mascot{position:absolute;right:-8px;bottom:30px;width:clamp(110px,18vw,185px);filter:drop-shadow(0 4px 0 #fff7e7)}.hero-photo img.hero-mascot{width:clamp(110px,18vw,185px);height:auto;aspect-ratio:1;border:0;border-radius:0;object-fit:contain}.hero-tag{position:absolute;left:21px;top:22px;background:var(--gold);color:var(--ink);padding:8px 14px;font:400 1.08rem/1 var(--display);border:2px solid var(--ink);border-radius:999px;transform:rotate(-4deg);box-shadow:2px 2px 0 var(--ink)}.hero-guide{display:inline-flex;align-items:center;gap:8px;margin-top:16px;background:transparent;border:0;padding:4px 0;color:var(--green);font-weight:750;text-align:left;text-decoration:underline;text-underline-offset:3px;min-height:44px}.hero-guide img{width:40px;height:40px;object-fit:contain}
+.quick{background:var(--paper);border:0;padding:20px 0 12px}.quick .wrap{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0}.quick .image-note{display:block;margin-top:8px}.quick a,.quick a+a{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-width:0;border:2px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--white);text-decoration:none;box-shadow:3px 3px 0 var(--ink);transition:transform .15s,box-shadow .15s}.quick a:hover{transform:translateY(-2px);box-shadow:3px 6px 0 var(--ink);text-decoration:none}.quick img{width:100%;display:block;aspect-ratio:2.15;object-fit:cover}.quick-card-copy{padding:14px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;color:var(--ink)}.quick-card-copy strong{font:400 clamp(1.25rem,2.5vw,1.8rem)/1.05 var(--display)}.quick-card-copy small{grid-column:1;font-size:.8rem;font-weight:550;line-height:1.3;color:var(--soft)}.quick-card-copy .arrow{grid-column:2;grid-row:1 / span 2;font-size:1.4rem;color:var(--terra)}.quick .graphic-card{display:grid;place-items:center;aspect-ratio:2.15;background:#e2edc5;position:relative;overflow:hidden}.graphic-card:before,.graphic-card:after{content:"";position:absolute;inset:13% -12%;border:1px solid #a6b77b;border-radius:50%;transform:rotate(-12deg)}.graphic-card:after{inset:27% -8%;transform:rotate(12deg)}.quick .graphic-card img{width:60%;height:100%;aspect-ratio:auto;object-fit:contain;position:relative;z-index:1}
+.room{padding:62px 0}section h2{font:400 clamp(2.25rem,4.3vw,3.7rem)/1 var(--display);letter-spacing:-.012em}.taq .wrap>h2{color:var(--ink)}.taq{padding-top:50px}.taq .lead{margin-top:10px}.order{grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr);gap:25px}.menu-source{font-size:.82rem;background:#f5e9ca;border:1px solid #d9c49c}.menu-tabs{gap:6px}.menu-tabs button{border-radius:999px;background:var(--white);font-size:.87rem;min-height:44px}.menu-tabs button[aria-pressed=true]{background:var(--green);color:white}.menu-search input{border-radius:999px}.board{gap:10px}.board li,.board li:last-child{border-radius:13px;grid-template-columns:116px minmax(0,1fr) auto;gap:14px;min-height:126px}.menu-photo{border-radius:9px}.qty button[data-d="1"]{background:var(--green);border-color:var(--green);color:white}.qty button[data-d="1"]:hover:not(:disabled){background:var(--terra);border-color:var(--terra)}.ticket{background:#fffdf5;border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:22px}.ticket h3{font:400 1.65rem/1 var(--display);text-transform:none;letter-spacing:0}.ticket #es-order{font:400 1.28rem/1.35 var(--body);min-height:0;margin:15px 0 8px}.ticket-summary{padding:11px 0;border-block:1px dashed var(--line);display:flex;gap:10px;align-items:center;justify-content:space-between;margin:15px 0;font-size:.87rem}.ticket-summary strong{font-size:1.35rem;font-variant-numeric:tabular-nums}.ticket .pickup-open{order:-1}.ticket .rehearsal{font-size:.85rem}.practice{background:#e1ecc2}.practice .lesson{box-shadow:4px 4px 0 #859e68}.coach img{width:190px;height:190px}.market-photo img,.wedding-teaser figure img{border:2px solid var(--ink);border-radius:16px;box-shadow:5px 5px 0 var(--ink)}.meat{background:#f5e5c5}.review-card{border-radius:15px;border:1px solid #c5b99d}.visit{background:var(--green)}
+/* Chapulín is an optional, local guide, not a chatbot or a blocker. */
+.chapulin-guide{position:fixed;right:18px;bottom:18px;z-index:7;display:grid;justify-items:end;gap:8px;width:min(340px,calc(100% - 28px));pointer-events:none}.chapulin-guide>*{pointer-events:auto}.guide-launch{display:flex;align-items:center;gap:7px;min-height:54px;background:var(--gold);border:2px solid var(--ink);border-radius:999px;padding:4px 15px 4px 4px;box-shadow:3px 3px 0 var(--ink);font-size:.88rem;font-weight:800}.guide-launch img{width:45px;height:45px;object-fit:contain}.guide-launch:hover{background:#ffe09b}.guide-panel{width:100%;max-height:min(480px,70dvh);overflow:auto;background:var(--white);border:2px solid var(--ink);border-radius:18px;padding:14px;box-shadow:4px 4px 0 var(--ink)}.guide-panel[hidden]{display:none}.guide-head{display:grid;grid-template-columns:70px 1fr auto;gap:9px;align-items:center}.guide-head img{width:70px;height:70px;object-fit:contain}.guide-head strong{font:400 1.42rem/1.05 var(--display)}.guide-head p{font-size:.83rem;line-height:1.3;margin-top:5px}.guide-head button{align-self:start;border:0;background:transparent;width:44px;height:44px;border-radius:50%;font-size:1.5rem}.guide-options{display:grid;gap:7px;margin-top:10px}.guide-options a{min-height:44px;border:1px solid #bec9a5;border-radius:10px;background:#edf1de;padding:10px 12px;font-weight:750;font-size:.86rem;line-height:1.25;text-decoration:none}.guide-options a:hover{background:var(--green);color:white}.guide-options a:first-child{background:var(--green);color:white}.guide-options a:first-child:hover{background:var(--terra)}.guide-options a:after{content:"↗";float:right}.guide-sub{font-size:.72rem;color:var(--soft);margin:10px 1px 0}
+@media(max-width:900px){.hero .wrap,.order{grid-template-columns:minmax(0,1fr)}.hero .wrap{gap:15px;padding-block:22px 25px}.say{padding:0}.hero h1{font-size:clamp(3rem,9vw,4.8rem)}.hero-photo{max-width:650px;width:100%;margin-inline:auto}.hero-photo img.hero-food{aspect-ratio:1.6}.hero-photo img.hero-mascot{width:125px;bottom:24px}.quick .wrap{gap:8px}.quick-card-copy{padding:9px}.quick-card-copy strong{font-size:1.2rem}.quick-card-copy small{font-size:.7rem}.quick-card-copy .arrow{display:none}.quick img,.quick .graphic-card{aspect-ratio:1.4}.room{padding:44px 0}.ticket{position:static}.chapulin-guide{bottom:calc(88px + env(safe-area-inset-bottom));right:12px}.guide-launch{min-height:48px}.guide-launch img{width:38px;height:38px}.top .wrap{gap:10px;min-height:66px}.mark{font-size:1.65rem}.logo-mascot{width:43px;height:43px}.bar{background:var(--white)}}
+@media(max-width:540px){.hero h1{font-size:clamp(2.95rem,10.8vw,4rem)}.hero .acts .btn{flex:1;white-space:nowrap}.hero .acts{gap:7px}.hero .btn{padding-inline:12px}.hero-guide{margin-top:10px}.hero-photo{box-shadow:3px 3px 0 var(--ink)}.hero-photo img.hero-food{aspect-ratio:1.5}.quick .wrap{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.quick a,.quick a+a{border-width:1px;box-shadow:2px 2px 0 var(--ink);border-radius:10px}.quick-card-copy{padding:8px 5px;display:block}.quick-card-copy strong{font-size:clamp(.9rem,4vw,1.2rem);display:block}.quick-card-copy small{display:none}.board li,.board li:last-child{grid-template-columns:94px minmax(0,1fr);gap:4px 10px;min-height:110px;padding:9px}.board .menu-photo{grid-row:1/span 2}.board .qty{grid-column:2}.menu-tabs{gap:5px}.menu-tabs button{font-size:.78rem;padding:6px 10px}.chapulin-guide{right:12px;width:min(325px,calc(100% - 24px))}.guide-launch{padding:3px 9px 3px 3px;font-size:.8rem}.guide-panel{max-height:calc(100dvh - 166px)}.coach img{width:140px;height:140px}}
+ .culture-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border-radius:999px;background:#f3e1a5;border:1px solid #c8b473;color:var(--ink);font-size:.86rem;font-weight:800;text-decoration:none;white-space:nowrap}.culture-link:hover{background:var(--gold)}@media(min-width:901px) and (max-width:1140px){.top nav{gap:10px;font-size:.8rem}.top .wrap{gap:10px}.mark{font-size:1.8rem}.logo-mascot{width:48px;height:48px}}@media(max-width:900px){.top .culture-link{margin-left:auto}.top .lang{margin-left:0}}@media(max-width:400px){.top .wrap{gap:5px}.culture-link{padding:5px 8px;font-size:.78rem}.lang button{padding:6px 7px;font-size:.73rem}.mark{font-size:1.5rem}.mark small{font-size:.42rem}.logo-mascot{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.quick a{transition:none}}
 </style>
+<link rel="stylesheet" href="brand/chapulin.css?v=4">
 </head>
-<body>
+<body class="mitierra-home" data-hoc-storefront="mi-tierra">
 <div class="draft"><span data-es="Borrador del sitio web para que los dueños de Mi Tierra lo revisen. Todavía no es oficial.">Draft website for the owners of Mi Tierra to review. Not official yet.</span> <a href="#owners" data-es="Qué falta">What's missing</a></div>
 
 <header class="top"><div class="wrap">
   <a class="mark" href="#top"><img class="logo-mascot" src="brand/chapulin.webp" alt="" width="60" height="60"><span>Mi Tierra<small data-es="Mercado · Taquería #2">Market · Taquería #2</small></span></a>
   <nav aria-label="Main">
+    <a href="#tacos" data-es="Menú">Menu</a>
     <a href="#market" data-es="Mercado">Market</a>
     <a href="#meat" data-es="Carnicería">Meat counter</a>
     <a href="#practice" data-es="Practique">Practice</a>
-    <a href="#tacos" data-es="Taquería">Tacos</a>
     <a href="#reviews" data-es="Reseñas">Reviews</a>
     <a href="/wedding-catering/" data-es="Bodas">Weddings</a>
     <a href="#visit" data-es="Visítenos">Visit</a>
   </nav>
+  <a class="culture-link" href="culture.html" data-es="Cultura">Culture</a>
   <div class="lang" role="group" aria-label="Language / Idioma">
     <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
     <button type="button" data-lang="es" lang="es" aria-pressed="false">Español</button>
@@ -73,18 +87,59 @@
 <div class="hero"><div class="wrap">
   <div class="say">
     <p class="eyebrow" data-es="Columbus, Indiana · Desde Central Avenue">Columbus, Indiana · Central Avenue</p>
-    <h1><span data-es="Un sabor a México.">A taste of Mexico.</span> <span data-es="Aquí en Columbus.">Right here in Columbus.</span></h1>
-    <p data-es="Mercado mexicano, carnicería y taquería bajo un mismo techo. Venga por los tacos, comparta un poco de español y conozca a sus vecinos.">A Mexican market, meat counter and taquería under one roof. Come for the tacos, share a little Spanish, and get to know your neighbors.</p>
+    <h1><span data-es="Los tacos están">The tacos are</span> <span data-es="al fondo.">in the back.</span></h1>
+    <p data-es="Entra por el mercado y descubre la taquería. Prueba los sabores de México aquí mismo en Central Avenue.">Head through the market to the taquería. Discover the flavors of Mexico right here on Central Avenue.</p>
     <p class="status" id="status" hidden></p>
     <div class="acts">
-      <a class="btn" href="#practice" data-es="Practique para pedir">Try ordering in Spanish</a>
-      <a class="btn line" href="#tacos" data-es="Arme su orden">Build your order</a>
+      <a class="btn" href="#tacos" data-es="Ver menú y armar pedido">View menu &amp; build order</a>
       <a class="btn line" href="https://www.google.com/maps/dir/?api=1&amp;destination=Mi+Tierra%2C+1461+Central+Ave%2C+Columbus%2C+IN+47201" target="_blank" rel="noopener" data-es="Cómo llegar">Get directions</a>
     </div>
+    <button type="button" class="hero-guide" id="hero-guide" data-chapulin-open aria-expanded="false" aria-controls="chapulin-panel"><img src="brand/chapulin.webp" alt="" width="40" height="40"><span data-es="¿Primera visita? Pregúntale a Chapulín.">First visit? Ask Chapulín.</span></button>
   </div>
-  <figure class="hero-photo"><img src="brand/tacos.webp" alt="Illustrative still life of street tacos, lime and salsa" width="1000" height="925" fetchpriority="high"><figcaption class="image-note" data-es="Imagen ilustrativa generada para este borrador.">Illustrative image created for this draft.</figcaption></figure>
+  <figure class="hero-photo"><img class="hero-food" src="brand/tacos.webp" alt="Illustrative carne asada tacos with diced white onion, cilantro, lime and salsa" width="1200" height="800" fetchpriority="high"><span class="hero-tag" lang="es">¡Buen provecho!</span><img class="hero-mascot" src="brand/chapulin.webp" alt="" width="220" height="220"><figcaption class="image-note" data-es="Imágenes ilustrativas para este borrador.">Illustrative artwork for this draft.</figcaption></figure>
 </div></div>
-<div class="quick"><div class="wrap"><a href="#market" data-es="Mercado">Mexican market</a><a href="#meat" data-es="Carnicería">Meat counter</a><a href="#tacos" data-es="Taquería">Taquería</a></div></div>
+<nav class="quick" aria-label="Explore Mi Tierra"><div class="wrap">
+  <a href="#tacos"><img src="brand/trompo-al-pastor.webp" alt="" width="1000" height="650" loading="lazy"><span class="quick-card-copy"><strong data-es="Al pastor y más">Al pastor &amp; more</strong><small data-es="Explora el menú">Explore the menu</small><span class="arrow" aria-hidden="true">↗</span></span></a>
+  <a href="#market"><img src="brand/market.webp" alt="" width="1000" height="690" loading="lazy"><span class="quick-card-copy"><strong data-es="Mercado">Mexican market</strong><small data-es="Ingredientes para casa">Ingredients for home</small><span class="arrow" aria-hidden="true">↗</span></span></a>
+  <a href="culture.html"><img src="brand/culture-heritage.webp" alt="" width="1200" height="800" loading="lazy"><span class="quick-card-copy"><strong data-es="Explora México">Explore Mexico</strong><small data-es="Comida, música y tradiciones">Food, music &amp; traditions</small><span class="arrow" aria-hidden="true">↗</span></span></a>
+  <a href="#practice"><span class="graphic-card"><img src="brand/chapulin.webp" alt="" width="220" height="220" loading="lazy"></span><span class="quick-card-copy"><strong data-es="Habla con Chapulín">Meet Chapulín</strong><small data-es="Practica cómo pedir">Practice your Spanish</small><span class="arrow" aria-hidden="true">↗</span></span></a>
+</div><p class="wrap image-note" data-es="Imágenes ilustrativas para este borrador.">Illustrative images for this draft.</p></nav>
+
+<section class="room taq" id="tacos"><div class="wrap">
+  <p class="eyebrow" data-es="Taquería">Taquería</p><h2 data-es="¿Qué se te antoja?">What are you craving?</h2>
+  <p class="lead" data-es="Elige tus platillos. Te ayudamos a armar tu pedido en español para mostrarlo en el mostrador o leerlo por teléfono.">Pick your dishes. We'll put your order into Spanish, ready to show at the counter or read over the phone.</p>
+  <div class="order">
+    <div>
+      <div class="menu-toolbar">
+        <p class="menu-source" data-es="Precios de referencia de fotos del menú en Yelp. Confirme los precios y la disponibilidad con Mi Tierra.">Reference prices from Yelp menu photos. Confirm today's prices and availability with Mi Tierra.</p>
+        <p class="menu-photo-note" data-es="Imágenes ilustrativas; las porciones y la presentación pueden variar. Precio de tacos por pieza.">Illustrative dish images; portions and presentation may vary. Tacos priced individually.</p>
+        <label class="menu-search"><span data-es="Buscar platillo">Find a dish</span><input id="menu-search" type="search" placeholder="Tacos, horchata, asada…" autocomplete="off"></label>
+        <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
+        <p id="menu-count" aria-live="polite"></p>
+      </div>
+      <ul class="board" id="board"></ul>
+      <p id="menu-empty" class="small" hidden data-es="No hay resultados.">No matching dishes.</p>
+      <p class="small" data-es="Menú transcrito de fotos en Yelp del menú con espiral. Otra versión muestra precios diferentes. Los chips con salsa para comer aquí aparecen a $2.99; pregunte en el mostrador por cerveza y micheladas.">Menu transcribed from the supplied spiral-bound Yelp menu photos. Another photographed version has different prices. Dine-in chips and salsa was listed at $2.99; ask at the counter about beer and micheladas.</p>
+    </div>
+    <div class="ticket" id="order-ticket">
+      <h3 data-es="Tu pedido">Your order</h3>
+      <div class="ticket-summary"><div><span id="cart-count" aria-live="polite">0 items</span><br><span data-es="Subtotal de referencia">Reference subtotal</span></div><strong id="cart-total">$0.00</strong></div><p class="small rehearsal" data-es="Pídelo en español si quieres.">Order in Spanish if you'd like.</p>
+      <p id="es-order" lang="es" aria-live="polite"></p>
+      <p id="en-order"></p>
+      <div class="opts">
+        <label><input type="checkbox" id="todo" checked> <span data-es="Tacos con cebolla y cilantro">Onion and cilantro on the tacos</span></label>
+        <label><input type="checkbox" id="togo"> <span data-es="Para llevar">To go</span></label>
+      </div>
+      <div class="acts">
+        <button class="btn" type="button" id="show" data-es="Enseñar en grande">Show it big</button>
+        <button class="btn line" type="button" id="say" data-es="Escuchar">Hear it</button>
+        <a class="btn line" href="tel:+18123760668" data-es="Llamar">Call it in</a>
+        <button class="btn pickup-open" type="button" id="pickup-open" data-es="Recoger o entrega (demo)">Pickup or delivery (demo)</button>
+      </div>
+      <p class="small" data-es="La demostración no envía pedidos ni cobra nada.">Nothing is sent or charged in the draft pickup demo.</p>
+    </div>
+  </div>
+</div></section>
 
 <section class="room practice" id="practice"><div class="wrap practice-grid">
   <div class="practice-intro">
@@ -92,7 +147,7 @@
     <h2 data-es="Intente hablar un poco de español y nos encontramos a medio camino.">Just try a bit of Spanish, and we’ll meet you in the middle.</h2>
     <p class="lead" data-es="Un hola, un por favor y un gracias abren la conversación. En español, en inglés o un poco de los dos, todos son bienvenidos. Practique cuatro frases y pruebe a pedir en español cuando venga. Podemos aprender unos de otros.">A hello, a please, and a thank you can open a conversation. Spanish, English, or a little of both, everyone is welcome. Practice four phrases, then try ordering in Spanish when you come in. We can learn from each other.</p>
     <div class="coach"><img src="brand/chapulin.webp" alt="Original draft illustration of a friendly grasshopper eating a taco" width="220" height="220" loading="lazy"><div class="coach-bubble"><strong>¡Tú puedes!</strong><span data-es="¡Con confianza!">You've got this!</span></div></div>
-    <p class="image-note" data-es="Chapulín inspirado en el letrero de Mi Tierra; diseño para revisión de los dueños.">Grasshopper inspired by Mi Tierra’s sign; draft artwork for owner review.</p>
+    <p class="image-note" data-es="Chapulín inspirado en el letrero de Mi Tierra; diseño para revisión de los dueños.">Grasshopper inspired by the physical sign; draft artwork for owner review.</p>
   </div>
   <div class="lesson" aria-label="Spanish practice">
     <div class="lesson-head"><strong data-es="Practique antes de venir">Practice before you visit</strong><span id="practice-count"></span></div>
@@ -123,40 +178,7 @@
   </div>
 </div></section>
 
-<section class="room taq" id="tacos"><div class="wrap">
-  <p class="eyebrow" data-es="Taquería">Taquería</p><h2 data-es="Los tacos están al fondo.">The tacos are in the back.</h2>
-  <p class="lead" data-es="Se ordena en el mostrador a media sala y luego busca mesa. Arme su orden aquí y enséñela en el mostrador, o léala por teléfono.">Order at the counter partway into the room, then find a table. Build your order here and it's written out in Spanish, ready to say, show or phone in.</p>
-  <div class="order">
-    <div>
-      <div class="menu-toolbar">
-        <p class="menu-source" data-es="Precios de referencia de fotos del menú en Yelp. Confirme los precios y la disponibilidad con Mi Tierra.">Reference prices from Yelp menu photos. Confirm today's prices and availability with Mi Tierra.</p>
-        <p class="menu-photo-note" data-es="Imágenes ilustrativas; las porciones y la presentación pueden variar. Precio de tacos por pieza.">Illustrative dish images; portions and presentation may vary. Tacos priced individually.</p>
-        <div class="menu-tabs" id="menu-tabs" aria-label="Menu categories"></div>
-        <label class="menu-search"><span data-es="Buscar platillo">Find a dish</span><input id="menu-search" type="search" placeholder="Tacos, horchata, asada…" autocomplete="off"></label>
-        <p id="menu-count" aria-live="polite"></p>
-      </div>
-      <ul class="board" id="board"></ul>
-      <p id="menu-empty" class="small" hidden data-es="No hay resultados.">No matching dishes.</p>
-      <p class="small" data-es="Menú transcrito de fotos en Yelp del menú con espiral. Otra versión muestra precios diferentes. Los chips con salsa para comer aquí aparecen a $2.99; pregunte en el mostrador por cerveza y micheladas.">Menu transcribed from the supplied spiral-bound Yelp menu photos. Another photographed version has different prices. Dine-in chips and salsa was listed at $2.99; ask at the counter about beer and micheladas.</p>
-    </div>
-    <div class="ticket" id="order-ticket">
-      <h3 data-es="Su orden">Your order</h3><p class="small rehearsal" data-es="Intente decirlo en voz alta antes de tocar Escuchar.">Try saying your order out loud before you tap Hear it.</p>
-      <p id="es-order" lang="es" aria-live="polite"></p>
-      <p id="en-order"></p>
-      <div class="opts">
-        <label><input type="checkbox" id="todo" checked> <span data-es="Tacos con cebolla y cilantro">Onion and cilantro on the tacos</span></label>
-        <label><input type="checkbox" id="togo"> <span data-es="Para llevar">To go</span></label>
-      </div>
-      <div class="acts">
-        <button class="btn" type="button" id="show" data-es="Enseñar en grande">Show it big</button>
-        <button class="btn line" type="button" id="say" data-es="Escuchar">Hear it</button>
-        <a class="btn line" href="tel:+18123760668" data-es="Llamar">Call it in</a>
-        <button class="btn pickup-open" type="button" id="pickup-open" data-es="Recoger o entrega (demo)">Pickup or delivery (demo)</button>
-      </div>
-      <p class="small" data-es="La demostración no envía pedidos ni cobra nada.">Nothing is sent or charged in the draft pickup demo.</p>
-    </div>
-  </div>
-</div></section>
+
 
 <section class="room wedding-teaser"><div class="wrap"><div><p class="eyebrow" data-es="Bodas y celebraciones">Weddings &amp; celebrations</p><h2 data-es="Amor, risas y tacos.">Love, laughter &amp; tacos.</h2><p class="lead" data-es="Explore una propuesta de barra de tacos para bodas con Mi Tierra y Crossroads Wedding and Event Co. Servicio y colaboración pendientes de confirmación.">Explore a wedding taco bar concept with Mi Tierra and Crossroads Wedding and Event Co. Catering and partnership are subject to confirmation.</p><div class="acts"><a class="btn" href="/wedding-catering/" data-es="Explorar la barra de tacos para bodas">Explore wedding taco catering</a></div></div><figure><img src="brand/wedding-taco-bar.webp" alt="Illustrative wedding taco bar with white flowers, tortillas and fresh toppings" width="1300" height="867" loading="lazy"><figcaption class="image-note" data-es="Imagen conceptual para la propuesta de bodas.">Concept image for the wedding proposal.</figcaption></figure></div></section>
 <section class="room reviews" id="reviews"><div class="wrap">
@@ -205,13 +227,9 @@
   <span><a href="dashboard.html" data-es="Demo para personal">Staff demo</a> · <span data-es="Borrador de">Draft by</span> <a href="https://heartofcolumbus.shop/b/mi-tierra/">Heart of Columbus</a></span>
 </div></footer>
 
-<div class="bar"><a class="btn line" href="#practice" data-es="Practique">Practice</a><a class="btn" id="mobile-order" href="#tacos" data-es="Ver menú">View menu</a></div>
+<div class="bar"><a class="btn line" href="#visit" data-es="Visítanos">Visit us</a><a class="btn" id="mobile-order" href="#tacos" data-es="Ver menú">View menu</a></div>
 
-<aside class="brushup" id="brushup" aria-label="Spanish practice invitation" hidden>
-  <img src="brand/chapulin.webp" alt="" width="68" height="68">
-  <div><p data-es="¿Estudió español en la escuela? ¡Repase un poco antes de venir a pedir!">Took Spanish in high school? Brush up before you go try ordering!</p><a class="btn" href="#practice" id="brushup-start" data-es="Vamos a practicar">Let's practice</a></div>
-  <button type="button" id="brushup-close" aria-label="Dismiss invitation">×</button>
-</aside>
+<aside id="chapulin-root" aria-label="Chapulín assistant"></aside>
 <dialog id="pickup-dialog" class="pickup-dialog" aria-labelledby="pickup-title">
   <div class="pickup-head"><div><p class="eyebrow" data-es="Para llevar">Pickup</p><h2 id="pickup-title" data-es="Su pedido">Your order</h2></div><button type="button" id="pickup-close" class="hear" data-es="Cerrar">Close</button></div>
   <p id="pickup-mode" class="pickup-notice"></p>
@@ -234,6 +252,7 @@
 </dialog>
 <dialog id="big" aria-label="Your order in Spanish"><p id="show-text" lang="es"></p><form method="dialog"><button class="btn" data-es="Cerrar">Close</button></form></dialog>
 
+<script src="/js/attribution.js?v=__HOC_ATTR_VERSION__"></script>
 <script type="module">
 import {MENU,GROUPS} from "./app/menu-data.mjs";
 import {photoStyle} from "./app/menu-photos.mjs";
@@ -286,6 +305,8 @@ import {photoStyle} from "./app/menu-photos.mjs";
     const snapshot = { items:on.map(([m,n]) => ({id:m.id,name:m.name,qty:n})), onion:$('#todo').checked, toGo:$('#togo').checked };
     window.mtCart = snapshot;
     const total=snapshot.items.reduce((n,x)=>n+x.qty,0),mobile=$('#mobile-order');
+    $('#cart-count').textContent=lang==='es'?total+(total===1?' artículo':' artículos'):total+(total===1?' item':' items');
+    $('#cart-total').textContent='$'+(on.reduce((sum,[m,n])=>sum+m.priceCents*n,0)/100).toFixed(2);
     if(mobile){mobile.href=total?'#order-ticket':'#tacos';mobile.textContent=total?(lang==='es'?'Ver pedido ('+total+')':'Review order ('+total+')'):(lang==='es'?'Ver menú':'View menu')}
     try { localStorage.setItem('mt-cart-v2', JSON.stringify({items:Object.fromEntries(snapshot.items.map(x=>[x.id,x.qty])),onion:snapshot.onion,toGo:snapshot.toGo,savedAt:Date.now()})); } catch {}
     window.dispatchEvent(new Event('mt:cart'));
@@ -346,14 +367,13 @@ import {photoStyle} from "./app/menu-photos.mjs";
   let first = /^es/i.test(navigator.language) ? 'es' : 'en';
   try { first = localStorage.getItem('mt-lang') || first; } catch {}
   setLang(first === 'es' ? 'es' : 'en'); setInterval(clock, 60000);
-  const dismissBrush=()=>{ $('#brushup').hidden=true;try{sessionStorage.setItem('mt-brushup-dismissed','1')}catch{} };
-  $('#brushup-close').onclick=dismissBrush;$('#brushup-start').onclick=dismissBrush;
-  let dismissed=false;try{dismissed=sessionStorage.getItem('mt-brushup-dismissed')==='1'}catch{}
-  if(!dismissed&&stage<PRACTICE.length&&!location.hash) setTimeout(()=>{if(!$('#pickup-dialog').open&&!$('#big').open&&stage<PRACTICE.length)$('#brushup').hidden=false},1300);
+
 })();
 </script>
 <script type="module" src="app/pickup.mjs?v=delivery1"></script>
+<script type="module" src="app/chapulin.mjs?v=3"></script>
 </body>
 </html>
+
 
 

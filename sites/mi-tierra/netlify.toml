@@ -2,7 +2,7 @@
 [build]
   publish = "dist"
   command = "node build.mjs"
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../public/js/attribution.js"
 
 [functions]
   directory = "netlify/functions"
