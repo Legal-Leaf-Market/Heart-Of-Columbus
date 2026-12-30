@@ -31,3 +31,17 @@
 #map-sheet-ask{margin-top:10px}
 @media(max-width:760px){.map-heading{display:grid;gap:6px}.map-help{max-width:none}.map-layout{grid-template-columns:1fr}.map-canvas{padding:8px}.map-detail{padding:15px}.mexico-explorer{padding:12px;border-radius:18px}.map-credit{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){.mexico-explorer *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Atlas controls and a noninteractive top-layer outline. */
+.map-controls{display:flex;justify-content:flex-end;margin:0 0 6px}
+#map-zoom,.map-quick button{min-height:44px;padding:8px 12px;border:1px solid #778473;border-radius:10px;background:#fffdf7;color:#203c2b;font-weight:750;font-size:.85rem}
+#map-zoom[aria-pressed=true],.map-quick button[aria-pressed=true]{background:#20523b;color:#fff8e8}
+#map-zoom:disabled,.map-quick button:disabled{opacity:.52;cursor:default}
+.map-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.map-selection-outline{fill:none;stroke:#243a29;stroke-width:3px;vector-effect:non-scaling-stroke;pointer-events:none}
+.map-legend{margin:8px 0;font-size:.84rem;color:#203c2b}.map-legend summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:750}.map-legend summary::before{content:'+';margin-right:8px}.map-legend[open] summary::before{content:'−'}
+#map-legend-list{list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#map-legend-list li{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}.map-swatch{width:14px;height:14px;border-radius:3px;flex-shrink:0;background:#285942}
+.map-swatch[data-region="1"]{background:#4e6340}.map-swatch[data-region="2"]{background:#873f4d}.map-swatch[data-region="3"]{background:#ad763c}.map-swatch[data-region="4"]{background:#6a414c}.map-swatch[data-region="5"]{background:#2f6b54}.map-swatch[data-region="6"]{background:#a34f36}.map-swatch[data-region="7"]{background:#34615f}
+.map-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#map-clear{margin-top:0}
+.map-detail{scroll-margin-top:95px}
+#map-detail-name:focus{outline:2px solid #f3c46c;outline-offset:4px}
