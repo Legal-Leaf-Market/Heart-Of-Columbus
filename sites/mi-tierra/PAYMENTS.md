@@ -40,6 +40,30 @@ Topics: `orders/paid`, `order_transactions/create`, `orders/cancelled`, `refunds
 
 Tax: the merchant decides what is taxed in its own store. Staff enter the total tax the store works out, and the paid order must show the same total. HOC gives no tax advice.
 
-Never turn this on in the production database for testing. Test receipts are left out of the weekly report but still post to the ledger and driver earnings. Real and test records must be separated before any pilot.
+Never turn this on in the production database for testing. Test records are kept apart from real ones, as described below.
 
 Still open before any real use: a test order from a Shopify development store to confirm the field names and topics, chargebacks, and signed refund and settlement terms. The 120 minutes is a proposed default.
+
+## Test money and real money
+
+Apply `supabase/test-money.sql` after `merchant-paid-proof.sql`. It turns nothing on.
+
+- Every payment receipt, driver earning and ledger journal is stored as test or real. The database decides from the payment proof, never from the caller, and it cannot be changed later.
+- A pretend card payment or a test Shopify notice makes the order a test. A payment confirmed by staff is real. After a test payment, staff cannot confirm the same order as really paid. Make a new order.
+- Driver pay, the operator report, the weekly scorecard and the books export count real orders only. Test deliveries are listed beside them with their own totals.
+- Miles, hours, expenses and HOC costs have no payment to decide for them, so the person saving one must choose real or test. Nothing is chosen for them, and the choice cannot be changed. To correct one, remove it and save it again.
+- Entries from before the upgrade, or from an older app that does not ask, are stored as `unclassified`. They are never guessed, and they are not in the real or the test total. Any figure that needs them shows as Unknown until the driver removes them and enters them again.
+- The driver is owed the delivery fee and the tip. HOC earns only its fee. A $10.50 delivery with a $5.00 tip and the $1.00 HOC fee is $15.50 for the driver, $1.00 for HOC and $16.50 owed by the merchant or collected by card.
+- A refund never lowers what a driver has earned. Money HOC gives back after it was earned, or a refunded fee the driver is still owed, is listed as its own HOC cost. A tip refunded before the driver has the order is not owed.
+- Every completed delivery is recorded in the ledger, whether or not HOC Pay is on. When staff confirmed the payment, the shop owes the delivery fee and the HOC fee from that moment. The operator report shows each shop's balance as "Shop owes now, driver pay included". This records a debt. It does not take or move money.
+- Deliveries from before the upgrade are not filled in. The report counts them as "Deliveries not in the ledger", and a person must settle those by hand.
+- The operator page has a "Shop payments to HOC" section for one shop at a time: what it owes, by week and by delivery, and the payments recorded. It works while HOC Pay is off, for network operators only, and covers real completed deliveries only. It records money the shop has already paid by check, cash or transfer. It charges nobody. Apply `supabase/shop-payments.sql` after `test-money.sql`.
+- A payment can be part of the balance but never more than it. The same entry sent twice counts once, and a reference can be used once per shop. A mistake is voided, which makes the shop owe it again, and both entries stay on record. Card and bank account numbers are refused.
+- The older `hoc_pay_settle` and `hoc_pay_balances` keep their own locks and stay closed while HOC Pay is off. The same reference cannot be recorded through both.
+- Card orders never add to what a shop owes, even if HOC Pay is switched off after the customer paid. Staff cannot also confirm a card order by hand.
+- Not decided yet: what a shop owes when it refunds a delivery that was already completed. Nothing changes the balance by itself.
+- `hoc_pay_settle` and `hoc_pay_balances` use real money unless `p_test` is true. Each side can only pay off its own balance.
+- Existing rows are sorted once, inside one transaction. If any old row would change in any way, if a settlement could belong to either side, or if a journal has no proof of its side, the upgrade stops and changes nothing.
+- An old settlement reference stays with the side it was sorted to.
+- Check production first, read only, with `supabase/test-money-preflight.sql`. It changes nothing and lists anything that would stop the upgrade, plus old deliveries with no receipt, which count as real.
+- To undo it, restore the backup taken before the upgrade. Going back to the older functions alone would mix the totals again.
