@@ -68,3 +68,21 @@ test('quantities above twelve are priced as asked, never silently capped',()=>{
  assert.match(ask('How do I order 15 steak tacos in Spanish?').text,/15 tacos de asada/);
  assert.doesNotMatch(ask('Is the steak taco 2.69?').text,/×/);
 });
+
+test('mixed price and ingredient questions prioritize unverified safety',()=>{
+ for(const q of ['How much is a fish taco and does it have cheese?','What is in the horchata?','Is the tortilla made from wheat?'])assert.match(ask(q).text,/cannot confirm ingredients/,q);
+ for(const q of ['¿Cuánto cuesta la torta y lleva huevo?','¿Tiene cacahuetes la torta?','¿Qué lleva la horchata?'])assert.match(ask(q,{lang:'es'}).text,/No puedo confirmar ingredientes/,q);
+ assert.match(ask('How much does a fish taco cost?').text,/\$2.69/);
+});
+test('reference estimates respect the demo cart limit and reject impossible quantities',()=>{
+ const answer=ask('How much are 15 steak tacos?').text;
+ assert.match(answer,/\$40.35/);assert.match(answer,/up to 12 per item/);
+ for(const q of ['How much are 0 steak tacos?','How much are 999999999999999999999999999 steak tacos?'])assert.match(ask(q).text,/1 to 999/,q);
+ assert.match(ask('¿Cuánto cuestan 15 tacos de asada?',{lang:'es'}).text,/hasta 12 por platillo/);
+});
+test('music links are not misrepresented as food citations',()=>{
+ const food=ask('What food is typical in Oaxaca?');
+ assert.match(food.text,/pending source verification/);
+ assert.equal(food.links.filter(l=>l.external).length,0);
+ assert.match(ask('Music of Oaxaca').links.find(l=>l.external).label,/Music source/);
+});
