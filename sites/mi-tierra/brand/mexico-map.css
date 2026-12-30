@@ -6,7 +6,7 @@
 .map-help{font-size:.88rem;color:#425a47;max-width:19em}
 .map-layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);gap:16px;align-items:start}
 .map-canvas{background:#e7e4c9;border:1px solid #b3b89a;border-radius:17px;padding:12px;min-width:0}
-#mexico-map{display:block;width:100%;height:auto;overflow:visible;touch-action:manipulation}
+#mexico-map{display:block;width:100%;height:auto;overflow:hidden;touch-action:manipulation}
 .map-shape{stroke:#fff8e8;stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer;fill:#285942}
 .map-shape[data-region="1"]{fill:#4e6340}.map-shape[data-region="2"]{fill:#873f4d}.map-shape[data-region="3"]{fill:#ad763c}.map-shape[data-region="4"]{fill:#6a414c}.map-shape[data-region="5"]{fill:#2f6b54}.map-shape[data-region="6"]{fill:#a34f36}.map-shape[data-region="7"]{fill:#34615f}
 .map-shape:hover,.map-shape:focus{fill:#f7c85c;stroke:#183b29;stroke-width:2.5px;outline:none}
