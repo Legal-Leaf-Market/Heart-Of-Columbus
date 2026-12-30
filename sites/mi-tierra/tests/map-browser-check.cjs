@@ -4,16 +4,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 for(const width of [320,390,768,1024,1440]){
  const page=await browser.newPage({viewport:{width,height:900}});const errs=[],external=[];page.on('pageerror',e=>errs.push(e.message));page.on('request',r=>{if(new URL(r.url()).origin!==base.origin)external.push(r.url())});
  await page.goto(base.href);await page.locator('#mexico-explorer').waitFor({state:'visible'});assert.equal(await page.locator('#mexico-map path[role=button]').count(),32);
- assert.equal(await page.locator('#mexico-map path[aria-hidden=true]').count(),1);
+ assert.equal(await page.locator('#mexico-map .map-island').count(),1);
  assert.equal(await page.locator('#map-state option').count(),33);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width);
  for(const lang of ['en','es']){
   await page.locator('[data-lang='+lang+']').click();assert.equal(await page.evaluate(()=>document.documentElement.lang),lang);
   await page.locator('#search').fill('Oaxaca');assert.equal(await page.locator('.state:not([hidden])').count(),1);assert.equal(await page.locator('.map-shape:not(.map-muted)').count(),1);assert.equal(await page.locator('#map-state option:enabled').count(),2);
   await page.locator('#map-state').selectOption('Oaxaca');assert.equal(await page.locator('#map-detail-name').textContent(),'Oaxaca');assert.ok(page.url().includes('state=Oaxaca'));
-  if(width<=760){await page.locator('#map-sheet').waitFor({state:'visible'});assert.equal(await page.locator('#map-sheet-title').textContent(),'Oaxaca');await page.keyboard.press('Escape');await page.locator('#map-sheet').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>document.activeElement.id),'map-state');}
+  if(width<=760){await page.locator('#map-sheet').waitFor({state:'visible'});assert.equal(await page.locator('#map-sheet-title').textContent(),'Oaxaca');await page.keyboard.press('Escape');await page.locator('#map-sheet').waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement.id==='map-state');}
   assert.equal(await page.locator('.map-selected').count(),1);await page.locator('#region').selectOption('0');assert.equal(await page.locator('.map-selected').count(),0);assert.equal(await page.locator('.map-shape:not(.map-muted)').count(),0);
   await page.locator('#region').selectOption('all');await page.locator('#search').fill('');assert.equal(await page.locator('.map-shape:not(.map-muted)').count(),32);
+  const fullBox=await page.locator('#mexico-map').getAttribute('viewBox');await page.locator('#map-zoom').click();assert.notEqual(await page.locator('#mexico-map').getAttribute('viewBox'),fullBox);
+  await page.locator('[data-map-quick="Morelos"]').click();assert.equal(await page.locator('#map-detail-name').textContent(),'Morelos');
+  if(width<=760){await page.keyboard.press('Escape');await page.waitForFunction(()=>document.activeElement?.dataset?.mapQuick==='Morelos');}
+  await page.locator('#map-zoom').click();assert.equal(await page.locator('#mexico-map').getAttribute('viewBox'),fullBox);
   await page.locator('.map-shape[tabindex="0"]').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');assert.equal(await page.locator('.map-selected').count(),1);if(width<=760){assert.equal(await page.locator('#map-sheet').isVisible(),true);await page.keyboard.press('Escape');}
   await page.locator('#map-clear').click();assert.equal(await page.locator('.map-selected').count(),0);
   count+=13;
@@ -22,6 +26,7 @@ for(const width of [320,390,768,1024,1440]){
  assert.equal(await page.locator('#chapulin-panel').isVisible(),true);assert.match(await page.locator('.chap-transcript').innerText(),/Ciudad de México/i);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#chapulin-panel').isVisible(),false);
  await page.goto(new URL('?state=Estado%20de%20M%C3%A9xico',base).href);await page.locator('#mexico-explorer').waitFor({state:'visible'});assert.equal(await page.locator('#map-detail-name').textContent(),'Estado de México');assert.equal(await page.locator('.map-shape:not(.map-muted)').count(),32);assert.equal(await page.locator('#map-sheet').isVisible(),false);
+ if(width<=760)await page.waitForFunction(()=>{const rect=document.querySelector('#map-detail-name').getBoundingClientRect();return rect.top>=0&&rect.bottom<innerHeight});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errs,[]);assert.deepEqual(external,[]);
  if(process.env.MT_MAP_SCREENSHOT_DIR&&[390,1440].includes(width)){await page.locator('#mexico-explorer').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.MT_MAP_SCREENSHOT_DIR+'/map-'+width+'.png'});}
