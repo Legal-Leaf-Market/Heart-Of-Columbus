@@ -86,3 +86,9 @@ test('music links are not misrepresented as food citations',()=>{
  assert.equal(food.links.filter(l=>l.external).length,0);
  assert.match(ask('Music of Oaxaca').links.find(l=>l.external).label,/Music source/);
 });
+test('asking what is on offer is a menu or culture question, not a dietary one',()=>{
+ for(const [q,lang,expected] of [['¿Qué tienen de tacos?','es',/Tacos de asada/],['¿Qué tienen de bebidas?','es',/Horchata/],['¿Hay mariscos?','es',/Caldo de mariscos/],['¿Hay tacos de pescado?','es',/\$2\.69/],['¿Qué tiene Oaxaca de especial?','es',/Tlayudas/],['What is in Oaxaca?','en',/Tlayudas/]])
+  assert.match(ask(q,{lang}).text,expected,q);
+ for(const [q,lang] of [['¿Qué tiene la torta cubana?','es'],['¿Hay leche en la horchata?','es'],['¿Qué lleva la torta?','es'],["What's in the horchata?",'en'],['How much is a fish taco and does it have cheese?','en'],['¿Cuánto cuesta la torta y lleva huevo?','es']])
+  assert.match(ask(q,{lang}).text,/cannot confirm ingredients|No puedo confirmar ingredientes/,q);
+});

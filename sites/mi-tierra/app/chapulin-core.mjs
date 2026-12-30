@@ -38,8 +38,9 @@ const foodInDish=['milk','leche','cheese','queso','egg','eggs','huevo','huevos',
 function isDietary(q){
  if(any(q,dietaryTerms))return true;
  // Ingredient questions take precedence even in a question that also asks for a price.
- if(/\b(?:does|do)\b(?! you\b).*\b(?:have|include|contain|use)\b|\b(?:is|are) there\b.*\bin\b|\b(?:made|prepared|cooked) (?:with|from|in)\b|\b(?:hech[oa]s?|preparad[oa]s?) (?:con|de|en)\b|\b(?:lleva|llevan|hay)\b/.test(q)&&any(q,foodInDish))return true;
- if(/\b(?:what(?: s| is| are)? (?:in|inside)|what (?:is|are) .+ made (?:of|from|with)|que (?:lleva|llevan|contiene|contienen|tiene|tienen)|de que (?:esta|estan) hech[oa]s?)\b/.test(q)&&!any(q,['market','grocery','groceries','mercado']))return true;
+ if(/\b(?:does|do)\b(?! you\b).*\b(?:have|include|contain|use)\b|\b(?:is|are) there\b.*\bin\b|\b(?:made|prepared|cooked) (?:with|from|in)\b|\b(?:hech[oa]s?|preparad[oa]s?) (?:con|de|en)\b|\b(?:lleva|llevan)\b|\bhay\b.*\ben\b/.test(q)&&any(q,foodInDish))return true;
+ // "Qué tienen?" and "Hay mariscos?" ask what is on offer, so "tiene" needs a named dish after it, and a state is never a dish.
+ if(/\b(?:what(?: s| is| are)? (?:in|inside)|what (?:is|are) .+ made (?:of|from|with)|que (?:lleva|llevan|contiene|contienen)|que (?:tiene|tienen) (?:el|la|los|las|un|una)|de que (?:esta|estan) hech[oa]s?)\b/.test(q)&&!any(q,['market','grocery','groceries','mercado','menu'])&&!stateFor(q))return true;
  if(any(q,['ingredients in','ingredients of','ingredientes tiene','ingredientes tienen','ingredientes lleva','ingredientes llevan','ingredientes de']))return true;
  if(any(q,['market','grocery','groceries','mercado','how much','cost','price','cuanto','cuesta','precio']))return false;
  return /\b(?:does|lleva|llevan|tiene)\b|\b(?:is|are) there\b.* in\b|\bhay\b.* en\b/.test(q)&&any(q,foodInDish);
