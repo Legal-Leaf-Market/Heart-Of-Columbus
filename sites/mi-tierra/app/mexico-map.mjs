@@ -124,12 +124,38 @@ function init(){
   const initial=mapStateMatch(new URLSearchParams(location.search).get('state'));
   if(initial&&visible(initial.name))selected=initial.name;
   refresh();wrapper.hidden=false;
+  // State-bearing links are explicit navigation, not modal pop-ups. Reveal the
+  // selected detail after fragment changes and same-URL link clicks as well as load.
+  const revealSelected=name=>requestAnimationFrame(()=>{
+    if(name&&selected===name&&mobile.matches){
+      $('map-detail-name').focus({preventScroll:true});
+      $('map-detail').scrollIntoView({block:'start',behavior:'instant'});
+    }
+  });
+  const revealFromUrl=()=>{
+    const state=mapStateMatch(new URLSearchParams(location.search).get('state'));
+    if(location.hash==='#explore'&&state?.name===selected)revealSelected(state.name);
+  };
+  window.addEventListener('hashchange',revealFromUrl);
+  document.addEventListener('click',event=>{
+    if(!mobile.matches||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const anchor=event.target.closest?.('a[href]');
+    if(!anchor||anchor.target&&anchor.target!=='_self'||anchor.hasAttribute('download'))return;
+    const destination=new URL(anchor.href,location.href);
+    if(destination.origin!==location.origin||destination.pathname!==location.pathname||destination.hash!=='#explore')return;
+    const state=mapStateMatch(destination.searchParams.get('state'));
+    if(!state||state.name!==selected)return;
+    // Preserve the current query and avoid a default fragment scroll to the top
+    // of the explorer. Chapulín's own link listener has already closed the chat.
+    event.preventDefault();
+    if(location.hash!==destination.hash){
+      const current=new URL(location.href);current.hash=destination.hash;
+      history.pushState(history.state,'',current);
+    }
+    revealSelected(state.name);
+  });
   if(initial&&selected&&mobile.matches){
-    // A state-bearing link is an explicit navigation request, not a modal pop-up.
-    // Wait for the initial fragment and artwork layout to settle before revealing details.
-    const reveal=()=>requestAnimationFrame(()=>{
-      if(selected===initial.name&&mobile.matches){$('map-detail-name').focus({preventScroll:true});$('map-detail').scrollIntoView({block:'start',behavior:'instant'});}
-    });
+    const reveal=()=>revealSelected(initial.name);
     if(document.readyState==='complete')reveal();else window.addEventListener('load',reveal,{once:true});
   }
 }
