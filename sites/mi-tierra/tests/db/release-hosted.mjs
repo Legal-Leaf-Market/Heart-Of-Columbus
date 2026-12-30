@@ -6,7 +6,7 @@ import {mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {BUNDLE,DRIVER,back,listed,rig} from './release-lib.mjs';
-const [file,...argv]=process.argv.slice(2),DB='hoc_release_hosted',{sql,owner,dump,preflight,verify,functions,answers,fresh}=rig(argv,DB);
+const [file,...argv]=process.argv.slice(2),DB='hoc_release_hosted',{sql,owner,dump,permissions,preflight,verify,functions,answers,fresh}=rig(argv,DB);
 const proof=(name,fn)=>{try{fn();console.log('PASS hosted: '+name)}catch(e){console.log('FAIL hosted: '+name);throw e}};
 const text=readFileSync(file,'utf8');if(/^(COPY |INSERT INTO )/m.test(text)){console.error('This file holds rows. Use a schema only dump.');process.exit(2)}
 let before,held,online;
@@ -26,9 +26,9 @@ if(sql(DB,`select to_regclass('mt_private.driver_push_device')`)){
  const value=([name,type])=>name==='driver_id'?`'${DRIVER}'`:/timestamp|date/.test(type)?'now()':/json/.test(type)?`'{}'`:type==='uuid'?'gen_random_uuid()':type==='boolean'?'true':/int|numeric/.test(type)?'1':`'https://push.example.test/pretend'`;
  try{sql(DB,`insert into mt_private.driver_push_device(${cols.map(c=>c[0])}) values(${cols.map(value)})`)}catch(e){console.error('NOT TESTED: the hosted device table needs a value this script cannot invent. '+e.message.split('\n')[0]);process.exit(3)}
 }
-online=answers();held=functions();before=dump(DB);const copy=dump(DB,['--schema=public','--schema=mt_private']);
+online=answers();held=functions();before=dump(DB);const allowed=permissions(),copy=dump(DB,['--schema=public','--schema=mt_private']);
 proof('the release applies, every switch stays off and only the listed functions change',()=>{
  owner(DB,BUNDLE);assert.deepEqual(verify().filter(r=>r[0]==='must be zero'&&r[2]!=='0'),[]);const now=functions();assert.deepEqual(Object.keys(held).filter(f=>held[f]!==now[f]&&!listed().includes(f)),[]);
 });
 proof('the hosted availability functions answer the same as before',()=>{assert.deepEqual(answers(),online);for(const a of online.filter(Array.isArray))assert.equal(a[1],a[2],'the driver page and the shop page disagree: '+a[0])});
-proof('the snapshot brings back the exact database',()=>{const f=join(mkdtempSync(join(tmpdir(),'hoc-hosted-')),'before.sql');writeFileSync(f,copy);const r=back(f);assert.equal(r.status,0,r.stderr);owner(DB,r.stdout);assert.equal(dump(DB),before)});
+proof('the snapshot brings back the exact database',()=>{const f=join(mkdtempSync(join(tmpdir(),'hoc-hosted-')),'before.sql');writeFileSync(f,copy);const r=back(f);assert.equal(r.status,0,r.stderr);owner(DB,r.stdout);assert.equal(dump(DB),before);assert.equal(permissions(),allowed)});
