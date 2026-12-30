@@ -1,4 +1,4 @@
-import {MEXICO_MAP, MAP_VIEWBOX} from './mexico-map-data.mjs';
+import {MEXICO_MAP, MAP_VIEWBOX, CENTRAL_VIEWBOX} from './mexico-map-data.mjs';
 import {CULTURE} from './culture-data.mjs';
 
 export const normalizeMapName = v => String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -19,7 +19,10 @@ function init(){
   const mobile=matchMedia('(max-width: 760px)'), paths=new Map(), options=new Map();
   const ns='http://www.w3.org/2000/svg';
   const tr=(en,es)=>document.documentElement.lang==='es'?es:en;
-  let selected='',focusName='',returnFocus=null,restore=true;
+  let selected='',focusName='',returnFocus=null,restore=true,zoomed=false;
+  const central=new Set(['Ciudad de México','Estado de México','Morelos','Tlaxcala','Hidalgo','Puebla','Querétaro']);
+  const quick=[...wrapper.querySelectorAll('[data-map-quick]')];
+  const zoom=$('map-zoom'),legend=$('map-legend-list');
   const visible=name=>!cards.get(name)?.hidden&&!cards.get(name)?.closest('.region')?.hidden;
   const mode=()=>document.body.dataset.mode||'all';
   const set=(id,v)=>{$(id).textContent=v;};
@@ -27,7 +30,12 @@ function init(){
   const safeSetUrl=name=>{
     try{const u=new URL(location.href);if(name)u.searchParams.set('state',name);else u.searchParams.delete('state');history.replaceState(history.state,'',u)}catch{}
   };
-  svg.setAttribute('viewBox',MAP_VIEWBOX.join(' '));
+  const setZoom=on=>{
+    zoomed=on;svg.setAttribute('viewBox',(on?CENTRAL_VIEWBOX:MAP_VIEWBOX).join(' '));
+    zoom.setAttribute('aria-pressed',String(on));
+    zoom.textContent=on?tr('Show all Mexico','Ver todo México'):tr('Zoom into central Mexico','Ampliar el centro de México');
+  };
+  setZoom(false);
   for(const g of MEXICO_MAP){
     const path=document.createElementNS(ns,'path');path.setAttribute('d',g.path);path.setAttribute('fill-rule','evenodd');
     if(!g.name){path.setAttribute('class','map-island');path.setAttribute('aria-hidden','true');svg.append(path);continue}
@@ -44,10 +52,13 @@ function init(){
       if(event.key==='ArrowRight'||event.key==='ArrowDown')next=names[(i+1)%names.length];
       else if(event.key==='ArrowLeft'||event.key==='ArrowUp')next=names[(i-1+names.length)%names.length];
       else if(event.key==='Home')next=names[0];else if(event.key==='End')next=names.at(-1);
-      if(next){event.preventDefault();focusName=next;syncPaths();paths.get(next).focus()}
+      if(next){event.preventDefault();if(zoomed&&!central.has(next))setZoom(false);focusName=next;syncPaths();paths.get(next).focus()}
     });
     paths.set(g.name,path);svg.append(path);
   }
+  const outline=document.createElementNS(ns,'path');
+  outline.setAttribute('class','map-selection-outline');outline.setAttribute('aria-hidden','true');outline.setAttribute('fill-rule','evenodd');
+  svg.append(outline);
   for(const r of [...CULTURE].sort((a,b)=>a.name.localeCompare(b.name,'es'))){
     const option=document.createElement('option');option.value=r.name;option.textContent=r.name;select.append(option);options.set(r.name,option);
   }
@@ -61,6 +72,13 @@ function init(){
       options.get(name).hidden=!enabled;options.get(name).disabled=!enabled;
     }
     select.value=selected;
+    outline.setAttribute('d',selected?paths.get(selected).getAttribute('d'):'');
+    for(const button of quick){const name=button.dataset.mapQuick;button.disabled=!visible(name);button.setAttribute('aria-pressed',String(name===selected))}
+    zoom.disabled=!names.some(name=>central.has(name));
+    if(zoomed&&zoom.disabled)setZoom(false);else setZoom(zoomed);
+    legend.replaceChildren(...[...$('region').options].filter(o=>o.value!=='all').map(o=>{
+      const li=document.createElement('li'),swatch=document.createElement('span');swatch.className='map-swatch';swatch.dataset.region=o.value;swatch.setAttribute('aria-hidden','true');li.append(swatch,document.createTextNode(o.textContent));return li;
+    }));
     svg.setAttribute('aria-label',tr('Map of Mexico, use arrow keys to explore and Enter to select','Mapa de México, usa las flechas para explorar y Enter para seleccionar'));
   }
   function draw(){
@@ -84,7 +102,7 @@ function init(){
   }
   function choose(name,trigger,openSheet){
     if(name&&!visible(name))return;
-    selected=name;focusName=name||focusName;safeSetUrl(name);syncPaths();draw();
+    if(zoomed&&name&&!central.has(name))setZoom(false);selected=name;focusName=name||focusName;safeSetUrl(name);syncPaths();draw();
     if(name&&openSheet&&mobile.matches&&typeof sheet.showModal==='function'){
       returnFocus=trigger;restore=true;if(!sheet.open)sheet.showModal();$('map-sheet-close').focus();
     }else if(!name)closeSheet();
@@ -93,6 +111,8 @@ function init(){
     if(selected&&!visible(selected)){selected='';safeSetUrl('');closeSheet()}
     syncPaths();draw();
   }
+  zoom.addEventListener('click',()=>{setZoom(!zoomed);if(zoomed&&!central.has(focusName)){focusName=available().find(name=>central.has(name))||focusName;syncPaths()}});
+  for(const button of quick)button.addEventListener('click',()=>choose(button.dataset.mapQuick,button,true));
   select.addEventListener('change',()=>choose(select.value,select,true));
   $('map-clear').addEventListener('click',()=>{choose('',select,false);select.focus()});
   $('map-sheet-close').addEventListener('click',()=>closeSheet());
@@ -104,5 +124,13 @@ function init(){
   const initial=mapStateMatch(new URLSearchParams(location.search).get('state'));
   if(initial&&visible(initial.name))selected=initial.name;
   refresh();wrapper.hidden=false;
+  if(initial&&selected&&mobile.matches){
+    // A state-bearing link is an explicit navigation request, not a modal pop-up.
+    // Wait for the initial fragment and artwork layout to settle before revealing details.
+    const reveal=()=>requestAnimationFrame(()=>{
+      if(selected===initial.name&&mobile.matches){$('map-detail-name').focus({preventScroll:true});$('map-detail').scrollIntoView({block:'start',behavior:'instant'});}
+    });
+    if(document.readyState==='complete')reveal();else window.addEventListener('load',reveal,{once:true});
+  }
 }
 if(typeof document!=='undefined')init();
