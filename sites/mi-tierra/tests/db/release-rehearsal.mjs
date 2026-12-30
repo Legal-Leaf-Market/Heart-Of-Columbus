@@ -8,10 +8,10 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {BUNDLE,DRIVER,FILES,OPERATOR,STAFF,back,here,listed,proof,read,rig} from './release-lib.mjs';
 import {spawn,spawnSync} from 'node:child_process';
-const argv=process.argv.slice(2),DB='hoc_release',{sql,owner,dump,permissions,as,preflight,verify,functions,answers,fresh}=rig(argv,DB),order=k=>`d1000000-0000-4000-8000-00000000000${k}`;
+const argv=process.argv.slice(2),DB='hoc_release',{sql,owner,dump,permissions,state,as,preflight,verify,functions,answers,fresh}=rig(argv,DB),order=k=>`d1000000-0000-4000-8000-00000000000${k}`;
 const act=(who,id,event,attempt=0)=>as(DB,who,'mt_delivery_action',{p_id:id,p_event:event,p_attempt:attempt,p_reason:null,p_confirm:true});
 const deliver=k=>{as(DB,DRIVER,'mt_driver_offer',{p_id:order(k),p_attempt:1,p_accept:true});act(DRIVER,order(k),'picked_up',1);act(DRIVER,order(k),'handed_off',1)};
-let today,allowed,before,copy,alerts,held,online;
+let today,allowed,saved,before,copy,alerts,held,online;
 const changed=()=>{const now=functions();return Object.keys(held).filter(f=>held[f]!==now[f]).sort()};
 const lockPhone=()=>{as(DB,DRIVER,'mt_driver_set_available',{p_available:true});sql(DB,`update mt_private.driver_presence set heartbeat_at=now()-interval '10 minutes' where driver_id='${DRIVER}'`)};
 
@@ -37,7 +37,7 @@ await proof('an order out with a driver stops the release, and nothing at all is
 await proof('a failure in the last file undoes every file before it',()=>{
  const seen=preflight();assert.ok(!seen.some(r=>r.kind!=='review'&&r.n));for(const f of ['mt_private.push_on_offer()','public.push_claim()'])assert.ok(seen.some(r=>r.kind==='review'&&r.what==='function is not in the repo: '+f),f);
  assert.deepEqual(seen.filter(r=>/differs/.test(r.what)).map(r=>[r.kind,r.what.match(/mt_driver_\w+/)[0]]),['heartbeat','presence','set_available'].map(f=>['review','mt_driver_'+f]));assert.ok(seen.some(r=>r.what==='trigger is not in the repo: push_on_offer on public.mi_tierra_deliveries'));assert.equal(seen.find(r=>/completed deliveries/.test(r.what)).n,2);
- held=functions();alerts=sql(DB,'select count(*) from mt_private.push_outbox');before=dump(DB);allowed=permissions();copy=dump(DB,['--schema=public','--schema=mt_private']);assert.throws(()=>owner(DB,BUNDLE.replace(/commit;\n$/,'select 1/0;\ncommit;\n')),/division by zero/);assert.equal(dump(DB),before);
+ held=functions();alerts=sql(DB,'select count(*) from mt_private.push_outbox');before=dump(DB);allowed=permissions();saved=state();copy=dump(DB,['--schema=public','--schema=mt_private']);assert.throws(()=>owner(DB,BUNDLE.replace(/commit;\n$/,'select 1/0;\ncommit;\n')),/division by zero/);assert.equal(dump(DB),before);
 });
 await proof('a changed function the release would overwrite stops it at the check',()=>{
  const was=sql(DB,`select pg_get_functiondef('mt_private.mt_driver_offer(uuid,integer,boolean)'::regprocedure)`);owner(DB,was.replace('begin','begin perform 1;'));
@@ -94,11 +94,13 @@ await proof('every call the pages on main make today still works on the new data
  const pnl=as(DB,DRIVER,'mt_driver_pnl',range);assert.deepEqual([...new Set(pnl.unclassified.entries.map(e=>e.kind))].sort(),['expense','gps','hours','odometer']);
 });
 await proof('the snapshot brings back the exact database, run by the ordinary owner',()=>{
- const file=join(mkdtempSync(join(tmpdir(),'hoc-back-')),'before.sql');writeFileSync(file,copy);
- assert.notEqual(back(here('schema.sql')).status,0,'any other file is refused');const r=back(file);assert.equal(r.status,0,r.stderr);owner(DB,r.stdout);assert.equal(dump(DB),before);assert.equal(permissions(),allowed);
+ const file=join(mkdtempSync(join(tmpdir(),'hoc-back-')),'before.sql'),list=join(tmpdir(),'hoc-back-state-'+process.pid);writeFileSync(file,copy);writeFileSync(list,saved);
+ assert.notEqual(back(here('schema.sql'),list).status,0,'any other file is refused');const r=back(file,list);assert.equal(r.status,0,r.stderr);owner(DB,r.stdout);assert.equal(dump(DB),before);assert.equal(permissions(),allowed);assert.equal(state(),saved);
  assert.equal(as(DB,OPERATOR,'hoc_network_report',{p_start:today,p_end:today}).merchants.length,5);
 });
 await proof('the rehearsal for the real hosted schema runs, and refuses a file with customer rows',()=>{
- const dir=mkdtempSync(join(tmpdir(),'hoc-hosted-')),file=join(dir,'schema.sql'),run=f=>spawnSync(process.execPath,[fileURLToPath(new URL('release-hosted.mjs',import.meta.url)),f,...argv],{encoding:'utf8',maxBuffer:1e8});
- writeFileSync(file,copy);assert.match(run(file).stderr,/holds rows/);writeFileSync(file,dump(DB,['--schema-only','--schema=public','--schema=mt_private']));const r=run(file);assert.equal(r.status,0,r.stdout+r.stderr);assert.equal(r.stdout.match(/^PASS hosted/gm).length,5);
+ const dir=mkdtempSync(join(tmpdir(),'hoc-hosted-')),file=join(dir,'schema.sql'),run=(...f)=>spawnSync(process.execPath,[fileURLToPath(new URL('release-hosted.mjs',import.meta.url)),...f,...argv],{encoding:'utf8',maxBuffer:1e8});
+ writeFileSync(file,copy);assert.match(run(file).stderr,/holds rows/);writeFileSync(file,dump(DB,['--schema-only','--schema=public','--schema=mt_private']));
+ // With an event trigger like the ones hosting platforms install.
+ writeFileSync(file+'.also',"create function extensions.hoc_watch() returns event_trigger language plpgsql as $$begin notify hoc_reload;end$$;create event trigger hoc_watch on ddl_command_end execute function extensions.hoc_watch();");const r=run(file,'--also',file+'.also');assert.match(r.stdout,/reviewed: hoc_watch=/);assert.equal(r.status,0,r.stdout+r.stderr);assert.equal(r.stdout.match(/^PASS hosted/gm).length,5);
 });

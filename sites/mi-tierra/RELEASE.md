@@ -23,9 +23,11 @@ Listed in `supabase/release-order.txt`. Each file needs the ones above it.
 | 12 | shop-payments.sql | What each shop owes and has paid | |
 
 ## Before
-1. Run `supabase/release-preflight.sql`. It only reads. Every `stop` line must be 0 or absent. A `missing` line means an earlier file must go in first. Look at every `review` line, above all any that says the rollback will refuse.
+1. Run `supabase/release-preflight.sql`. It only reads. Every `stop` line must be 0 or absent. A `missing` line means an earlier file must go in first. Look at every `review` line. Any that says `the rollback will refuse` means there is no way back until it is dealt with, so deal with it before the release.
+   - Something in another schema depends on ours, however far away: take that away first, or accept that you can only fix forward.
+   - An event trigger is on: read its function. It also runs during the release, and could open a new table. If it is harmless, keep its `name=fingerprint` for the way back. If it changes, the fingerprint no longer fits and has to be read again.
 2. The push alert functions on the hosted database are not in this repository, and its versions of `mt_driver_heartbeat`, `mt_driver_presence` and `mt_driver_set_available` differ. The release does not touch those three. The preflight says `stop` if a function it would overwrite differs. Merge the two versions first in that case.
-3. Rehearse on the real structure. Save it without any rows, check it for keys, keep it off GitHub, and run it against a disposable database. All five lines must say PASS. The CI rehearsal uses a stand-in written for the test, so it does not prove the hosted functions.
+3. Rehearse on the real structure. Save it without any rows, check it for keys, keep it off GitHub, and run it against a disposable database. All five lines must say PASS. The CI rehearsal uses a stand-in written for the test, so it does not prove the hosted functions. The file does not contain event triggers. If the preflight listed any, write them and their functions into `hosted-extra.sql` and put `--also hosted-extra.sql` after the first file.
 
 ```bash
 pg_dump "$HOC_DATABASE_URL" --schema-only --schema=public --schema=mt_private --file=hosted-schema.sql
@@ -36,10 +38,14 @@ node tests/db/release-hosted.mjs hosted-schema.sql psql -h 127.0.0.1 -U postgres
 ```
 
 4. Pick a quiet time with no delivery out. Take drivers offline and leave online delivery off.
-5. Take your own snapshot of the `public` and `mt_private` schemas and keep it off GitHub, it holds customer details. Do not rely on the hosting plan having a backup. Restore it once into a disposable database and compare.
+5. Take your own snapshot of the `public` and `mt_private` schemas and keep it off GitHub, it holds customer details. Do not rely on the hosting plan having a backup. Right after it save the state list, with nothing changed in between. It holds names and permissions, no rows. Without both files there is no way back. Restore the snapshot once into a disposable database and compare.
 
 ```bash
 pg_dump "$HOC_DATABASE_URL" --schema=public --schema=mt_private --file=hoc-before.sql
+```
+
+```bash
+psql "$HOC_DATABASE_URL" -X -q -f supabase/release-state.sql > hoc-before-state.txt
 ```
 
 ## Apply
@@ -68,11 +74,17 @@ Alerts to more than one phone are not proved. The hosted sender may reach a sing
 ## Way back
 Only before new orders are taken. After that a restore would lose them, so fix forward instead.
 
-1. The restore refuses, and changes nothing, if it would alter anything outside our tables and functions, or if it cannot give back a permission exactly. The preflight lists the known reasons as `the rollback will refuse`. Sort those out before the release, not after it. The same goes for anything it lists as owned by another role.
-2. Build and run the restore as the database owner, in one transaction. It replaces our tables and functions. The `public` schema keeps its owner, permissions and extensions. Default permissions are set aside while it runs, so nothing that was closed is opened, and are put back exactly.
+1. The restore refuses, and changes nothing, in these cases:
+   - Something outside `public` and `mt_private` depends on what it removes. It looks at every kind of object, before it removes anything.
+   - An event trigger is on that you did not name with its fingerprint.
+   - It cannot give back a permission, or cannot read the snapshot with certainty.
+   - The result differs from the saved state list, in an owner, a permission, row security, a function or a missing or extra object, or anything outside changed. It checks this before it commits.
+
+   Run the preflight again first. Lines about parts of this release being installed are expected then.
+2. Build and run the restore as the database owner, in one transaction. It replaces our tables and functions. The `public` schema keeps its owner, permissions and extensions. Default permissions are set aside while it runs and put back exactly. Add each reviewed event trigger at the end of the first command as `name=fingerprint`.
 
 ```bash
-bash supabase/release-rollback.sh hoc-before.sql > hoc-back.sql
+bash supabase/release-rollback.sh hoc-before.sql hoc-before-state.txt > hoc-back.sql
 ```
 
 ```bash
@@ -80,8 +92,12 @@ psql "$HOC_DATABASE_URL" --file=hoc-back.sql
 ```
 
 3. Publish the earlier site again.
-4. Take the snapshot again as `hoc-after.sql` and compare the two. This must print nothing. Do not skip a line that looks harmless, an extra `GRANT` means something was opened.
+4. Take the snapshot and the state list again as `hoc-after.sql` and `hoc-after-state.txt`, and compare. Both must print nothing. This also covers the rows and the exact wording of rules and defaults, which the restore itself does not compare. Do not skip a line that looks harmless.
 
 ```bash
 diff <(grep -v '^.\(un\)\?restrict ' hoc-before.sql) <(grep -v '^.\(un\)\?restrict ' hoc-after.sql)
+```
+
+```bash
+diff hoc-before-state.txt hoc-after-state.txt
 ```

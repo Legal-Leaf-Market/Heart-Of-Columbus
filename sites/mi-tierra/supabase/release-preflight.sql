@@ -128,18 +128,47 @@ with files(place,file,marker) as (values
  union all select case when h.name in (select name from replaced) then 'stop' else 'review' end,'function differs from the repo, '||case when h.name in (select name from replaced) then 'and the release would overwrite it: ' else 'the release leaves it alone: ' end||h.name,1 from here h join base b using(name) where h.hash<>b.hash
  union all select 'stop','push devices are installed without the background_until time or verified_at the release reads',1 where to_regclass('mt_private.driver_push_device') is not null and 2>(select count(*) from pg_attribute a where a.atttypid='timestamptz'::regtype and not a.attisdropped and ((a.attrelid=to_regclass('mt_private.driver_presence') and a.attname='background_until') or (a.attrelid=to_regclass('mt_private.driver_push_device') and a.attname='verified_at')))
  union all select 'review','trigger is not in the repo: '||t.tgname||' on '||n.nspname||'.'||c.relname,1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname in ('public','mt_private') and t.tgname not in (select name from trig)
- union all select 'review','owned by another role, the rollback cannot rebuild it: '||x.name,1 from (select c.oid::regclass::text name,c.relowner o,'pg_class'::regclass k,c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','mt_private') and c.relkind in ('r','p','v','m','S') union all select p.oid::regprocedure::text,p.proowner,'pg_proc'::regclass,p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','mt_private')) x where not pg_has_role(current_user,x.o,'usage') and not exists(select 1 from pg_depend d where d.classid=x.k and d.objid=x.oid and d.deptype='e')
+ union all select 'review','the rollback will refuse, owned by another role: '||x.name,1 from (select c.oid::regclass::text name,c.relowner o,'pg_class'::regclass k,c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','mt_private') and c.relkind in ('r','p','v','m','S') union all select p.oid::regprocedure::text,p.proowner,'pg_proc'::regclass,p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','mt_private')) x where not pg_has_role(current_user,x.o,'usage') and not exists(select 1 from pg_depend d where d.classid=x.k and d.objid=x.oid and d.deptype='e')
  union all select 'review','function is not in the repo: '||h.name,1 from here h where not exists(select 1 from base b where b.name=h.name)
  union all select 'missing','function in the repo is not installed: '||b.name,1 from base b where not exists(select 1 from here h where h.name=b.name)
- union all select 'review','published for live updates, the rollback will refuse until this is taken off: '||p.pubname||' '||p.schemaname||'.'||p.tablename,1 from pg_publication_tables p where p.schemaname in ('public','mt_private')
- union all select 'review','trigger elsewhere that uses our functions, the rollback will refuse: '||t.tgname||' on '||c.relname,1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace cn on cn.oid=c.relnamespace join pg_proc f on f.oid=t.tgfoid join pg_namespace n on n.oid=f.pronamespace where not t.tgisinternal and n.nspname in ('public','mt_private') and cn.nspname not in ('public','mt_private')
- union all select distinct 'review','something in another schema depends on ours, the rollback will refuse: '||x.what||' on '||n.nspname||'.'||c.relname,1 from pg_depend d join (
-   select 'pg_rewrite'::regclass k,r.oid,r.ev_class rel,'view' what from pg_rewrite r union all select 'pg_policy'::regclass,p.oid,p.polrelid,'row policy' from pg_policy p
-   union all select 'pg_constraint'::regclass,o.oid,o.conrelid,'rule' from pg_constraint o where o.conrelid<>0 union all select 'pg_attrdef'::regclass,a.oid,a.adrelid,'column default' from pg_attrdef a) x on x.k=d.classid and x.oid=d.objid
-   join pg_class c on c.oid=x.rel join pg_namespace n on n.oid=c.relnamespace left join pg_class rc on d.refclassid='pg_class'::regclass and rc.oid=d.refobjid left join pg_proc rp on d.refclassid='pg_proc'::regclass and rp.oid=d.refobjid
-   where n.nspname not in ('public','mt_private') and coalesce(rc.relnamespace,rp.pronamespace)::regnamespace::text in ('public','mt_private') and not exists(select 1 from pg_depend e where e.classid=d.refclassid and e.objid=d.refobjid and e.deptype='e')
- union all select 'review','default permissions in mt_private set by another role, the rollback will refuse: '||d.defaclrole::regrole,1 from pg_default_acl d where d.defaclnamespace=to_regnamespace('mt_private') and not pg_has_role(current_user,d.defaclrole,'usage')
- union all select distinct 'review','permission given by another role, the rollback will refuse: '||x.grantor::regrole||' on '||o.name,1 from (
+ union all select 'review','the rollback will refuse, '||problem,1 from (
+-- <before>
+with recursive
+-- <located>
+-- Which schema each object really lives in. Whatever is not listed here belongs to no schema, so it counts as outside.
+ located(c,o,ns) as (select 'pg_class'::regclass::oid,oid,relnamespace from pg_class union all select 'pg_proc'::regclass,oid,pronamespace from pg_proc union all select 'pg_type'::regclass,oid,typnamespace from pg_type
+  union all select 'pg_constraint'::regclass,oid,connamespace from pg_constraint union all select 'pg_rewrite'::regclass,w.oid,r.relnamespace from pg_rewrite w join pg_class r on r.oid=w.ev_class
+  union all select 'pg_trigger'::regclass,t.oid,coalesce(f.connamespace,r.relnamespace) from pg_trigger t join pg_class r on r.oid=t.tgrelid left join pg_constraint f on t.tgisinternal and f.oid=t.tgconstraint
+  union all select 'pg_policy'::regclass,p.oid,r.relnamespace from pg_policy p join pg_class r on r.oid=p.polrelid union all select 'pg_attrdef'::regclass,a.oid,r.relnamespace from pg_attrdef a join pg_class r on r.oid=a.adrelid
+  union all select 'pg_statistic_ext'::regclass,oid,stxnamespace from pg_statistic_ext union all select 'pg_operator'::regclass,oid,oprnamespace from pg_operator union all select 'pg_opclass'::regclass,oid,opcnamespace from pg_opclass union all select 'pg_opfamily'::regclass,oid,opfnamespace from pg_opfamily
+  union all select 'pg_amop'::regclass,x.oid,f.opfnamespace from pg_amop x join pg_opfamily f on f.oid=x.amopfamily union all select 'pg_amproc'::regclass,x.oid,f.opfnamespace from pg_amproc x join pg_opfamily f on f.oid=x.amprocfamily
+  union all select 'pg_collation'::regclass,oid,collnamespace from pg_collation union all select 'pg_conversion'::regclass,oid,connamespace from pg_conversion union all select 'pg_ts_config'::regclass,oid,cfgnamespace from pg_ts_config union all select 'pg_ts_dict'::regclass,oid,dictnamespace from pg_ts_dict
+  union all select 'pg_ts_parser'::regclass,oid,prsnamespace from pg_ts_parser union all select 'pg_ts_template'::regclass,oid,tmplnamespace from pg_ts_template
+  union all select 'pg_default_acl'::regclass,oid,nullif(defaclnamespace,0) from pg_default_acl union all select 'pg_namespace'::regclass,oid,oid from pg_namespace),
+-- </located>
+ ext(c,o) as (select classid,objid from pg_depend where deptype='e'),
+ -- What the restore removes itself: mt_private, and in public every table, view, sequence, type and function that no extension or event trigger owns.
+ roots(c,o) as (select 'pg_namespace'::regclass::oid,oid from pg_namespace where nspname='mt_private'
+  union all select 'pg_class'::regclass,oid from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p','v','m','S') and ('pg_class'::regclass::oid,oid) not in (select c,o from ext)
+  union all select 'pg_type'::regclass,oid from pg_type where typnamespace='public'::regnamespace and typtype in ('d','e','r') and ('pg_type'::regclass::oid,oid) not in (select c,o from ext)
+  union all select 'pg_class'::regclass,oid from pg_class where relnamespace='public'::regnamespace and relkind='c' and ('pg_type'::regclass::oid,reltype) not in (select c,o from ext)
+  union all select 'pg_proc'::regclass,oid from pg_proc where pronamespace='public'::regnamespace and ('pg_proc'::regclass::oid,oid) not in (select c,o from ext) and oid not in (select evtfoid from pg_event_trigger)),
+ -- Everything that goes with it, however far away: whatever depends on it, and the whole of anything a part of which goes.
+ gone(c,o) as (select c,o from roots union select d.c,d.o from (select * from gone) g cross join lateral (select classid c,objid o from pg_depend where refclassid=g.c and refobjid=g.o union all select refclassid,refobjid from pg_depend where classid=g.c and objid=g.o and deptype in ('i','e')) d),
+ -- What stays in public: extensions with all their parts, and functions of event triggers.
+ stays(c,o) as (select c,o from ext union all select 'pg_proc'::regclass::oid,evtfoid from pg_event_trigger union select d.classid,d.objid from (select * from stays) g join pg_depend d on d.refclassid=g.c and d.refobjid=g.o and d.deptype in ('i','a')),
+ blocks(why,c,o) as (
+  select 'something outside our schemas depends on ours',g.c,g.o from gone g left join located l using(c,o) left join pg_namespace n on n.oid=l.ns where coalesce(n.nspname,'') not in ('public','mt_private','pg_toast')
+  union all select 'the restore cannot replace this in public',l.c,l.o from located l where l.ns='public'::regnamespace and l.c not in ('pg_namespace'::regclass,'pg_default_acl'::regclass) and (l.c,l.o) not in (select c,o from gone) and (l.c,l.o) not in (select c,o from stays))
+select distinct why||': '||pg_describe_object(c,o,0) as problem from blocks
+-- An event trigger runs on every table made during the restore, and could open it. Each one must be read and named first.
+union all select 'an event trigger is on and has to be reviewed: '||evtname||'='||print||', on '||evtevent||', runs '||evtfoid::regprocedure from (
+ select e.*,md5(concat_ws('|',e.evtevent,e.evttags,e.evtenabled,e.evtowner::regrole,p.proowner::regrole,p.prosecdef,p.proconfig,p.prolang,p.prosrc,p.probin)) as print from pg_event_trigger e join pg_proc p on p.oid=e.evtfoid where e.evtenabled<>'D' and e.evtevent<>'login') e
+ where e.evtname||'='||e.print<>all(coalesce(string_to_array(current_setting('hoc.reviewed_event_triggers',true),','),'{}'))
+-- </before>
+) b
+ union all select 'review','the rollback will refuse, default permissions in mt_private set by another role: '||d.defaclrole::regrole,1 from pg_default_acl d where d.defaclnamespace=to_regnamespace('mt_private') and not pg_has_role(current_user,d.defaclrole,'usage')
+ union all select distinct 'review','the rollback will refuse, permission given by another role: '||x.grantor::regrole||' on '||o.name,1 from (
    select c.oid::regclass::text name,c.relowner own,c.relacl acl,c.relnamespace ns from pg_class c union all select a.attrelid::regclass||'.'||a.attname,c.relowner,a.attacl,c.relnamespace from pg_attribute a join pg_class c on c.oid=a.attrelid
    union all select p.oid::regprocedure::text,p.proowner,p.proacl,p.pronamespace from pg_proc p where not exists(select 1 from pg_depend e where e.classid='pg_proc'::regclass and e.objid=p.oid and e.deptype='e')) o cross join lateral aclexplode(o.acl) x
    where o.ns in (to_regnamespace('public'),to_regnamespace('mt_private')) and x.grantor<>o.own and not pg_has_role(current_user,x.grantor,'member')
