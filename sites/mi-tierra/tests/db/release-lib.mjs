@@ -11,7 +11,7 @@ export const FILES=read('release-order.txt').trim().split('\n'),BUNDLE=(()=>{con
 export const lit=v=>v===null?'null':typeof v==='number'||typeof v==='boolean'?String(v):`'${String(v).replaceAll("'","''")}'`;
 export const proof=async(name,fn)=>{try{await fn();console.log('PASS release: '+name)}catch(e){console.log('FAIL release: '+name);throw e}};
 export const listed=()=>[...read('release-preflight.sql').match(/replaced\(name\) as \(values([\s\S]*?)\n\)/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]).sort();
-export const back=file=>{const r=spawnSync('bash',[here('release-rollback.sh'),file],{encoding:'utf8',maxBuffer:1e8});return {...r,stdout:lines(r.stdout)}};
+export const back=(file,state,...reviewed)=>{const r=spawnSync('bash',[here('release-rollback.sh'),file,state,...reviewed],{encoding:'utf8',maxBuffer:1e8});return {...r,stdout:lines(r.stdout)}};
 const PERMISSIONS=`with o as (
  select 'relation' k,c.oid::regclass::text n,c.relowner own,coalesce(c.relacl,acldefault(case when c.relkind='S' then 's' else 'r' end::"char",c.relowner)) acl,c.relnamespace ns from pg_class c where c.relkind in ('r','p','v','m','S','f')
  union all select 'column',a.attrelid::regclass||'.'||a.attname,c.relowner,a.attacl,c.relnamespace from pg_attribute a join pg_class c on c.oid=a.attrelid where a.attacl is not null and not a.attisdropped
@@ -29,6 +29,8 @@ export function rig(argv,DB,OWNER='hoc_release_owner'){
  const dump=(db,flags=[])=>go('pg_dump',db,flags).split('\n').filter(l=>!/^\\(un)?restrict /.test(l)).join('\n');
  // Every permission with who gave it, every owner and every default permission, in all schemas. Nothing is evened out.
  const permissions=(db=DB)=>sql(db,PERMISSIONS);
+ // The list saved with a snapshot, taken by the owner as RELEASE.md says.
+ const state=(db=DB)=>go('psql',db,['-X','-q'],read('release-state.sql'),OWNER);
  const as=(db,who,name,a={})=>{const out=sql(db,`set request.jwt.claim.sub='${who}';set role authenticated;select to_jsonb(public.${name}(${Object.entries(a).map(([k,v])=>`${k}=>${lit(v)}`).join(',')}));`);return out?JSON.parse(out):null};
  const preflight=()=>owner(DB,read('release-preflight.sql')).split('\n').filter(Boolean).map(l=>{const p=l.split('|');return {kind:p[0],what:p.slice(1,-1).join('|'),n:Number(p.at(-1))}});
  const verify=(db=DB)=>owner(db,read('release-verify.sql')).split('\n').filter(Boolean).map(l=>l.split('|'));
@@ -47,5 +49,5 @@ grant usage on schema auth to hoc_release_owner;grant select,references on auth.
 -- As broad as a hosting platform makes them, so a file that forgets to close something is seen.
 alter default privileges for role hoc_release_owner in schema public grant all on tables to anon,authenticated,service_role;alter default privileges for role hoc_release_owner in schema public grant all on sequences to anon,authenticated,service_role;alter default privileges for role hoc_release_owner in schema public grant all on functions to anon,authenticated,service_role;`+extra);
  };
- return {go,sql,owner,dump,permissions,PASSWORD,as,preflight,verify,functions,answers,fresh};
+ return {go,sql,owner,dump,permissions,state,PASSWORD,as,preflight,verify,functions,answers,fresh};
 }

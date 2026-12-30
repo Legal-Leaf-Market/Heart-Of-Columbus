@@ -40,3 +40,35 @@ revoke all on function mt_private.inside() from public;
 alter table public.mi_tierra_orders enable row level security;
 create policy own on public.mi_tierra_orders for select to authenticated using(true);
 create table mt_private.links(id integer references public.mi_tierra_orders(id));
+-- Text over several lines, outside rows and functions, that looks like schema commands. It must survive too.
+comment on table public.lines is 'It''s "quoted" -- not a comment
+CREATE SCHEMA public;
+GRANT USAGE ON SCHEMA public TO anon;
+$tag$ /* never closed
+SET SESSION AUTHORIZATION someone;';
+comment on schema public is 'Kept
+CREATE SCHEMA public;';
+alter table public.lines add column hint text default 'one
+CREATE FUNCTION public.fake() RETURNS void
+COPY public.lines (line) FROM stdin;
+RESET SESSION AUTHORIZATION;' || E'back\\slash '' quote';
+alter table public.lines add constraint odd check(hint is distinct from E'\\''
+ALTER SCHEMA public OWNER TO anon;');
+create function public.nested() returns text language plpgsql as $outer$begin execute $x$select '$y$'$x$;
+return $q$
+CREATE FUNCTION public.fake() RETURNS void
+$q$;end$outer$;
+create function public.standard(n integer) returns integer language sql begin atomic
+ select n;
+ select n+1;
+end;
+-- Types, an aggregate and a partitioned table in public, which the restore has to take out and put back.
+create type public.colour as enum('red','blue');
+create type public.pair as (a integer,b public.colour);
+create domain public.positive as integer check(value>0);
+create aggregate public.total(integer)(sfunc=int4pl,stype=integer,initcond='0');
+create table public.parts(id public.positive,day date,shade public.colour) partition by range(day);
+create table public.parts_1 partition of public.parts for values from('2026-01-01') to('2027-01-01');
+insert into public.parts values(1,'2026-05-01','red');
+create function public.used(integer) returns boolean language sql immutable as 'select $1>0';
+create table public.log(id integer);
