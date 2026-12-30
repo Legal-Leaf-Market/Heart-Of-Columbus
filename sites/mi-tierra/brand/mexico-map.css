@@ -1,0 +1,33 @@
+/* Local geography, no map runtime. Rich ink, maroon and maize with clear controls. */
+.mexico-explorer{margin:24px 0 26px;padding:clamp(16px,3vw,30px);border:1px solid #bda67f;border-radius:24px;background:#fffaf0;box-shadow:0 6px 0 #d6c29d;min-width:0}
+.map-heading{display:flex;gap:16px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.map-heading h2{font-size:clamp(1.9rem,4vw,3.1rem);color:#243c2e}
+.map-kicker{color:#7d4753;font-size:.76rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
+.map-help{font-size:.88rem;color:#425a47;max-width:19em}
+.map-layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);gap:16px;align-items:start}
+.map-canvas{background:#e7e4c9;border:1px solid #b3b89a;border-radius:17px;padding:12px;min-width:0}
+#mexico-map{display:block;width:100%;height:auto;overflow:visible;touch-action:manipulation}
+.map-shape{stroke:#fff8e8;stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer;fill:#285942}
+.map-shape[data-region="1"]{fill:#4e6340}.map-shape[data-region="2"]{fill:#873f4d}.map-shape[data-region="3"]{fill:#ad763c}.map-shape[data-region="4"]{fill:#6a414c}.map-shape[data-region="5"]{fill:#2f6b54}.map-shape[data-region="6"]{fill:#a34f36}.map-shape[data-region="7"]{fill:#34615f}
+.map-shape:hover,.map-shape:focus{fill:#f7c85c;stroke:#183b29;stroke-width:2.5px;outline:none}
+.map-shape.map-selected{fill:#ffca54;stroke:#243a29;stroke-width:3px}
+.map-shape.map-muted{fill:#bebfa9;stroke:#f3ebd5;cursor:default}
+.map-island{fill:#909888;stroke:#fff8e8;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
+.map-credit{font-size:.73rem;line-height:1.5;color:#354b3c;margin:6px 0 12px;overflow-wrap:anywhere}
+.map-select-label{display:grid;gap:5px;font-weight:750;font-size:.85rem}
+#map-state{width:100%;min-height:48px;background:#fffdf7;border:1px solid #778473;border-radius:10px;padding:8px 12px}
+.map-detail{min-width:0;border-radius:17px;background:#20523b;color:#fff8e8;padding:clamp(16px,2vw,24px);overflow-wrap:anywhere}
+.map-detail .map-kicker{color:#f3c46c}.map-detail h3{font-size:clamp(1.65rem,3.4vw,2.7rem);margin-bottom:12px}
+.map-placeholder{display:grid;place-items:start;gap:8px}.map-placeholder img{object-fit:contain;width:90px;height:90px}.map-placeholder p{font-size:.93rem}
+.map-fact{margin:13px 0;padding-top:13px;border-top:1px solid #9eb79d}.map-fact h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;margin:0 0 6px;color:#f3c46c}.map-fact p{margin:5px 0}.map-fact small{display:block;font-size:.77rem;color:#f9e7c5}.map-source{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+#map-ask,#map-sheet-ask,#map-clear,#map-sheet-close{border:1px solid #f6d674;border-radius:999px;background:#ffc65a;color:#203c2b;padding:10px 14px;min-height:44px;font-weight:800;max-width:100%;cursor:pointer}
+#map-clear{background:transparent;color:#fff8e8;margin-top:8px;border-color:#c9dac2}
+#map-ask:focus-visible,#map-clear:focus-visible{outline:3px solid white;outline-offset:3px}
+#map-sheet{margin:auto 0 0;width:100%;max-width:none;max-height:85dvh;overflow:auto;padding:20px 20px max(24px,env(safe-area-inset-bottom));border:0;border-radius:24px 24px 0 0;background:#fff8e8;color:#203c2b;box-shadow:0 -10px 34px #0004}
+#map-sheet::backdrop{background:#13271db3}
+.map-sheet-header{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.map-sheet-header h3{font-size:1.8rem}.map-sheet-header button{flex-shrink:0}
+#map-sheet .map-fact{border-color:#c9ba9a}#map-sheet .map-fact h4{color:#7d4753}#map-sheet .map-fact small{color:#455847}
+#map-sheet-ask{margin-top:10px}
+@media(max-width:760px){.map-heading{display:grid;gap:6px}.map-help{max-width:none}.map-layout{grid-template-columns:1fr}.map-canvas{padding:8px}.map-detail{padding:15px}.mexico-explorer{padding:12px;border-radius:18px}.map-credit{font-size:.7rem}}
+@media(prefers-reduced-motion:reduce){.mexico-explorer *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
