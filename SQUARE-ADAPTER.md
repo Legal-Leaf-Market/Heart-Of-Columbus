@@ -42,3 +42,7 @@ The pilot five take priority. This branch is deliberately stacked on the pilot c
 - https://developer.squareup.com/docs/payments-api/refund-payments
 
 Run the focused tests from sites/mi-tierra: node --test tests/square-proof.test.mjs.
+
+### Actual sandbox API proof
+
+From `sites/mi-tierra`, run `node scripts/square-sandbox-proof.mjs --negative-only` for the real unauthorized HTTP check. For a positive receipt proof, securely inject `SQUARE_SANDBOX_TOKEN` (sandbox only) into the process environment and set `SQUARE_SANDBOX_FIXTURE` to a local untracked JSON file containing `binding`, `quote`, and `paymentId`. Use a Square-generated sandbox payment and a frozen quote matching that payment, not synthetic receipt data. Run `node scripts/square-sandbox-proof.mjs`. Never commit tokens or fixture contents. The script prints only safe status/hold reasons and makes GET requests; no live mode or dispatch. An unauthenticated 401/403 pass is not an authenticated receipt pass.
