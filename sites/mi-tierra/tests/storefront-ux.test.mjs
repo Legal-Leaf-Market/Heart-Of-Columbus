@@ -32,3 +32,20 @@ test('the four discovery tiles include culture and all use present assets',()=>{
  assert.ok(readFileSync(new URL('../brand/culture-heritage.webp',import.meta.url)).length>1000);
  assert.ok(culture.indexOf('class="toolbox"')<culture.indexOf('class="culture-scope"'));
 });
+
+test('culture geography and source caveats match between the page and state data',()=>{
+ const data=read('app/culture-data.mjs');
+ assert.doesNotMatch(culture+' '+data,/Pacific Northwest/);
+ assert.match(culture,/Northwest Mexico/);assert.match(data,/Northwest Mexico/);
+ assert.match(culture,/Food examples are pending source verification/);
+ assert.equal((culture.match(/>Music source</g)||[]).length,32);
+});
+test('caption and comparison colors meet WCAG AA normal-text contrast',()=>{
+ const css=read('brand/chapulin.css');
+ const lum=hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ const caption=css.match(/\.culture-page \.hero-image\{background:#([0-9a-f]{6})/i)[1];
+ const text=css.match(/\.culture-page \.hero-image figcaption\{color:#([0-9a-f]{6})/i)[1];
+ const south=css.match(/\.culture-feature article:nth-child\(3\)\{background:#([0-9a-f]{6});color:#([0-9a-f]{6})/i);
+ assert.ok(contrast(caption,text)>=4.5);assert.ok(contrast(south[1],south[2])>=4.5);
+});
