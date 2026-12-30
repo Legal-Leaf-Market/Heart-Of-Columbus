@@ -43,7 +43,9 @@ America/Indiana/Indianapolis dates. Zero-order registered merchants remain visib
 Active delivery counts are current, not historical. The readiness fields are configuration
 indicators, not evidence that the owner approved activation or that global gates are on.
 Driver compensation is a separate pass-through figure. HOC earned fees minus direct HOC
-costs show merchant contribution before shared overhead. Consolidated contribution also
+costs and refunds HOC covered show merchant contribution before shared overhead. What drivers
+are owed includes tips, and tips are never HOC revenue. Each cost is marked real or test when it is
+saved. Test costs are listed but not counted, and an unmarked cost makes contribution unknown. Consolidated contribution also
 subtracts unallocated shared network costs. Do not double count driver compensation or
 personal driver expenses, restaurant food revenue or payment settlement in HOC revenue.
 The cost log is manual and does not transfer money. Record actual HOC costs only once.

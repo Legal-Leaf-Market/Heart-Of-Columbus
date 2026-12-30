@@ -1,14 +1,13 @@
 // All monetary amounts are integer cents. Driver compensation is pass-through,
 // not HOC fee revenue. Shared platform costs are not allocated to merchants.
+// A cost that says neither real nor test makes the contribution unknown (null), never a guess.
 export function summarizeNetwork(report){
- const merchants=report.merchants.map(m=>({...m,contribution_cents:m.hoc_cents-m.cost_cents}));
- const totals=merchants.reduce((t,m)=>({
-  orders:t.orders+m.orders,active_orders:t.active_orders+m.active_orders,
-  driver_cents:t.driver_cents+m.driver_cents,hoc_cents:t.hoc_cents+m.hoc_cents,
-  direct_cost_cents:t.direct_cost_cents+m.cost_cents
- }),{orders:0,active_orders:0,driver_cents:0,hoc_cents:0,direct_cost_cents:0});
- const shared_cost_cents=report.costs.filter(c=>c.merchant_id===null).reduce((s,c)=>s+c.cents,0);
- return {merchants,totals:{...totals,shared_cost_cents,contribution_cents:totals.hoc_cents-totals.direct_cost_cents-shared_cost_cents}};
+ const merchants=report.merchants.map(m=>({...m,tip_cents:m.tip_cents??0,refund_cost_cents:m.refund_cost_cents??0,unclassified_cost_cents:m.unclassified_cost_cents??0}))
+  .map(m=>({...m,contribution_cents:m.unclassified_cost_cents?null:m.hoc_cents-m.refund_cost_cents-m.cost_cents}));
+ const sum=k=>merchants.reduce((t,m)=>t+(m[k]??0),0),shared=mode=>report.costs.filter(c=>c.merchant_id===null&&(c.mode??'real')===mode).reduce((t,c)=>t+c.cents,0);
+ const t={orders:sum('orders'),active_orders:sum('active_orders'),driver_cents:sum('driver_cents'),tip_cents:sum('tip_cents'),hoc_cents:sum('hoc_cents'),refund_cost_cents:sum('refund_cost_cents'),direct_cost_cents:sum('cost_cents')};
+ const shared_cost_cents=shared('real'),unclassified_cost_cents=sum('unclassified_cost_cents')+shared('unclassified');
+ return {merchants,totals:{...t,shared_cost_cents,unclassified_cost_cents,contribution_cents:unclassified_cost_cents?null:t.hoc_cents-t.refund_cost_cents-t.direct_cost_cents-shared_cost_cents}};
 }
 export function centsFromInput(value){
  if(!/^\d{1,7}(\.\d{1,2})?$/.test(value))throw Error('Enter a positive amount with up to two decimal places.');
@@ -25,23 +24,33 @@ export function columbusToday(now=new Date()){
 // Crossroads Books sourceRef/sourceId + whole-cent convention. This validates
 // read-only source data, not journal postings or a claim of cash settlement.
 export function reconcileDriverSource(raw, source){
- if(source?.currency!=='USD'||source.basis!=='earned_not_paid'||!Array.isArray(source.sources)||!Array.isArray(source.drivers))throw Error('Invalid earnings source.');
+ if(source?.version!==2||source.currency!=='USD'||source.basis!=='earned_not_paid'||![source.sources,source.drivers,source.refundCosts].every(Array.isArray))throw Error('Invalid earnings source.');
  const cent=n=>Number.isSafeInteger(n)&&n>=0;
  const ids=new Set(),byDriver=new Map(),byMerchant=new Map();
+ const merchant=id=>{if(!byMerchant.has(id))byMerchant.set(id,{orders:0,driver:0,tip:0,hoc:0,refund:0,off:0});return byMerchant.get(id)};
  for(const row of source.sources){
-  if(!row.sourceId||row.sourceRef!=='hoc:delivery:'+row.sourceId||ids.has(row.sourceId)||!row.driverId||!row.merchantId||!cent(row.driverEarnedCents)||!cent(row.hocEarnedCents))throw Error('Invalid or duplicate earnings reference.');
-  ids.add(row.sourceId);
-  const d=byDriver.get(row.driverId)??{orders:0,cents:0};d.orders++;d.cents+=row.driverEarnedCents;byDriver.set(row.driverId,d);
-  const m=byMerchant.get(row.merchantId)??{orders:0,driver:0,hoc:0};m.orders++;m.driver+=row.driverEarnedCents;m.hoc+=row.hocEarnedCents;byMerchant.set(row.merchantId,m);
+  if(!row.sourceId||row.sourceRef!=='hoc:delivery:'+row.sourceId||ids.has(row.sourceRef)||!row.driverId||!row.merchantId||![row.driverFeeCents,row.driverTipCents,row.driverEarnedCents,row.hocEarnedCents].every(cent))throw Error('Invalid or duplicate earnings reference.');
+  if(row.driverEarnedCents!==row.driverFeeCents+row.driverTipCents)throw Error('Driver fee and tip do not add up.');
+  // Every cent owed to a driver or earned by HOC came from the merchant's debt, a card payment, or
+  // a refund HOC covered. A tip can only come from the ledger.
+  if(row.inLedger===true?![row.merchantOwesCents,row.collectedCents,row.refundedBeforeCents].every(cent)||row.merchantOwesCents+row.collectedCents+row.refundedBeforeCents!==row.driverEarnedCents+row.hocEarnedCents
+   :row.inLedger!==false||row.driverTipCents!==0||[row.merchantOwesCents,row.collectedCents,row.refundedBeforeCents].some(v=>v!==null))throw Error('Ledger does not match earnings.');
+  ids.add(row.sourceRef);
+  const d=byDriver.get(row.driverId)??{orders:0,fee:0,tip:0};d.orders++;d.fee+=row.driverFeeCents;d.tip+=row.driverTipCents;byDriver.set(row.driverId,d);
+  const m=merchant(row.merchantId);m.orders++;m.driver+=row.driverFeeCents;m.tip+=row.driverTipCents;m.hoc+=row.hocEarnedCents;if(!row.inLedger)m.off++;
+ }
+ for(const row of source.refundCosts){
+  if(!row.sourceRef?.startsWith('hoc:refund:')||ids.has(row.sourceRef)||!row.merchantId||![row.feeCents,row.tipCents].every(Number.isSafeInteger))throw Error('Invalid or duplicate refund reference.');
+  ids.add(row.sourceRef);merchant(row.merchantId).refund+=row.feeCents+row.tipCents;
  }
  for(const d of source.drivers){
   const expected=byDriver.get(d.driver_id);
-  if(!expected||!cent(expected.cents)||expected.orders!==d.orders||expected.cents!==d.earned_cents)throw Error('Driver earnings do not reconcile.');
+  if(!expected||!cent(expected.fee+expected.tip)||expected.orders!==d.orders||expected.fee!==d.fee_cents||expected.tip!==d.tip_cents||expected.fee+expected.tip!==d.earned_cents)throw Error('Driver earnings do not reconcile.');
   byDriver.delete(d.driver_id);
  }
  for(const m of raw.merchants){
-  const expected=byMerchant.get(m.merchant_id)??{orders:0,driver:0,hoc:0};
-  if(!cent(expected.driver)||!cent(expected.hoc)||expected.orders!==m.orders||expected.driver!==m.driver_cents||expected.hoc!==m.hoc_cents)throw Error('Merchant earnings changed. Refresh both reports.');
+  const e=merchant(m.merchant_id);
+  if(e.orders!==m.orders||e.driver!==m.driver_cents||e.tip!==(m.tip_cents??0)||e.hoc!==m.hoc_cents||e.refund!==(m.refund_cost_cents??0)||e.off!==(m.off_ledger_orders??0))throw Error('Merchant earnings changed. Refresh both reports.');
   byMerchant.delete(m.merchant_id);
  }
  if(byDriver.size||byMerchant.size)throw Error('Missing earnings dimension.');

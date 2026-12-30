@@ -6,14 +6,15 @@ export function scorecard(r){
  need(r&&/^\d{4}-\d\d-\d\d$/.test(r.week)&&['paid_orders','hoc_fee_charged_cents','hoc_fee_earned_cents','delivered_of_paid','ended_undelivered','still_open','outcome_unknown','refunds_not_tracked_orders'].every(k=>int(r[k]))&&Array.isArray(r.drivers),'Weekly record is incomplete');
  need(r.hoc_fee_charged_cents===r.paid_orders*100,'HOC fee is not one dollar per order');need(r.delivered_of_paid+r.ended_undelivered+r.still_open+r.outcome_unknown===r.paid_orders,'Paid orders do not add up');
  const worked=r.drivers.filter(d=>d.deliveries>0),deliveries=worked.reduce((n,d)=>n+d.deliveries,0),noHours=worked.filter(d=>d.minutes==null).length,noMiles=worked.filter(d=>d.miles_tenths==null).length,noCode=worked.filter(d=>!d.code).length;
- const minutes=noHours?null:r.drivers.reduce((n,d)=>n+(d.minutes??0),0),miles=noMiles?null:r.drivers.reduce((n,d)=>n+(d.miles_tenths??0),0)/10;
+ const loose=k=>r.drivers.filter(d=>d[k]>0).length,looseHours=loose('unclassified_minutes'),looseMiles=loose('unclassified_miles_tenths'),looseCosts=r.unclassified_cost_cents>0;
+ const minutes=noHours||looseHours?null:r.drivers.reduce((n,d)=>n+(d.minutes??0),0),miles=noMiles||looseMiles?null:r.drivers.reduce((n,d)=>n+(d.miles_tenths??0),0)/10;
  const owner=r.owner_known===true&&!noCode?worked.filter(d=>d.is_owner).reduce((n,d)=>n+d.deliveries,0):null,settled=r.delivered_of_paid+r.ended_undelivered;
  return {week:r.week,sandbox:r.sandbox===true,complete:r.complete===true,paidOrders:r.paid_orders,hocFeeChargedCents:r.hoc_fee_charged_cents,hocFeeEarnedCents:r.hoc_fee_earned_cents,
-  hocRefundsCents:r.hoc_refunds_cents,hocProcessingCents:r.hoc_processing_cents,customerRefundsCents:r.customer_refunds_cents,
+  hocRefundsCents:r.hoc_refunds_cents,hocProcessingCents:looseCosts?null:r.hoc_processing_cents,customerRefundsCents:r.customer_refunds_cents,
   deliveries,completionRate:r.outcome_unknown?null:ratio(r.delivered_of_paid,settled),driverHours:minutes===null?null:minutes/60,miles,
   deliveriesPerHour:minutes===null?null:ratio(deliveries,minutes/60),milesPerDelivery:miles===null?null:ratio(miles,deliveries),ownerDeliveries:owner,ownerShare:owner===null?null:ratio(owner,deliveries),
   missing:[...(noHours?[`${noHours} driver(s) have no hours entered`]:[]),...(noMiles?[`${noMiles} driver(s) have no miles entered`]:[]),...(noCode?[`${noCode} driver(s) have no number`]:[]),...(r.owner_known?[]:['Owner is not marked']),
-   ...(r.hoc_processing_cents==null?['Processing costs not entered']:[]),...(r.refunds_not_tracked_orders?[`${r.refunds_not_tracked_orders} order(s) paid outside HOC Pay have no refund record`]:[]),...(r.outcome_unknown?[`${r.outcome_unknown} order(s) have no known outcome`]:[])]};
+   ...(looseHours?[`${looseHours} driver(s) have hours not marked real or test`]:[]),...(looseMiles?[`${looseMiles} driver(s) have miles not marked real or test`]:[]),...(looseCosts?['Some HOC costs are not marked real or test']:[]),...(r.hoc_processing_cents==null?['Processing costs not entered']:[]),...(r.refunds_not_tracked_orders?[`${r.refunds_not_tracked_orders} order(s) paid outside HOC Pay have no refund record`]:[]),...(r.outcome_unknown?[`${r.outcome_unknown} order(s) have no known outcome`]:[])]};
 }
 const nextWeek=w=>new Date(Date.parse(w+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
 // The milestone needs finished, real, back to back weeks. An unknown owner share never counts.

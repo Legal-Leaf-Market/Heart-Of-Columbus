@@ -88,7 +88,7 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    sim.addOffer('mi-tierra',{tipCents:500,test:true});await t.poll();const label=page.locator('.order .kicker');await label.waitFor();assert.match(await label.innerText(),/TEST ORDER, NO REAL PAY/i);await t.shot('test-offer');
    await button('Accept order').click();await button('I have the order').click();await sheet('Yes, I have it');assert.match(await label.innerText(),/TEST, NO REAL PAY/i);
    await button('Delivered').click();const text=await page.locator('#sheet').innerText();assert.match(text,/This is a test order\. It adds no real pay\./);assert.doesNotMatch(text,/to today/);await sheet('Yes, delivered');await label.waitFor({state:'detached'});assert.equal(await page.locator('#today-pay').innerText(),'$0.00');
-   await tab('Earnings');await page.locator('#sum',{hasText:'Test deliveries, not real pay (1)'}).waitFor();assert.equal(await page.locator('#e-orders').innerText(),'0');assert.equal(await page.locator('#takehome').innerText(),'$0.00');await t.shot('test-earnings');
+   await tab('Earnings');await page.locator('#test-lines',{hasText:'Test deliveries'}).waitFor();assert.match(await page.locator('#test-work').innerText(),/Test work, not real pay[\s\S]*Test deliveries\s+1/);assert.equal(await page.locator('#e-orders').innerText(),'0');assert.equal(await page.locator('#takehome').innerText(),'$0.00');await t.shot('test-earnings');
    clean(t);await t.context.close();ok('test orders are labelled at every step and never count as pay');
   }
   { // A full shift.
@@ -126,9 +126,9 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    assert.equal(await page.locator('.order').count(),0);ok('failed delivery returns with no pay; decline goes offline');
    // Earnings.
    await tab('Earnings');await page.getByText('Log miles to include').waitFor();assert.equal(await page.locator('#takehome').innerText(),'$7.50');
-   await button('Log hours').click();await page.fill('#hours-input','25');await sheet('Save hours');await page.getByText('Enter 0 to 24 hours.').waitFor();await page.fill('#hours-input','1.5');await sheet('Save hours');
+   await button('Log hours').click();await page.fill('#hours-input','25');assert.equal(await page.locator('#sheet input[name=side]:checked').count(),0,'nothing is chosen for the driver');await sheet('Save hours');await page.getByText('Choose real or test.').waitFor();await page.locator('#sheet').getByLabel('Real deliveries').check();await page.fill('#hours-input','25');await sheet('Save hours');await page.getByText('Enter 0 to 24 hours.').waitFor();await page.fill('#hours-input','1.5');await sheet('Save hours');
    await page.locator('#e-hours',{hasText:'1.5'}).waitFor();assert.equal(await page.locator('#e-per-hour').innerText(),'$5.00');
-   await button('Add expense').click();await page.fill('#expense-amount','2.25');await page.selectOption('#expense-category','parking');await sheet('Save expense');await page.locator('#takehome',{hasText:'$5.25'}).waitFor();
+   await button('Add expense').click();await page.locator('#sheet').getByLabel('Real deliveries').check();await page.fill('#expense-amount','2.25');await page.selectOption('#expense-category','parking');await sheet('Save expense');await page.locator('#takehome',{hasText:'$5.25'}).waitFor();
    assert.match(await page.locator('[data-view=earnings]').innerText(),/not a payout/);
    await button('Week').click();await page.getByText('Estimated take-home, week to date').waitFor();await page.locator('#takehome',{hasText:'$5.25'}).waitFor();
    await page.getByText('Full profit and loss').click();assert.match(await page.locator('#pnl-cash').innerText(),/Left after recorded expenses\s+\$5\.25/);
@@ -141,10 +141,10 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    assert.equal(await page.locator('#gps-miles').innerText(),'1.2');
    await page.evaluate(()=>window.fix(11,80));await page.locator('#tracker[data-state=weak]').waitFor();assert.equal(await page.locator('#gps-miles').innerText(),'1.2');await page.evaluate(()=>window.fix(10.2));await page.locator('#tracker[data-state=good]').waitFor();await t.shot('gps-tracking');
    await tab('Drive');await page.locator('#gps-shortcut').click();await button('Stop and review').click();await t.shot('gps-review');
-   await page.fill('#gps-reviewed','4.2');await button('Save miles').click();await page.locator('#mileage-list',{hasText:'4.2 mi'}).waitFor();
-   const saved=t.rpcs('mt_driver_gps_log');assert.equal(saved.length,1);assert.deepEqual(Object.keys(JSON.parse(saved[0].body)).sort(),['p_day','p_id','p_miles']);
+   await page.fill('#gps-reviewed','4.2');await button('Save miles').click();await page.getByText('Choose real or test.').waitFor();assert.equal(t.rpcs('mt_driver_gps_log').length,0);await page.locator('#gps-review').getByLabel('Real deliveries').check();await button('Save miles').click();await page.locator('#mileage-list',{hasText:'4.2 mi'}).waitFor();
+   const saved=t.rpcs('mt_driver_gps_log');assert.equal(saved.length,1);assert.deepEqual(Object.keys(JSON.parse(saved[0].body)).sort(),['p_day','p_id','p_miles','p_mode']);assert.equal(JSON.parse(saved[0].body).p_mode,'real');
    for(const call of t.state.calls)assert.doesNotMatch(call.body,/39\.2|85\.92|latitude|longitude/);
-   await page.fill('[name=start]','100');await page.fill('[name=end]','110');await button('Save readings').click();await page.getByText('cannot be combined on one day').waitFor();assert.equal(t.rpcs('mt_driver_log_mileage').length,0);
+   await page.fill('[name=start]','100');await page.fill('[name=end]','110');await page.locator('#mileage-form').getByLabel('Real deliveries').check();await button('Save readings').click();await page.getByText('cannot be combined on one day').waitFor();assert.equal(t.rpcs('mt_driver_log_mileage').length,0);
    await page.getByRole('button',{name:'Remove 4.2 mi'}).click();await sheet('Remove');await page.getByText('No miles logged today.').waitFor();
    await button('Save readings').click();await page.locator('#mileage-list',{hasText:'10.0 mi'}).waitFor();await t.shot('mileage');
    await tab('Earnings');await page.locator('#takehome',{hasText:'$1.19'}).waitFor();
@@ -223,13 +223,25 @@ let passed=0;const ok=name=>{passed++;console.log('PASS:',name)};
    store.token='refresh-old';t.access.driver=false;await reopen();await page.getByText('Your session ended.').waitFor();await page.waitForTimeout(100);assert.equal(store.token,'');assert.equal(await button('Unlock').isVisible(),false);
    clean(t);await t.context.close();ok('remember me: unlock, cancel, offline, off, sign out and removed access');
   }
+  { // Entries saved before the app asked: totals that need them are unknown until the driver sorts them out.
+   const t=await open(),{page,sim,button,sheet,tab}=t,day=new Date().toLocaleDateString('en-CA',{timeZone:'America/Indiana/Indianapolis'}),old=(name,args)=>sim.request('/rest/v1/rpc/'+name,{body:JSON.stringify(args)});
+   await old('mt_driver_log_mileage',{p_id:'old-miles',p_day:day,p_start:1000,p_end:1100});await old('mt_driver_add_expense',{p_id:'old-spend',p_day:day,p_category:'fuel',p_cents:400});await old('mt_driver_set_minutes',{p_day:day,p_minutes:90});
+   await t.start();await tab('Earnings');const box=page.locator('#unmarked'),csv=async name=>{const [file]=await Promise.all([page.waitForEvent('download'),button(name).click()]);return readFileSync(await file.path(),'utf8')};await box.waitFor();
+   assert.match(await box.innerText(),/Not marked real or test[\s\S]*Miles[\s\S]*10\.0 mi/);for(const want of [/Fuel[\s\S]*\$4\.00/,/Hours[\s\S]*1\.5 h/])assert.match(await box.innerText(),want);
+   assert.equal(await page.locator('#takehome').innerText(),'Unknown');assert.equal(await page.locator('#e-per-hour').innerText(),'N/A');await t.shot('unmarked');
+   await page.getByText('Full profit and loss').click();const file=await csv('Period P&L CSV');for(const want of [/Normalized driver profit,Unknown/,/Profit per hour,Unknown/,/Not marked real or test: miles,10/,/Not marked real or test: hours,1\.5/,/Not marked real or test: expenses,4\.00/])assert.match(file,want);
+   for(const label of ['Remove 10.0 mi not marked','Remove $4.00 not marked','Remove 1.5 h not marked']){await box.getByRole('button',{name:label}).click();await sheet('Remove');await box.getByRole('button',{name:label}).waitFor({state:'detached'})}
+   await box.waitFor({state:'hidden'});await page.locator('#takehome',{hasText:'$0.00'}).waitFor();
+   await button('Log hours').click();await page.locator('#sheet').getByLabel('Test deliveries').check();await page.fill('#hours-input','2');await sheet('Save hours');await page.locator('#test-lines',{hasText:'2'}).waitFor();await t.shot('test-work');
+   clean(t);await t.context.close();ok('old entries stay unknown until the driver removes them, and test hours stay apart');
+  }
   for(const width of [320,360,390,430,1280]){ // Layout.
    const t=await open({width,height:width>800?900:740}),{page,sim,button}=t;await t.start();await button('Go online').click();await page.getByRole('heading',{name:'Waiting for orders'}).waitFor();
    sim.addOffer('zwanzigz-pizza-and-brewing');await t.poll();await button('Accept order').click();await page.getByRole('heading',{name:'Pick up at ZwanzigZ'}).waitFor();sim.addOffer('cookie-paradise');await t.poll();await page.locator('.offer').waitFor();
    for(const name of ['Drive','Earnings','Mileage']){
     await t.tab(name);for(const fold of await page.locator('.view:not([hidden]) .fold').all())await fold.evaluate(node=>{node.open=true});
     const problems=await page.evaluate(()=>{const out=[];if(document.documentElement.scrollWidth>innerWidth)out.push('horizontal scroll '+document.documentElement.scrollWidth);
-     for(const node of document.querySelectorAll('button,a,input,select,summary')){const box=node.getBoundingClientRect();if(!box.width||!box.height||!node.checkVisibility())continue;if(box.height<44||(node.tagName!=='A'&&box.width<44))out.push(`${node.id||node.textContent} ${Math.round(box.width)}x${Math.round(box.height)}`);if(box.right>innerWidth+1||box.left<-1)out.push((node.id||node.textContent)+' off screen')}return out});
+     for(const node of document.querySelectorAll('button,a,input,select,summary')){const box=(node.matches('label > input[type=radio]')?node.parentElement:node).getBoundingClientRect();if(!box.width||!box.height||!node.checkVisibility())continue;if(box.height<44||(node.tagName!=='A'&&box.width<44))out.push(`${node.id||node.textContent} ${Math.round(box.width)}x${Math.round(box.height)}`);if(box.right>innerWidth+1||box.left<-1)out.push((node.id||node.textContent)+' off screen')}return out});
     assert.deepEqual(problems,[],`${name} at ${width}px`);await t.shot(`w${width}-${name.toLowerCase()}`);
    }
    clean(t);await t.context.close();
