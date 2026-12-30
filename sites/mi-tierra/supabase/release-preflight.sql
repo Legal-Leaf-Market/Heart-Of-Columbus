@@ -85,6 +85,34 @@ with files(place,file,marker) as (values
  ('public.mt_place_order(p_order jsonb)','c0ddf9592763fbd82a2a49817cb646e6'),
  ('public.mt_purge_orders()','4ae4e153e6bc8f7514eeac44581e6ed6'),
  ('public.mt_update_status(p_id uuid, p_status text, p_staff_name text)','acc7eea9a10d8600cd8c06903092b974')
+), replaced(name) as (values
+ ('mt_private.hoc_external_request_impl(p_merchant text, p_actor uuid, p_order jsonb, p_delivery jsonb)'),
+ ('mt_private.hoc_merchant_config(p_merchant text)'),
+ ('mt_private.hoc_network_add_cost(p_id uuid, p_merchant text, p_day date, p_category text, p_cents integer)'),
+ ('mt_private.hoc_network_report(p_start date, p_end date)'),
+ ('mt_private.mt_delivery_action(p_id uuid, p_event text, p_attempt integer, p_reason text, p_confirm boolean)'),
+ ('mt_private.mt_driver_add_expense(p_id uuid, p_day date, p_category text, p_cents integer)'),
+ ('mt_private.mt_driver_dispatch_guard()'),
+ ('mt_private.mt_driver_gps_log(p_id uuid, p_day date, p_miles integer)'),
+ ('mt_private.mt_driver_jobs()'),
+ ('mt_private.mt_driver_log_mileage(p_id uuid, p_day date, p_start integer, p_end integer)'),
+ ('mt_private.mt_driver_offer(p_id uuid, p_attempt integer, p_accept boolean)'),
+ ('mt_private.mt_driver_operations(p_day date)'),
+ ('mt_private.mt_driver_pnl(p_start date, p_end date)'),
+ ('mt_private.mt_driver_save_batch(p_ids uuid[])'),
+ ('mt_private.mt_driver_set_minutes(p_day date, p_minutes integer)'),
+ ('public.hoc_network_add_cost(p_id uuid, p_merchant text, p_day date, p_category text, p_cents integer)'),
+ ('public.mt_driver_add_expense(p_id uuid, p_day date, p_category text, p_cents integer)'),
+ ('public.mt_driver_gps_log(p_id uuid, p_day date, p_miles integer)'),
+ ('public.mt_driver_log_mileage(p_id uuid, p_day date, p_start integer, p_end integer)'),
+ ('public.mt_driver_set_minutes(p_day date, p_minutes integer)')
+), trig(name) as (values
+ ('hoc_delivery_origin'),
+ ('hoc_require_paid_delivery'),
+ ('mt_delivery_order_guard'),
+ ('mt_driver_ack_guard'),
+ ('mt_driver_dispatch_guard'),
+ ('mt_mileage_method_guard')
 ), here as (
  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as name,md5(regexp_replace(p.prosrc,'\s','','g')) as hash
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -97,10 +125,12 @@ with files(place,file,marker) as (values
  union all select 'stop','part of this release is already installed: '||file||'.sql',1 from release where to_regclass(marker) is not null
  union all select 'stop','a rule the release replaces is missing: '||con,1 from wanted w where not exists(select 1 from pg_constraint c where c.conrelid=to_regclass(w.tab) and c.conname=w.con)
  union all select kind,what,(xpath('/row/n/text()',query_to_xml(q,false,true,'')))[1]::text::integer from counts where to_regclass(needs) is not null
- union all select 'review','function differs from the repo, the release may replace it: '||h.name,1 from here h join base b using(name) where h.hash<>b.hash
+ union all select case when h.name in (select name from replaced) then 'stop' else 'review' end,'function differs from the repo, '||case when h.name in (select name from replaced) then 'and the release would overwrite it: ' else 'the release leaves it alone: ' end||h.name,1 from here h join base b using(name) where h.hash<>b.hash
+ union all select 'stop','push devices are installed without the background_until time or verified_at the release reads',1 where to_regclass('mt_private.driver_push_device') is not null and 2>(select count(*) from pg_attribute a where a.atttypid='timestamptz'::regtype and not a.attisdropped and ((a.attrelid=to_regclass('mt_private.driver_presence') and a.attname='background_until') or (a.attrelid=to_regclass('mt_private.driver_push_device') and a.attname='verified_at')))
+ union all select 'review','trigger is not in the repo: '||t.tgname||' on '||n.nspname||'.'||c.relname,1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname in ('public','mt_private') and t.tgname not in (select name from trig)
+ union all select 'review','owned by another role, the rollback cannot rebuild it: '||x.name,1 from (select c.oid::regclass::text name,c.relowner o,'pg_class'::regclass k,c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','mt_private') and c.relkind in ('r','p','v','m','S') union all select p.oid::regprocedure::text,p.proowner,'pg_proc'::regclass,p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','mt_private')) x where not pg_has_role(current_user,x.o,'usage') and not exists(select 1 from pg_depend d where d.classid=x.k and d.objid=x.oid and d.deptype='e')
  union all select 'review','function is not in the repo: '||h.name,1 from here h where not exists(select 1 from base b where b.name=h.name)
  union all select 'missing','function in the repo is not installed: '||b.name,1 from base b where not exists(select 1 from here h where h.name=b.name)
- union all select 'review','extension inside the public or mt_private schema, the rollback only puts pgcrypto back: '||e.extname,1 from pg_extension e join pg_namespace n on n.oid=e.extnamespace where n.nspname in ('public','mt_private')
  union all select 'review','published for live updates, a rollback must publish it again: '||p.pubname||' '||p.schemaname||'.'||p.tablename,1 from pg_publication_tables p where p.schemaname in ('public','mt_private')
  union all select 'review','trigger elsewhere that uses our functions, a rollback would remove it: '||t.tgname||' on '||c.relname,1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace cn on cn.oid=c.relnamespace join pg_proc f on f.oid=t.tgfoid join pg_namespace n on n.oid=f.pronamespace where not t.tgisinternal and n.nspname in ('public','mt_private') and cn.nspname not in ('public','mt_private')
 )

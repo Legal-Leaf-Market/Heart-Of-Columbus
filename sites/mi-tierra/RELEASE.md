@@ -24,9 +24,19 @@ Listed in `supabase/release-order.txt`. Each file needs the ones above it.
 
 ## Before
 1. Run `supabase/release-preflight.sql`. It only reads. Every `stop` line must be 0 or absent. A `missing` line means an earlier file must go in first. Look at every `review` line.
-2. The push alert functions on the hosted database are not in this repository. The preflight lists them, and any function that differs from the repository. If a differing function is one these files replace, stop and merge the two versions first.
-3. Pick a quiet time with no delivery out. Take drivers offline and leave online delivery off.
-4. Take your own snapshot of the `public` and `mt_private` schemas and keep it off GitHub, it holds customer details. Do not rely on the hosting plan having a backup. Restore it once into a disposable database and compare.
+2. The push alert functions on the hosted database are not in this repository, and its versions of `mt_driver_heartbeat`, `mt_driver_presence` and `mt_driver_set_available` differ. The release does not touch those three. The preflight says `stop` if a function it would overwrite differs. Merge the two versions first in that case.
+3. Rehearse on the real structure. Save it without any rows, check it for keys, keep it off GitHub, and run it against a disposable database. All five lines must say PASS. The CI rehearsal uses a stand-in written for the test, so it does not prove the hosted functions.
+
+```bash
+pg_dump "$HOC_DATABASE_URL" --schema-only --schema=public --schema=mt_private --file=hosted-schema.sql
+```
+
+```bash
+node tests/db/release-hosted.mjs hosted-schema.sql psql -h 127.0.0.1 -U postgres -d postgres
+```
+
+4. Pick a quiet time with no delivery out. Take drivers offline and leave online delivery off.
+5. Take your own snapshot of the `public` and `mt_private` schemas and keep it off GitHub, it holds customer details. Do not rely on the hosting plan having a backup. Restore it once into a disposable database and compare.
 
 ```bash
 pg_dump "$HOC_DATABASE_URL" --schema=public --schema=mt_private --file=hoc-before.sql
@@ -43,19 +53,23 @@ bash supabase/release-bundle.sh > hoc-release.sql
 psql "$HOC_DATABASE_URL" --file=hoc-release.sql
 ```
 
-If it reports an error nothing was changed. Do not run single files to get past it.
+If it reports an error nothing was changed. Do not run single files to get past it. A lock timeout means a phone or order was busy at that moment: run the same file again.
 
 ## After
 1. Run `supabase/release-verify.sql`. Every `must be zero` line must be 0. Each `check` line must match the count from before.
 2. The pages that are live now keep working on the new database. Miles, hours, expenses and costs saved from an old page are kept but marked neither real nor test. Publish the matching site and functions in the same quiet time.
 3. Sign in once as staff, driver and operator. Confirm that a driver cannot open the operator page and that online delivery is still off.
-4. Leave every setting as it is. Turning on a shop is a separate decision.
+4. Lock a real driver phone, send one test alert and confirm it arrives once. Go offline and confirm the shop page shows the driver offline.
+5. Leave every setting as it is. Turning on a shop is a separate decision.
+
+## Before a second driver
+Alerts to more than one phone are not proved. The hosted sender may reach a single device. Check that each approved driver gets one alert per offer, and that taking the order stops the others, on real phones.
 
 ## Way back
 Only before new orders are taken. After that a restore would lose them, so fix forward instead.
 
-1. If the preflight listed a publication, a trigger elsewhere, or an extension other than pgcrypto, plan how to put it back. The restore removes it.
-2. Build and run the restore. It replaces both schemas in one transaction.
+1. If the preflight listed a publication or a trigger elsewhere, plan how to put it back. The restore removes it. If it listed something owned by another role, do not use the restore until that is sorted out.
+2. Build and run the restore as the database owner, in one transaction. It replaces our tables and functions. The `public` schema keeps its owner, permissions and extensions.
 
 ```bash
 bash supabase/release-rollback.sh hoc-before.sql > hoc-back.sql
