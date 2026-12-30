@@ -44,6 +44,7 @@ function scan(line,  c, two, n, prev) {
     c=substr(line,RSTART,1); n=RSTART; two=substr(line,n,2)
     if (two == "--") return
     if (two == "/*") { open="comment"; depth=1; line=substr(line,n+2); continue }
+    if (c == ";" && atomic) { line=substr(line,n+1); prev=" "; continue }
     if (c == ";") { line=substr(line,n+1); inside=0; ended=1; prev=" "; if (line ~ /[^ \t]/ && line !~ /^[ \t]*--/) many=1; continue }
     inside=1
     if (c == "\047") { open=((prev == "E" || prev == "e") && n > 1 && before !~ /[A-Za-z0-9_$\200-\377]/ ? "escape" : "single"); line=substr(line,n+1); continue }
@@ -54,10 +55,15 @@ function scan(line,  c, two, n, prev) {
 }
 copy { print; if ($0 == "\\.") copy=0; next }
 {
+  # A function written in standard SQL holds whole statements. It ends at a line that says END.
+  if (open == "" && atomic && $0 == "END;") atomic=0
+  else if (open == "" && inside && $0 ~ /^ *BEGIN ATOMIC$/) atomic=1
   start=(open == "" && !inside)
   if (start && $0 ~ /^\\/) { if ($0 !~ /^\\(un)?restrict [A-Za-z0-9]+$/) stop("a psql command"); next }
   if ($0 ~ /\r$/ && open == "") stop("Windows line ends")
   if (start && $0 ~ /^COPY .* FROM stdin;$/) { copy=1; print; next }
+  # Only what pg_dump writes. A COMMIT, for one, would end the transaction half way.
+  if (start && $0 !~ /^$|^--/ && $0 !~ /^(SET [a-z_]+ = |SET SESSION AUTHORIZATION |RESET SESSION AUTHORIZATION;$|SELECT pg_catalog\.(set_config|setval)\(|CREATE |ALTER |COMMENT ON |GRANT |REVOKE |REFRESH MATERIALIZED VIEW |SECURITY LABEL )/) stop("not a statement pg_dump writes")
   if (start && $0 ~ /^SET standard_conforming_strings = / && $0 !~ /= on;$/) stop("old style quotes")
   line=$0; leave=0; mark=0; many=0; ended=0
   if (start) {
@@ -152,10 +158,11 @@ begin
  -- Outside: exactly as it was when this started, expressions included.
  select string_agg(distinct kind||' '||name,', ') into wrong from ((table pg_temp.hoc_back_kept except select * from pg_temp.hoc_back_state where not ours) union all (select * from pg_temp.hoc_back_state where not ours except table pg_temp.hoc_back_kept)) x;
  if wrong is not null then raise exception 'Nothing was changed. The restore would alter something outside our tables: %',left(wrong,900);end if;
- -- Ours: exactly as it was when the snapshot was taken. Postgres may word an expression differently after a restore, so those are compared afterwards, see RELEASE.md.
+ -- Ours: exactly as it was when the snapshot was taken. The wording of row policies counts too.
+ -- Postgres may word other expressions differently after a restore, so those are compared afterwards, see RELEASE.md.
  select string_agg(distinct kind||' '||name,', ') into wrong from (
-  (select kind,name,detail from pg_temp.hoc_back_want where part='row' and ours except all select kind,name,coalesce(detail,'') from pg_temp.hoc_back_state where ours)
-  union all (select kind,name,coalesce(detail,'') from pg_temp.hoc_back_state where ours except all select kind,name,detail from pg_temp.hoc_back_want where part='row' and ours)) x;
+  (select kind,name,detail,case kind when 'row policy' then expression end from pg_temp.hoc_back_want where part='row' and ours except all select kind,name,coalesce(detail,''),case kind when 'row policy' then coalesce(expression,'') end from pg_temp.hoc_back_state where ours)
+  union all (select kind,name,coalesce(detail,''),case kind when 'row policy' then coalesce(expression,'') end from pg_temp.hoc_back_state where ours except all select kind,name,detail,case kind when 'row policy' then expression end from pg_temp.hoc_back_want where part='row' and ours)) x;
  if wrong is not null then raise exception 'Nothing was changed. The result is not what was there before the release: %',left(wrong,900);end if;
 end;$back$;
 drop function pg_temp.hoc_back_default(oid,"char",aclitem[]);

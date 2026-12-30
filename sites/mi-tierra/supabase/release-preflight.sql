@@ -159,7 +159,8 @@ with recursive
  stays(c,o) as (select c,o from ext union all select 'pg_proc'::regclass::oid,evtfoid from pg_event_trigger union select d.classid,d.objid from (select * from stays) g join pg_depend d on d.refclassid=g.c and d.refobjid=g.o and d.deptype in ('i','a')),
  blocks(why,c,o) as (
   select 'something outside our schemas depends on ours',g.c,g.o from gone g left join located l using(c,o) left join pg_namespace n on n.oid=l.ns where coalesce(n.nspname,'') not in ('public','mt_private','pg_toast')
-  union all select 'the restore cannot replace this in public',l.c,l.o from located l where l.ns='public'::regnamespace and l.c not in ('pg_namespace'::regclass,'pg_default_acl'::regclass) and (l.c,l.o) not in (select c,o from gone) and (l.c,l.o) not in (select c,o from stays))
+  union all select 'the restore cannot replace this in public',l.c,l.o from located l where l.ns='public'::regnamespace and l.c not in ('pg_namespace'::regclass,'pg_default_acl'::regclass) and (l.c,l.o) not in (select c,o from gone) and (l.c,l.o) not in (select c,o from stays)
+  union all select 'a snapshot leaves this out, its table is in another schema','pg_statistic_ext'::regclass,s.oid from pg_statistic_ext s join pg_class r on r.oid=s.stxrelid where s.stxnamespace::regnamespace::text in ('public','mt_private') and r.relnamespace::regnamespace::text not in ('public','mt_private'))
 select distinct why||': '||pg_describe_object(c,o,0) as problem from blocks
 -- An event trigger runs on every table made during the restore, and could open it. Each one must be read and named first.
 union all select 'an event trigger is on and has to be reviewed: '||evtname||'='||print||', on '||evtevent||', runs '||evtfoid::regprocedure from (

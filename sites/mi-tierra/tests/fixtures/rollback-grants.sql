@@ -38,7 +38,7 @@ create table mt_private.ledger(id integer primary key,kind mt_private.kind,note 
 create function mt_private.inside() returns integer language sql as 'select 2';
 revoke all on function mt_private.inside() from public;
 alter table public.mi_tierra_orders enable row level security;
-create policy own on public.mi_tierra_orders for select to authenticated using(true);
+create policy own on public.mi_tierra_orders for select to authenticated using(id=1);
 create table mt_private.links(id integer references public.mi_tierra_orders(id));
 -- Text over several lines, outside rows and functions, that looks like schema commands. It must survive too.
 comment on table public.lines is 'It''s "quoted" -- not a comment
@@ -72,3 +72,7 @@ create table public.parts_1 partition of public.parts for values from('2026-01-0
 insert into public.parts values(1,'2026-05-01','red');
 create function public.used(integer) returns boolean language sql immutable as 'select $1>0';
 create table public.log(id integer);
+-- A restore renumbers the columns after a dropped one.
+create table public.gap(a integer,b integer,c integer);
+comment on column public.gap.c is 'Still here';
+alter table public.gap drop column a;
