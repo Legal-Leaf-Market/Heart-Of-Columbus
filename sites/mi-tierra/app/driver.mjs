@@ -3,7 +3,7 @@
 import {createStaffSession} from './staff-session.mjs';
 import {FAILURE_REASONS} from './delivery-core.mjs';
 import {money as usd,slotLabel} from './pickup-core.mjs';
-import {columbusDate,mileageTotals,odometerTenths,moveStop,driverPnl,reportStart,EXPENSE_CATEGORIES} from './driver-ops-core.mjs';
+import {payWithTip,columbusDate,mileageTotals,odometerTenths,moveStop,driverPnl,reportStart,EXPENSE_CATEGORIES} from './driver-ops-core.mjs';
 import {PICKUP_ADDRESS,deliveryAddress,navigationUrl,tripStage,tripNavigation,samplePosition,newGpsState,pauseGps,gpsTenths} from './driver-trip-core.mjs';
 import {createGpsSource} from './driver-gps-source.mjs';
 import {createVault} from './driver-vault.mjs';
@@ -172,7 +172,7 @@ function drawShift(){
  for(const [id,text] of [['#shift-label',label],['#shift-title',title],['#shift-copy',copy]])if($(id).textContent!==text)$(id).textContent=text;
  $('#availability-toggle').textContent=ops?.available?'Go offline':'Go online';
  $('#alerts-nudge').hidden=!ops?.available||alerts;
- $('#today-pay').textContent=todayPnl?money(todayPnl.earnings.driver_cents):WAIT;
+ $('#today-pay').textContent=todayPnl?money(payWithTip(todayPnl.earnings)):WAIT;
  $('#today-miles').textContent=todayPnl?(todayPnl.miles_tenths/10).toFixed(1):WAIT;
  $('#today-active').textContent=ops?String(active):WAIT;
 }
@@ -204,14 +204,16 @@ function drawJobs(){
  root.replaceChildren(...cards);
  if(focused)$('#shift-title').focus({preventScroll:true});
 }
+// One figure for the driver: delivery fee plus any tip already paid. Never promise a tip that is not there.
+const jobPay=d=>money(d.driver_fee_cents+(d.tip_cents??0)),payNote=d=>d.tip_cents>0?`${money(d.driver_fee_cents)} delivery + ${money(d.tip_cents)} tip`:'your delivery pay';
 function offerCard(row){
  const d=row.delivery,name=orderName(row);
  return h('article',{class:'order offer','aria-label':`New order from ${name}`},
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:money(d.driver_fee_cents)}),h('span',{text:'your pay, with tip'}))),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:d.test?'TEST ORDER, NO REAL PAY':'New order'}),h('h3',{text:name})),h('p',{class:'pay'},h('strong',{text:jobPay(d)}),h('span',{text:payNote(d)}))),
   h('ol',{class:'legs'},
    h('li',{},h('span',{text:`Pick up ${slotLabel(Date.parse(row.pickup_time))}`}),pickupPlace(row)),
-   h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),dropoff(d))),
-  h('p',{class:'items',text:itemText(row)}),
+   h('li',{},h('span',{text:`Drop off, ${quotedMiles(row)} from pickup`}),'Customer address after accepting')),
+  h('p',{class:'items',text:'Order details after accepting.'}),
   h('div',{class:'stack'},
    h('button',{type:'button',class:'primary','data-live':true,text:'Accept order',onclick:()=>respond(row,true)}),
    h('button',{type:'button','data-live':true,text:'Decline',onclick:()=>respond(row,false)})));
@@ -227,7 +229,7 @@ function orderCard(row){
  const full=!inRoute&&ops.batch.length>=3;
  return h('article',{class:'order','aria-label':`Order ${row.order_number}`,'data-stage':stage},
   h('ol',{class:'steps','aria-label':'Progress'},...steps.map((text,i)=>h('li',{class:i<step?'done':i===step?'now':undefined,'aria-current':i===step?'step':undefined,text}))),
-  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:money(d.driver_fee_cents)}))),
+  h('div',{class:'order-top'},h('div',{},h('p',{class:'kicker',text:`${d.test?'TEST, NO REAL PAY · ':''}Order #${row.order_number}`}),h('h3',{text:stageTitle(row)})),stage==='return'?null:h('p',{class:'pay'},h('strong',{text:jobPay(d)}),d.tip_cents>0?h('span',{text:payNote(d)}):null)),
   h('p',{class:'address',text:stage==='dropoff'?dropoff(d):pickupPlace(row)}),
   stage==='dropoff'&&d.notes?h('p',{class:'note',text:d.notes}):null,
   h('p',{class:'custody'+(stage==='return'?' warn':''),text:stage==='pickup'?`${name} has the order. Check the items before you take it.`:stage==='dropoff'?'You have the order.':`You still have the order. Bring it back to ${name}. It clears here when they confirm the return.`}),
@@ -249,7 +251,7 @@ async function collect(row){
  if(await ask({title:'You have the order?',body:`Order #${row.order_number} from ${orderName(row)}: ${itemText(row)}.`,ok:'Yes, I have it',cancel:'Not yet'}))act(row,'picked_up',`Next stop: ${row.customer_name}.`);
 }
 async function deliver(row){
- if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. This adds ${money(row.delivery.driver_fee_cents)} to today's pay.`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',`Delivered. ${money(row.delivery.driver_fee_cents)} added to today.`,{confirm:true});
+ if(await ask({title:'Delivered?',body:`Confirm you handed order #${row.order_number} directly to ${row.customer_name}. ${row.delivery.test?'This is a test order. It adds no real pay.':`This adds ${jobPay(row.delivery)} to today's pay.`}`,ok:'Yes, delivered',cancel:'Not yet'}))act(row,'handed_off',row.delivery.test?'Delivered. Test order, no real pay.':`Delivered. ${jobPay(row.delivery)} added to today.`,{confirm:true});
 }
 async function fail(row){
  const choices=Object.entries(FAILURE_REASONS).map(([value,label])=>h('label',{class:'choice'},h('input',{type:'radio',name:'reason',value}),h('span',{text:label})));
@@ -302,6 +304,9 @@ async function keepAwake(){
 
 /* ---------- Earnings ---------- */
 const settings=()=>({gas:$('#gas').valueAsNumber,mpg:$('#mpg').valueAsNumber,reserve:$('#reserve').valueAsNumber});
+const SIDES={real:'Real',test:'Test',unclassified:'Not marked'};
+const sideOf=value=>{if(value!=='real'&&value!=='test')throw Error('Choose real or test.');return value};
+const sideField=()=>h('fieldset',{class:'side-pick'},h('legend',{text:'What was this for?'}),...[['real','Real deliveries'],['test','Test deliveries']].map(([value,label])=>h('label',{},h('input',{type:'radio',name:'side',value}),h('span',{text:label}))));
 const report=()=>driverPnl(pnl,{...settings(),target:$('#target-pay').valueAsNumber});
 const ready=()=>!!pnl&&loaded?.day===day&&loaded?.period===period;
 function setDay(next){
@@ -324,41 +329,55 @@ function drawEarnings(){
  const ok=ready();
  for(const id of ['add-hours','add-expense'])$('#'+id).dataset.off=ok?'':'1';
  for(const id of ['export','pnl-export'])$('#'+id).disabled=!ok;
- if(!ok){delete drawn.earnings;for(const id of ['takehome','e-orders','e-miles','e-hours','e-per-hour','target-fee'])$('#'+id).textContent=WAIT;for(const id of ['sum','pnl-cash','pnl-miles','pnl-merchants','expense-list'])$('#'+id).replaceChildren();return}
- const p=report();if(!changed('earnings',[p,pnl.earnings,pnl.merchants,dayPnl.expenses,day,period]))return;
+ if(!ok){delete drawn.earnings;for(const id of ['takehome','e-orders','e-miles','e-hours','e-per-hour','target-fee'])$('#'+id).textContent=WAIT;for(const id of ['sum','pnl-cash','pnl-miles','pnl-merchants','expense-list'])$('#'+id).replaceChildren();for(const id of ['unmarked','test-work'])$('#'+id).hidden=true;return}
+ const p=report();if(!changed('earnings',[p,pnl.earnings,pnl.test,pnl.unclassified,pnl.merchants,dayPnl.expenses,dayPnl.test?.expenses,day,period]))return;
  const vehicle=p.normalized===null?null:p.normalized-p.other,rate=p.ordersPerHour;
- $('#takehome').textContent=p.profit===null?'N/A':money(p.profit);
- $('#sum').replaceChildren(line('Pay earned, tips included',money(p.gross)),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(p.profit===null?[line('Check your vehicle cost settings','')]:[]));
+ const unknown=Object.values(p.unmarked).some(Boolean);$('#takehome').textContent=p.profit===null?(p.unmarked.miles||p.unmarked.expenses?'Unknown':'N/A'):money(p.profit);
+ $('#sum').replaceChildren(line(p.tips?'Pay earned, tips included':'Delivery pay earned',money(p.gross)),...(p.tips?[line('Tips in that total',money(p.tips))]:[]),line('Fuel and repair estimate',p.miles||vehicle===null?less(vehicle):p.orders?'Log miles to include':money(0)),...(p.other?[line('Other expenses you entered',less(p.other))]:[]),...(p.unmarked.miles||p.unmarked.expenses?[line('Some entries are not marked real or test','')]:p.profit===null?[line('Check your vehicle cost settings','')]:[]));
  $('#e-orders').textContent=p.orders;$('#e-miles').textContent=p.miles.toFixed(1);$('#e-hours').textContent=Number(p.hours.toFixed(2));$('#e-per-hour').textContent=money(p.profitPerHour);
+ drawUnmarked(unknown);drawTestWork();
  $('#pnl-cash').replaceChildren(line('Pay earned',money(p.gross)),...Object.entries(EXPENSE_CATEGORIES).filter(([key])=>p.buckets[key]).map(([key,label])=>line(label,less(p.buckets[key]))),line('Expenses you entered',less(p.actual)),line('Left after recorded expenses',money(p.cashMargin),'total'));
  $('#pnl-miles').replaceChildren(line('Pay earned',money(p.gross)),line('Fuel and repair reserve',less(vehicle)),line('Other expenses you entered',less(p.other)),line('Estimated take-home',money(p.profit),'total'),line('Per delivery',money(p.profitPerOrder)),line('Deliveries per hour',rate===null?'N/A':rate.toFixed(2)));
- $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(m.driver_cents))),line('Heart of Columbus fees, not your pay',money(pnl.earnings.hoc_cents)));
+ $('#pnl-merchants').replaceChildren(...(pnl.merchants??[]).map(m=>line(`${m.name}, ${m.orders} ${m.orders===1?'delivery':'deliveries'}`,money(payWithTip(m)))));
  $('#target-fee').textContent=money(p.requiredPerOrder);
- $('#expense-list').replaceChildren(...(dayPnl.expenses.length?dayPnl.expenses.map(x=>entry(EXPENSE_CATEGORIES[x.category]??'Expense',money(x.cents),`Remove ${money(x.cents)} expense`,()=>remove('expense','mt_driver_void_expense',x.id))):[h('p',{class:'empty',text:'No expenses entered.'})]));
+ const listed=[...dayPnl.expenses,...(dayPnl.test?.expenses??[]).map(x=>({...x,test:true}))];
+ $('#expense-list').replaceChildren(...(listed.length?listed.map(x=>entry((x.test?'Test: ':'')+(EXPENSE_CATEGORIES[x.category]??'Expense'),money(x.cents),`Remove ${money(x.cents)} expense`,()=>remove('expense','mt_driver_void_expense',{p_id:x.id}))):[h('p',{class:'empty',text:'No expenses entered.'})]));
 }
 const entry=(label,value,aria,onclick)=>h('div',{class:'entry'},h('span',{text:label}),h('strong',{text:value}),h('button',{type:'button',class:'text-button','data-live':true,'aria-label':aria,text:'Remove',onclick}));
-async function remove(what,name,id){if(await ask({title:`Remove this ${what}?`,body:'Your totals will update.',ok:'Remove',cancel:'Keep it'}))run(name,{p_id:id},'Removed.')}
+async function remove(what,name,args){if(await ask({title:`Remove this ${what}?`,body:'Your totals will update.',ok:'Remove',cancel:'Keep it'}))run(name,args,'Removed.')}
+// Entries from before the app asked. The driver removes each one and saves it again the right way.
+const UNMARKED={odometer:['miles',x=>`${(x.amount/10).toFixed(1)} mi`,x=>['mt_driver_void_mileage',{p_id:x.id}]],gps:['GPS miles',x=>`${(x.amount/10).toFixed(1)} mi`,x=>['mt_driver_gps_void',{p_id:x.id}]],
+ hours:['hours',x=>`${Number((x.amount/60).toFixed(2))} h`,x=>['mt_driver_void_minutes',{p_day:x.day}]],expense:['expense',x=>money(x.amount),x=>['mt_driver_void_expense',{p_id:x.id}]]};
+function drawUnmarked(show){
+ $('#unmarked').hidden=!show;
+ $('#unmarked-list').replaceChildren(...(show?pnl.unclassified.entries:[]).map(x=>{const [what,amount,args]=UNMARKED[x.kind],label=x.kind==='expense'?EXPENSE_CATEGORIES[x.category]??'Expense':what[0].toUpperCase()+what.slice(1);return entry(`${label}, ${dayName(x.day)}`,amount(x),`Remove ${amount(x)} not marked`,()=>remove(what,...args(x)))}));
+}
+function drawTestWork(){
+ const t=pnl.test,cost=(t?.expenses??[]).reduce((sum,x)=>sum+x.cents,0),show=!!t&&(t.earnings.orders>0||t.miles_tenths>0||t.minutes>0||cost>0);$('#test-work').hidden=!show;
+ $('#test-lines').replaceChildren(...(show?[line('Test deliveries',String(t.earnings.orders)),line('Pretend pay, tips included',money(payWithTip(t.earnings))),line('Miles',(t.miles_tenths/10).toFixed(1)),line('Hours',String(Number((t.minutes/60).toFixed(2)))),line('Expenses you entered',money(cost))]:[]));
+}
 $('#add-hours').onclick=async()=>{
- const target=day,input=h('input',{id:'hours-input',name:'hours',type:'number',min:'0',max:'24',step:'any',inputmode:'decimal',value:dayPnl.minutes?String(Number((dayPnl.minutes/60).toFixed(2))):''});
- const minutes=await ask({title:`Hours for ${dayName(target)}`,body:'Your total for the day, with waiting and the drive back. This replaces what you logged before.',ok:'Save hours',fields:[h('div',{},h('label',{for:'hours-input',text:'Total hours'}),input)],read:()=>{const hours=input.valueAsNumber;if(!Number.isFinite(hours)||hours<0||hours>24)throw Error('Enter 0 to 24 hours.');return {total:Math.round(hours*60)}}});
- if(minutes)run('mt_driver_set_minutes',{p_day:target,p_minutes:minutes.total},'Hours saved.');
+ const target=day,input=h('input',{id:'hours-input',name:'hours',type:'number',min:'0',max:'24',step:'any',inputmode:'decimal',value:''}),side=sideField(),logged=from=>from?.minutes?String(Number((from.minutes/60).toFixed(2))):'';
+ side.onchange=event=>{input.value=logged(event.target.value==='test'?dayPnl.test:dayPnl)};
+ const minutes=await ask({title:`Hours for ${dayName(target)}`,body:'Your total for the day, with waiting and the drive back. Real and test hours are saved apart. This replaces what you logged before for the one you choose.',ok:'Save hours',fields:[side,h('div',{},h('label',{for:'hours-input',text:'Total hours'}),input)],read:data=>{const mode=sideOf(data.get('side')),hours=input.valueAsNumber;if(!Number.isFinite(hours)||hours<0||hours>24)throw Error('Enter 0 to 24 hours.');return {mode,total:Math.round(hours*60)}}});
+ if(minutes)run('mt_driver_set_minutes',{p_day:target,p_minutes:minutes.total,p_mode:minutes.mode},'Hours saved.','Those hours did not save. Real and test hours together cannot pass 24 in a day.');
 };
 let pendingExpense=null,pendingMileage=null;
 $('#add-expense').onclick=async()=>{
  const target=day,select=h('select',{id:'expense-category',name:'category'},...Object.entries(EXPENSE_CATEGORIES).map(([value,label])=>h('option',{value,text:label}))),amount=h('input',{id:'expense-amount',name:'amount',type:'number',min:'.01',max:'10000',step:'.01',inputmode:'decimal'});
- const value=await ask({title:`Expense for ${dayName(target)}`,body:'Enter only the part you spent on deliveries.',ok:'Save expense',fields:[h('div',{},h('label',{for:'expense-amount',text:'Amount, $'}),amount),h('div',{},h('label',{for:'expense-category',text:'Type'}),select)],read:()=>{const cents=Math.round(amount.valueAsNumber*100);if(!Number.isFinite(cents)||cents<1||cents>1_000_000)throw Error('Enter an amount from $0.01 to $10,000.');return {category:select.value,cents}}});
+ const value=await ask({title:`Expense for ${dayName(target)}`,body:'Enter only the part you spent on deliveries.',ok:'Save expense',fields:[sideField(),h('div',{},h('label',{for:'expense-amount',text:'Amount, $'}),amount),h('div',{},h('label',{for:'expense-category',text:'Type'}),select)],read:data=>{const mode=sideOf(data.get('side')),cents=Math.round(amount.valueAsNumber*100);if(!Number.isFinite(cents)||cents<1||cents>1_000_000)throw Error('Enter an amount from $0.01 to $10,000.');return {mode,category:select.value,cents}}});
  if(!value)return;
- const key=[target,value.category,value.cents].join(':');if(pendingExpense?.key!==key)pendingExpense={key,id:crypto.randomUUID()};
- if(await run('mt_driver_add_expense',{p_id:pendingExpense.id,p_day:target,p_category:value.category,p_cents:value.cents},'Expense saved.'))pendingExpense=null;
+ const key=[target,value.mode,value.category,value.cents].join(':');if(pendingExpense?.key!==key)pendingExpense={key,id:crypto.randomUUID()};
+ if(await run('mt_driver_add_expense',{p_id:pendingExpense.id,p_day:target,p_category:value.category,p_cents:value.cents,p_mode:value.mode},'Expense saved.'))pendingExpense=null;
 };
 const dollars=cents=>cents===null?'':(cents/100).toFixed(2);
 $('#export').onclick=()=>{
- if(!ready())return;const e=ops.earnings,t=mileageTotals(ops.mileage,e,settings());
- downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_usd','hoc_accrued_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd'],[day,e.orders,dollars(e.driver_cents),dollars(e.hoc_cents),t.miles.toFixed(1),dollars(t.cost),dollars(t.net)]]);
+ if(!ready())return;const e=ops.earnings,t=mileageTotals(ops.mileage.filter(x=>x.mode==='real'),e,settings()),left=mileageTotals(ops.mileage.filter(x=>x.mode!=='real'&&x.mode!=='test'),e).miles,known=left===0,test=mileageTotals(ops.mileage.filter(x=>x.mode==='test'),e).miles;
+ downloadCsv(`hoc-driver-${day}.csv`,[['date','completed_orders','driver_accrued_with_tips_usd','tips_usd','business_miles','estimated_vehicle_cost_usd','estimated_driver_net_usd','miles_not_marked_real_or_test','test_orders_not_counted','test_pretend_pay_usd','test_miles_not_counted'],[day,e.orders,dollars(payWithTip(e)),dollars(e.tip_cents??0),t.miles.toFixed(1),known?dollars(t.cost):'Unknown',known?dollars(t.net):'Unknown',left.toFixed(1),ops.test_earnings?.orders??0,dollars(payWithTip(ops.test_earnings??{driver_cents:0})),test.toFixed(1)]]);
 };
 $('#pnl-export').onclick=()=>{
- if(!ready())return;const p=report();
- downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued',dollars(p.gross)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',dollars(p.cashMargin)],['Normalized vehicle + other cost',dollars(p.normalized)],['Normalized driver profit',dollars(p.profit)],['HOC revenue separate',dollars(pnl.earnings.hoc_cents)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(m.driver_cents)],[m.name+' HOC accrued',dollars(m.hoc_cents)],[m.name+' orders',m.orders]]),['Profit per hour',dollars(p.profitPerHour)],['Required driver fee per order',dollars(p.requiredPerOrder)]]);
+ if(!ready())return;const p=report(),u=p.unmarked,cost=u.miles||u.expenses,or=(value,unknown)=>unknown?'Unknown':dollars(value),t=pnl.test;
+ downloadCsv(`hoc-pnl-${period}-${day}.csv`,[['Line','Value'],['Period start',periodStart()],['Period end',day],['Driver revenue accrued, tips included',dollars(p.gross)],['Tips in that total',dollars(p.tips)],...Object.entries(p.buckets).map(([key,cents])=>[EXPENSE_CATEGORIES[key],dollars(cents)]),['Recorded expenses',dollars(p.actual)],['Margin after recorded expenses',or(p.cashMargin,u.expenses)],['Normalized vehicle + other cost',or(p.normalized,cost)],['Normalized driver profit',or(p.profit,cost)],['Business miles',p.miles],['Work hours',p.hours],['Orders',p.orders],...(pnl.merchants??[]).flatMap(m=>[[m.name+' driver accrued',dollars(payWithTip(m))],[m.name+' orders',m.orders]]),['Profit per hour',or(p.profitPerHour,cost||u.hours)],['Required driver fee per order',or(p.requiredPerOrder,cost||u.hours)],['Not marked real or test: miles',(pnl.unclassified?.miles_tenths??0)/10],['Not marked real or test: hours',(pnl.unclassified?.minutes??0)/60],['Not marked real or test: expenses',dollars((pnl.unclassified?.expenses??[]).reduce((sum,x)=>sum+x.cents,0))],...(t?[['Test, not counted: orders',t.earnings.orders],['Test, not counted: pretend pay',dollars(payWithTip(t.earnings))],['Test, not counted: miles',t.miles_tenths/10],['Test, not counted: hours',t.minutes/60],['Test, not counted: expenses',dollars(t.expenses.reduce((sum,x)=>sum+x.cents,0))]]:[])]);
 };
 function scenario(){
  const [orders,fee,miles,extra,target]=['scenario-orders','scenario-fee','scenario-miles','scenario-overhead','target-pay'].map(id=>$('#'+id).valueAsNumber),{gas,mpg,reserve}=settings();
@@ -377,7 +396,7 @@ function drawMileage(){
  if(!ok){delete drawn.mileage;$('#mileage-list').replaceChildren(h('p',{class:'empty',text:'Loading miles.'}));return}
  if(!changed('mileage',[day,ops.mileage]))return;
  const miles=x=>((x.end_tenths-x.start_tenths)/10).toFixed(1)+' mi',tenths=n=>(n/10).toFixed(1);
- $('#mileage-list').replaceChildren(...(ops.mileage.length?ops.mileage.map(x=>entry(x.source==='gps'?'GPS, reviewed by you':`${tenths(x.start_tenths)} to ${tenths(x.end_tenths)}`,miles(x),`Remove ${miles(x)}`,()=>remove('mileage entry',x.source==='gps'?'mt_driver_gps_void':'mt_driver_void_mileage',x.id))):[h('p',{class:'empty',text:day===maxDay?'No miles logged today.':`No miles logged for ${dayName(day)}.`})]));
+ $('#mileage-list').replaceChildren(...(ops.mileage.length?ops.mileage.map(x=>entry(`${SIDES[x.mode]??SIDES.unclassified}: `+(x.source==='gps'?'GPS, reviewed by you':`${tenths(x.start_tenths)} to ${tenths(x.end_tenths)}`),miles(x),`Remove ${miles(x)}`,()=>remove('mileage entry',x.source==='gps'?'mt_driver_gps_void':'mt_driver_void_mileage',{p_id:x.id}))):[h('p',{class:'empty',text:day===maxDay?'No miles logged today.':`No miles logged for ${dayName(day)}.`})]));
 }
 $('#mileage-form').onsubmit=async event=>{
  event.preventDefault();if(saving||loaded?.day!==day)return;const form=event.target,data=new FormData(form);
@@ -385,8 +404,8 @@ $('#mileage-form').onsubmit=async event=>{
   const start=odometerTenths(data.get('start')),end=odometerTenths(data.get('end'));
   if(end<=start||end-start>5000)throw Error('The end reading must be higher than the start, up to 500 miles.');
   if(usesOther(day,'odometer'))throw Error(mixed);
-  const key=[day,start,end].join(':');if(pendingMileage?.key!==key)pendingMileage={key,id:crypto.randomUUID()};
-  if(await run('mt_driver_log_mileage',{p_id:pendingMileage.id,p_day:day,p_start:start,p_end:end},'Miles saved.',mileageFailed)){pendingMileage=null;form.reset()}
+  const mode=sideOf(data.get('side')),key=[day,mode,start,end].join(':');if(pendingMileage?.key!==key)pendingMileage={key,id:crypto.randomUUID()};
+  if(await run('mt_driver_log_mileage',{p_id:pendingMileage.id,p_day:day,p_start:start,p_end:end,p_mode:mode},'Miles saved.',mileageFailed)){pendingMileage=null;form.reset()}
  }catch(error){toast(error.message,true)}
 };
 
@@ -404,7 +423,7 @@ function drawGps(){
  $('#gps-shortcut').hidden=!on&&!gpsReview;$('#gps-line-text').textContent=gpsReview?`Review ${gpsMiles()} miles`:state==='good'?`Tracking, ${gpsMiles()} miles`:label;
 }
 function stopWatch(){if(gpsWatch!==null){gpsSource?.clearWatch(gpsWatch);gpsWatch=null}keepAwake()}
-function resetGps(note='',error=false){stopWatch();gps=newGpsState();gpsRun=gpsReview=null;gpsNote=note;gpsError=error;$('#gps-reviewed').value='';drawGps()}
+function resetGps(note='',error=false){stopWatch();gps=newGpsState();gpsRun=gpsReview=null;gpsNote=note;gpsError=error;$('#gps-review').reset();drawGps()}
 function reviewGps(){
  if(!gpsRun)return;stopWatch();gpsReview={...gpsRun};gpsNote='';const tenths=gpsTenths(gps);
  $('#gps-reviewed').value=tenths?(tenths/10).toFixed(1):'';
@@ -431,7 +450,8 @@ $('#gps-review').onsubmit=async event=>{
  const run_=gpsReview,value=$('#gps-reviewed').valueAsNumber,tenths=Math.round(value*10);
  if(!Number.isFinite(value)||tenths<1||tenths>5000||Math.abs(value*10-tenths)>1e-6){toast('Enter 0.1 to 500 miles, to one decimal place.',true);return}
  if(usesOther(run_.day,'gps')){toast(mixed,true);return}
- if(await run('mt_driver_gps_log',{p_id:run_.id,p_day:run_.day,p_miles:tenths},'Miles saved.',mileageFailed)){resetGps();setDay(run_.day)}
+ let mode;try{mode=sideOf(new FormData(event.target).get('side'))}catch(error){toast(error.message,true);return}
+ if(await run('mt_driver_gps_log',{p_id:run_.id,p_day:run_.day,p_miles:tenths,p_mode:mode},'Miles saved.',mileageFailed)){resetGps();setDay(run_.day)}
 };
 
 /* ---------- Frame ---------- */

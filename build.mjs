@@ -49,16 +49,18 @@ import { searchIndex } from './src/site.mjs';
 import { newsPages } from './src/pages/news-pages.mjs';
 import { cmsConfig } from './src/news/cms.mjs';
 import { dashes } from './src/visible.mjs';
+import { bundleAttribution } from './src/attribution-bundle.mjs';
 import { LAUNCH, indexable, ROBOTS_META, headersFile, robotsTxt, urlPath, emptyNewsSection } from './src/indexing.mjs';
 
 const root = new URL('./', import.meta.url);
 // Owner draft sites served at /preview/<slug>/ (see the end of this file).
-const DRAFTS = ['tjs-chopshop', 'chamber-pilot', 'cookie-paradise', 'ciscos-barber-shop', 'love-me-wildly', 'mi-tierra'];
+const DRAFTS = ['tjs-chopshop', 'chamber-pilot', 'cookie-paradise', 'ciscos-barber-shop', 'love-me-wildly', 'mi-tierra', 'apna-kitchen', 'winnie-mochi-donut', 'zwanzigz'];
 const out = new URL('dist/', root);
 const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
 
 await rm(out, { recursive: true, force: true });
 await cp(new URL('public/', root), out, { recursive: true });
+await bundleAttribution(out);
 
 const images = await prepareImages(root, out);
 
@@ -87,7 +89,7 @@ execFileSync(new URL('node_modules/.bin/tailwindcss', root).pathname,
 const assets = { css: hash(await readFile(new URL('assets/app.css', out))) };
 for (const f of await readdir(new URL('public/css/', root))) assets[f] = hash(await readFile(new URL(`public/css/${f}`, root)));
 for (const f of await readdir(new URL('public/js/', root))) {
-  const h = hash(await readFile(new URL(`public/js/${f}`, root)));
+  const h = hash(await readFile(new URL(`js/${f}`, out)));
   assets[f] = h;
   if (f === 'core.js') assets.core = h;
 }
@@ -196,12 +198,16 @@ for (const slug of DRAFTS) {
   const src = new URL(`sites/${slug}/`, root);
   const dest = new URL(`preview/${slug}/`, out);
   await mkdir(dest, { recursive: true });
-  for (const f of (await readdir(src)).filter((f) => f.endsWith('.html'))) {
-    const html = await readFile(new URL(f, src), 'utf8');
+  // A draft's own second page in a folder, linked from its home page.
+  const inner = ['wedding-catering/index.html'].filter((f) => existsSync(new URL(f, src)));
+  for (const f of [...(await readdir(src)).filter((f) => f.endsWith('.html')), ...inner]) {
+    // Forms work on the draft's own site only. Here Netlify must not register them.
+    const html = (await readFile(new URL(f, src), 'utf8')).replace(/ (?:data-netlify(?:-honeypot)?|netlify(?:-honeypot)?)(?:="[^"]*")?(?=[ >])/g, '');
     if (!html.includes(ROBOTS_META)) { console.error(`Draft sites/${slug}/${f} has no noindex meta`); process.exit(1); }
     const hits = dashes(html);
     if (hits.length) { console.error(`Visible dash in sites/${slug}/${f}: "${hits[0]}"`); process.exit(1); }
-    await writeFile(new URL(f, dest), html);
+    await mkdir(new URL('./', new URL(f, dest)), { recursive: true });
+    await writeFile(new URL(f, dest), html.replaceAll('__HOC_ATTR_VERSION__', assets['attribution.js']));
   }
   // Graphics the draft points at: img/ (owner photos), brand/ (logos, icons,
   // artwork), motion/ (a draft's own animation CSS and JS), audio/ (its

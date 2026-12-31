@@ -147,6 +147,12 @@ summary::-webkit-details-marker{display:none}
 .next+.next{border-top:0;margin-top:-18px}
 .next .order{margin-bottom:16px}
 .block{display:grid;gap:12px}
+.side-pick{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.side-pick legend{padding:0;margin-bottom:6px;font-weight:600}
+.side-pick label{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid var(--field);border-radius:12px;background:var(--surface);cursor:pointer}
+.side-pick label:has(input:checked){border-color:var(--green);background:var(--mint)}
+.side-pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--green)}
+.notice{padding:16px;border:1px solid var(--accent);border-radius:var(--r);background:var(--surface)}
 .block-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .route-list{display:grid;padding:0;list-style:none;counter-reset:stop}
 .route-list li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line);counter-increment:stop}

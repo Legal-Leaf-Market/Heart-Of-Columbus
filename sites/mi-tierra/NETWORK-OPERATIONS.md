@@ -43,7 +43,9 @@ America/Indiana/Indianapolis dates. Zero-order registered merchants remain visib
 Active delivery counts are current, not historical. The readiness fields are configuration
 indicators, not evidence that the owner approved activation or that global gates are on.
 Driver compensation is a separate pass-through figure. HOC earned fees minus direct HOC
-costs show merchant contribution before shared overhead. Consolidated contribution also
+costs and refunds HOC covered show merchant contribution before shared overhead. What drivers
+are owed includes tips, and tips are never HOC revenue. Each cost is marked real or test when it is
+saved. Test costs are listed but not counted, and an unmarked cost makes contribution unknown. Consolidated contribution also
 subtracts unallocated shared network costs. Do not double count driver compensation or
 personal driver expenses, restaurant food revenue or payment settlement in HOC revenue.
 The cost log is manual and does not transfer money. Record actual HOC costs only once.
@@ -63,7 +65,12 @@ deletion retention still need a separate design. Do not use this as a final fina
    separately with synthetic data before real paid pilot. Then confirm each production
    approval independently. Do not change Android release metadata during this work.
 
+## Shop payments to HOC
+Choose a shop to see what it owes for completed deliveries, week by week from Monday, and to record a payment it has already made. See PAYMENTS.md for the rules. It does not use HOC Pay and does not switch it on.
+
 ## Production preflight
+RELEASE.md has the ordered steps, the checks and the way back.
+
 Before applying either SQL migration, check which migrations and tenant columns already exist. Review current functions and triggers for compatibility with any migrations beyond the repository baseline, then prove the combined schema on a disposable clone. A merged source file does not establish that the schema is installed.
 
 Run the mocked operator UI check with `node tests/network-operations-browser.cjs` (Playwright and Chromium required; optionally set `CHROMIUM_PATH`). It never calls a real database.

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>HOC Pay test | Heart of Columbus</title><link rel="stylesheet" href="brand/hoc-pay.css"></head>
+<body>
+<header class="bar"><p class="brand">Heart of Columbus <span>Pay</span></p><button id="signout" class="text" type="button" hidden>Sign out</button></header>
+<p class="test" role="note"><strong>Test mode.</strong> No real money moves. Use test card numbers only, never a real card.</p>
+<main>
+<p id="notice" class="notice" role="status" aria-live="polite" tabindex="-1">Checking HOC Pay…</p>
+<form id="login" class="panel" hidden><h1>Sign in</h1><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>
+<div id="account" hidden>
+<nav aria-label="HOC Pay"><button type="button" data-tab="orders" aria-current="page">Orders</button><button type="button" data-tab="cards">Cards</button><button type="button" data-tab="profile">Profile</button></nav>
+<section id="orders"><h1>Your orders</h1><div id="order-list"></div>
+<form id="start" class="panel"><h2>Start a test order</h2><p class="fine">Uses sample items, not a real menu. Nothing is made or delivered.</p><label>Merchant<select name="merchant" required></select></label><label>Deliver to<select name="address" required></select></label><p id="start-help" class="fine" hidden>Add a delivery address in Profile first.</p><button class="primary">Get delivery price</button></form>
+<form id="review" class="panel" hidden><h2 id="review-title"></h2><dl id="review-lines"></dl><p id="review-distance" class="fine"></p><label>Tip for your driver, optional<input name="tip" inputmode="decimal" autocomplete="off" placeholder="$0.00"></label><p class="fine">All of it goes to your driver.</p><p class="row total"><span>Total</span><output id="review-total"></output></p><button class="primary">Place test order</button><button type="button" class="text" id="review-stop">Start over</button></form></section>
+<section id="cards" hidden><h1>Saved cards</h1><div id="card-list"></div>
+<div class="panel"><h2>Add a card</h2><form id="consent"><p id="terms"></p><label class="check"><input name="agreed" type="checkbox" required><span>I agree to save this card for my future Heart of Columbus orders.</span></label><button class="primary">Continue to card details</button></form>
+<form id="setup" hidden><div id="card-fields"></div><p class="fine">Card details go straight to Stripe. Heart of Columbus never sees the full number.</p><button class="primary">Save card</button><button type="button" class="text" id="setup-stop">Stop</button></form></div></section>
+<section id="profile" hidden><h1>Profile</h1><form id="person" class="panel"><label>Name<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label><label>Mobile phone<input name="phone" type="tel" autocomplete="tel" required></label><button class="primary">Save profile</button></form>
+<h2>Delivery addresses</h2><div id="address-list"></div>
+<form id="place" class="panel"><h2>Add an address</h2><label>Name for this address<input name="label" maxlength="40" placeholder="Home" required></label><label>Street address<input name="address" autocomplete="street-address" minlength="6" maxlength="120" required></label><div class="pair"><label>City<input name="city" autocomplete="address-level2" value="Columbus" minlength="2" maxlength="60" required></label><label>ZIP<input name="zip" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" required></label></div><p class="fine">Indiana addresses only.</p><label>Note for the driver, optional<input name="notes" maxlength="160"></label><button class="primary">Save address</button></form></section>
+</div></main>
+<script type="module" src="app/hoc-pay.mjs"></script></body></html>

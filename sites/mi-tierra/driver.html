@@ -13,7 +13,7 @@
 <link rel="manifest" href="driver.webmanifest">
 <link rel="icon" href="brand/hoc-driver-192.png">
 <link rel="apple-touch-icon" href="brand/hoc-driver-192.png">
-<link rel="stylesheet" href="brand/driver.css?v=2">
+<link rel="stylesheet" href="brand/driver.css?v=3">
 </head>
 <body>
 <header class="bar">
@@ -99,6 +99,8 @@
         <div><dt>Hours</dt><dd id="e-hours">…</dd></div>
         <div><dt>Per hour</dt><dd id="e-per-hour">…</dd></div>
       </dl>
+      <section class="block notice" id="unmarked" aria-labelledby="unmarked-title" hidden><h3 id="unmarked-title">Not marked real or test</h3><p class="hint">The app now asks if each entry was for real or test deliveries. It did not ask when these were saved, so your take-home stays unknown. Remove each one, then enter it again.</p><div id="unmarked-list"></div></section>
+      <section class="block" id="test-work" aria-labelledby="test-title" hidden><h3 id="test-title">Test work, not real pay</h3><p class="hint">Kept apart from everything above.</p><dl class="lines" id="test-lines"></dl></section>
       <div class="pair">
         <button type="button" id="add-hours" data-live>Log hours</button>
         <button type="button" id="add-expense" data-live>Add expense</button>
@@ -156,6 +158,7 @@
           <p id="gps-review-copy"></p>
           <label for="gps-reviewed">Business miles to save</label>
           <input id="gps-reviewed" type="number" min=".1" max="500" step=".1" inputmode="decimal" required>
+          <fieldset class="side-pick"><legend>What was this for?</legend><label><input type="radio" name="side" value="real"><span>Real deliveries</span></label><label><input type="radio" name="side" value="test"><span>Test deliveries</span></label></fieldset>
           <button class="primary" id="gps-save" data-live>Save miles</button>
           <button type="button" id="gps-discard" class="text-button danger">Discard this run</button>
         </form>
@@ -174,6 +177,7 @@
             <label>Start<input type="number" name="start" min="0" max="999999" step=".1" required inputmode="decimal"></label>
             <label>End<input type="number" name="end" min="0" max="999999" step=".1" required inputmode="decimal"></label>
           </div>
+          <fieldset class="side-pick"><legend>What was this for?</legend><label><input type="radio" name="side" value="real"><span>Real deliveries</span></label><label><input type="radio" name="side" value="test"><span>Test deliveries</span></label></fieldset>
           <button data-live id="mileage-save">Save readings</button>
         </form>
       </section>
@@ -219,6 +223,6 @@
 </dialog>
 
 <noscript><p class="boot">HOC Driver needs JavaScript.</p></noscript>
-<script type="module" src="app/driver.mjs?v=2"></script>
+<script type="module" src="app/driver.mjs?v=4"></script>
 </body>
 </html>

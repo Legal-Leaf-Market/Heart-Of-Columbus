@@ -1,0 +1,27 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {paymentAllocation,offerAudience,canClaim,completionAllocation} from '../app/merchant-dispatch-policy.mjs';
+const order=(dispatchMode='MERCHANT_HYBRID',extra={})=>({orderId:'order1',merchantId:'merchant1',quoteVersion:'v2',dispatchMode,productClass:'ordinary',inHouseOnly:false,deliveryFeeCents:1000,tipCents:300,hocFeeCents:100,...extra});
+const funding={verified:true,orderId:'order1',merchantId:'merchant1',quoteVersion:'v2',evidenceId:'funding1',driverFeeCents:1000,tipCents:300};
+const state=(extra={})=>({paidVerified:true,status:'assigned',assignedDriverId:null,attempt:1,routeEligible:true,merchantDispatchEnabled:true,overflowEnabled:true,merchantOfferPublishedAt:1000,merchantOfferAttempt:1,overflowFunding:funding,...extra});
+const pool={driverId:'driver1',scope:'HOC_POOL',merchantId:null,verified:true,active:true,available:true};
+const own={...pool,scope:'MERCHANT_IN_HOUSE',merchantId:'merchant1'};
+const other={...own,merchantId:'merchant2'};
+const completion=(extra={})=>({verified:true,status:'completed',orderId:'order1',merchantId:'merchant1',quoteVersion:'v2',driverId:'driver1',evidenceId:'completion1',productClass:'ordinary',scope:'MERCHANT_IN_HOUSE',driverMerchantId:'merchant1',...extra});
+test('pool fees retain prior split',()=>assert.equal(paymentAllocation(order('HOC_POOL')).applicationFeeCents,1400));
+test('merchant exclusive and hybrid direct charge only $1',()=>{for(const m of ['MERCHANT_IN_HOUSE','MERCHANT_HYBRID']){const r=paymentAllocation(order(m));assert.equal(r.applicationFeeCents,100);assert.equal(r.merchantRetainedDeliveryCents,1000);assert.equal(r.merchantRetainedTipCents,300)}});
+test('merchant exclusive never opens to pool',()=>{const o=order('MERCHANT_IN_HOUSE');assert(canClaim(o,state(),own,999999));assert(!canClaim(o,state(),pool,999999));assert(!canClaim(o,state(),other,999999))});
+test('pool excludes all merchant drivers',()=>{const o=order('HOC_POOL');assert(canClaim(o,state(),pool,1001));assert(!canClaim(o,state(),own,1001))});
+test('hybrid priority boundary at 4 minutes, then exclusive pool',()=>{const o=order();assert(canClaim(o,state(),own,240999));assert(!canClaim(o,state(),pool,240999));assert(canClaim(o,state(),pool,241000));assert(!canClaim(o,state(),own,241000))});
+test('no overflow on missing or insufficient funding',()=>{for(const p of [null,{...funding,tipCents:299},{...funding,merchantId:'other'},{...funding,quoteVersion:'old'}])assert(!canClaim(order(),state({overflowFunding:p}),pool,241000))});
+test('in-house-only hard restriction',()=>{const o=order('MERCHANT_HYBRID',{inHouseOnly:true});assert(!canClaim(o,state(),pool,999999));assert(canClaim(o,state(),own,999999))});
+test('restricted or unclassified never eligible for pilot even in-house',()=>{for(const productClass of ['restricted','unclassified'])for(const m of ['HOC_POOL','MERCHANT_IN_HOUSE','MERCHANT_HYBRID']){const o=order(m,{productClass,inHouseOnly:true});assert.equal(offerAudience(o,state(),999999).audience,'NONE');assert.throws(()=>paymentAllocation(o),/disabled/)}});
+test('reject missing classification and contradictory restricted flag',()=>{for(const extra of [{productClass:null},{productClass:'restricted'}])assert.throws(()=>paymentAllocation(order('HOC_POOL',extra)),/snapshot|in-house-only/)});
+test('no new offer for paid custody or unpaid order',()=>{for(const s of [{paidVerified:false},{assignedDriverId:'driver2'},{status:'picked_up'},{routeEligible:false}])assert(!canClaim(order(),state(s),pool,999999))});
+test('revoked/offline/wrong scope cannot claim',()=>{for(const d of [{...pool,active:false},{...pool,available:false},{...pool,verified:false},{...pool,merchantId:'merchant2'}])assert(!canClaim(order(),state(),d,999999))});
+test('stale/unpublished/future offer never spills',()=>{for(const s of [{merchantOfferAttempt:2},{merchantOfferPublishedAt:null},{merchantOfferPublishedAt:1000000},{overflowDelayMs:0}])assert(!canClaim(order(),state(s),pool,999999))});
+test('feature flags default off',()=>{assert.equal(offerAudience(order(),state({merchantDispatchEnabled:false}),999999).audience,'NONE');assert(!canClaim(order(),state({overflowEnabled:false}),pool,999999))});
+test('in-house completion has zero HOC driver payables',()=>{const r=completionAllocation(order(),completion());assert.equal(r.hocRevenueCandidateCents,100);assert.equal(r.hocDriverFeePayableCandidateCents,0);assert.equal(r.hocTipPayableCandidateCents,0);assert.equal(r.merchantTipAllocationCents,300);assert.equal(r.postingEligible,false)});
+test('hybrid pool completion only with funding, full driver fee and tip',()=>{const c=completion({scope:'HOC_POOL',driverMerchantId:null});assert.throws(()=>completionAllocation(order(),c,null),/funds/);const r=completionAllocation(order(),c,funding);assert.equal(r.hocDriverFeePayableCandidateCents,1000);assert.equal(r.hocTipPayableCandidateCents,300);assert.equal(r.hocRevenueCandidateCents,100)});
+test('deny cross-merchant completion and pool for in-house-only',()=>{assert.throws(()=>completionAllocation(order(),completion({driverMerchantId:'merchant2'})),/scope/);assert.throws(()=>completionAllocation(order('MERCHANT_IN_HOUSE'),completion({scope:'HOC_POOL',driverMerchantId:null}),funding),/authorized/)});
+
+test('in-house-only cannot enter pool checkout',()=>assert.throws(()=>paymentAllocation(order('HOC_POOL',{inHouseOnly:true})),/in-house-only/i));

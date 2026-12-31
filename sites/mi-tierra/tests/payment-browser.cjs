@@ -36,9 +36,13 @@ const root=path.join(__dirname,'..'),types={'.html':'text/html','.mjs':'text/jav
  await page.locator('.payment-form [role=status]').getByText('Verify the merchant receipt',{exact:false}).waitFor();assert.equal(calls.length,1);
  await page.locator('[name=fee]').fill('6.00');await page.getByRole('button',{name:'Confirm paid / Confirmar pago'}).click();
  await page.getByText('Payment confirmed / Pago confirmado',{exact:true}).waitFor();assert.equal(calls.length,2);assert.equal(calls[1].p_delivery_cents,600);assert.equal(await ready.isDisabled(),false);
- await ready.click();await page.getByRole('button',{name:'Dispatch to Jake'}).click();
- if(dashboard)await page.getByText('Delivery · Offer sent to Jake',{exact:false}).waitFor();else await page.getByRole('heading',{name:'#1 · TEST · assigned'}).waitFor();assert.equal(d.status,'assigned');
+ await ready.click();await page.getByRole('button',{name:'Dispatch to drivers',exact:true}).click();
+ if(dashboard)await page.getByText('Delivery · Offer sent to drivers',{exact:false}).waitFor();else await page.getByRole('heading',{name:'#1 · TEST · assigned'}).waitFor();assert.equal(d.status,'assigned');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await context.close();console.log('PASS '+(dashboard?'Mi Tierra dashboard':'external merchant tablet')+' payment flow '+width+'px');
  }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
-})().catch(e=>{console.error(e);process.exitCode=1});
+})()
+// The trusted CI job runs this file, so the HOC Pay page test runs from here.
+.then(()=>require('./hoc-pay-browser.cjs')())
+.then(()=>require('./merchant-checkout-browser.cjs')())
+.catch(e=>{console.error(e);process.exitCode=1});

@@ -2,7 +2,7 @@
 [build]
   publish = "dist"
   command = "node build.mjs"
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../public/js/attribution.js"
 
 [functions]
   directory = "netlify/functions"
@@ -118,5 +118,33 @@
 
 [[headers]]
   for = "/app/network-operations-core.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+# HOC Pay sandbox page. Card fields are provider frames, so only this page may load them.
+[[headers]]
+  for = "/hoc-pay.html"
+  [headers.values]
+    Cache-Control = "no-store"
+    Content-Security-Policy = "default-src 'none'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://jpsxgpnpopuczwqqfwft.supabase.co https://api.stripe.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=()"
+
+[[headers]]
+  for = "/app/hoc-pay.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/delivery-pricing.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app/hoc-pay-core.mjs"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/brand/hoc-pay.css"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
