@@ -39,7 +39,14 @@ import {
 } from '../../src/news/paper-mail.mjs';
 import { PAPER } from '../../src/data/paper.mjs';
 
-export const config = { schedule: '15 10,11 * * *' };
+// OFF (Jake, 2026-12-06): this morning job kept sending "Morning edition
+// [date]" beside the morning newsletter a Claude scheduled task now writes,
+// so readers could get two morning emails. No schedule means Netlify never
+// runs it, and the handler below refuses a direct call. The evening job
+// (newsletter-evening.mjs), the desk and Hold still use this module's code.
+// To bring it back: restore `schedule: EDITIONS.morning.wake` ('15 10,11 * * *')
+// and `export default runFor('morning')`.
+export const config = {};
 
 const API = 'https://api.buttondown.com/v1/emails';
 const RESEND = 'https://api.resend.com';
@@ -346,4 +353,4 @@ export const runFor = (kind) => async () => {
   return result;
 };
 
-export default runFor('morning');
+export default async () => new Response('The morning edition job is off.', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8' } });
